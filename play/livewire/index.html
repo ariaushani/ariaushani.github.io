@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Livewire · Aria Ushani</title>
+    <meta name="description" content="Livewire, a small game about building machines. Every piece the spark touches makes power.">
+    <link rel="canonical" href="https://ariaushani.me/play/livewire/">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Livewire · Aria Ushani">
+    <meta property="og:description" content="Livewire, a small game about building machines. Every piece the spark touches makes power.">
+    <meta property="og:url" content="https://ariaushani.me/play/livewire/">
+    <meta property="og:image" content="https://ariaushani.me/image/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Aria Ushani, spelled out in a field of small squares">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/image/png/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/image/png/apple-icon-180x180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#07090C">
+
+    <link rel="preload" href="/font/saira-expanded.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/font/geist.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/site.css">
+
+    <link rel="stylesheet" href="/play/play.css">
+    <style>
+    [data-mode='title'] #field { opacity: .8; }
+    [data-mode='over'] #field { opacity: .7; }
+    [data-ask='rule'][data-mode='play'] #field { opacity: .55; }
+    h1 { font-size: clamp(44px, min(7.6vw, 22svh), 140px); }
+    #score { transition: color .15s; }
+    #score.met { color: var(--signal); }
+    #hud p, #hud .row { margin: 0; }
+    #hud > div { display: grid; gap: 8px; justify-items: start; }
+    #need, #round, #best { font-variant-numeric: tabular-nums; }
+    #need, #lives, #besting { color: var(--muted); }
+
+    #tray { position: absolute; display: grid; gap: 12px; }
+    #ask { color: var(--muted); }
+    #hand { display: grid; gap: 10px; }
+    #hand button { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 2px 14px; padding: 12px 14px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; touch-action: none; transition: border-color .15s; }
+    #hand canvas { grid-row: span 2; pointer-events: none; }
+    #hand b, #info b, #style b { font-weight: 600; }
+    #hand span { grid-column: 2 / -1; color: var(--muted); font-size: 15px; line-height: 1.35; }
+    #hand kbd { grid-row: 1; grid-column: -2; font: inherit; font-size: 13px; color: var(--muted); }
+    #hand[inert] { opacity: .35; }
+    #hand button[aria-pressed='true'] { border-color: var(--ink); }
+    [data-ask='rule'] #hand button { grid-template-columns: 1fr auto; }
+    [data-ask='rule'] #hand span { grid-column: 1 / -1; }
+    @media (hover: hover) { #hand button:hover { border-color: var(--signal); } }
+    [data-ask='rule'] #hand kbd { color: var(--signal); }
+    @media (hover: none) { [data-ask='piece'] #hand kbd { display: none; } }
+    #info { color: var(--muted); }
+    #info b { color: var(--ink); }
+    #tip { inset: calc(var(--by) + var(--bs) + 14px) auto auto var(--bx); width: var(--bs); }
+
+    /* Wide: the numbers on the left, the board, the pieces on the right. */
+    @media (min-width: 901px), (max-height: 460px) {
+        #hud { flex-direction: column; justify-content: flex-start; gap: 24px; right: auto; }
+        #score { font-size: clamp(36px, 3.8vw, 60px); }
+        #tray { left: calc(var(--bx) + var(--bs) + 32px); right: var(--gutter); top: var(--by); }
+    }
+    @media (min-width: 901px) and (min-height: 461px) {
+        #tray { max-width: 300px; }
+        #info { display: none; }
+        .card { inset-inline-end: 52vw; }
+    }
+    /* Five pieces on a low window: only the chosen one explains itself. */
+    @media (min-width: 901px) and (min-height: 461px) and (max-height: 800px) {
+        #hand:has(:nth-child(5)) button { padding-block: 9px; }
+        #hand:has(:nth-child(5)) button:not([aria-pressed='true']) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    }
+    /* Tall and narrow: the pieces in a row under the board, and what the chosen one does under them. */
+    @media (max-width: 900px) and (min-height: 461px) {
+        h1 { font-size: clamp(44px, 14.8vw, 108px); }
+        .card { justify-content: flex-end; inset-block-end: 72px; }
+        #tray { left: var(--gutter); right: var(--gutter); top: calc(var(--by) + var(--bs) + 14px); }
+        [data-ask='piece'] #ask { display: none; }
+        [data-ask='piece'] #hand { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+        [data-ask='piece'] #hand button { grid-template-columns: 1fr; justify-items: center; gap: 6px; padding: 9px 2px 7px; font-size: 14px; line-height: 1.2; }
+        [data-ask='piece'] #hand canvas { grid-row: auto; }
+        [data-ask='piece'] #hand:has(:nth-child(5)) { gap: 6px; }
+        [data-ask='piece'] #hand:has(:nth-child(5)) b { font-size: 12px; }
+        #info { text-align: center; text-wrap: balance; line-height: 1.35; }
+        #tip { top: calc(var(--by) + var(--bs) + 14px + 75px + 10px); left: var(--gutter); right: var(--gutter); width: auto; line-height: 1.35; }
+        [data-ask='rule'] #tray { top: auto; bottom: 64px; }
+        [data-ask='rule'] #hand button { padding: 9px 12px; }
+        [data-ask='rule'] #tip, [data-ask='rule'] #info { display: none; }
+        [data-ask='rule'][data-mode='play'] #field { opacity: .16; }
+    }
+    @media (max-height: 460px) {
+        h1 { font-size: clamp(32px, 6.4vw, 56px); }
+        #final { font-size: clamp(32px, 14svh, 56px); }
+        .card { gap: 6px; }
+        #over .lead { font-size: 17px; }
+        .card { inset-inline-end: calc(100svh - 132px + var(--gutter) + 24px); }
+        #hud { gap: 12px; }
+        #hud > div { gap: 2px; font-size: 14px; }
+        #tray { left: calc(var(--bx) + var(--bs) + 16px); gap: 8px; font-size: 14px; line-height: 1.35; }
+        #tip { inset: calc(var(--by) + 116px) var(--gutter) auto calc(var(--bx) + var(--bs) + 16px); width: auto; text-align: left; font-size: 14px; line-height: 1.35; }
+        [data-ask='piece'] #ask { display: none; }
+        [data-ask='piece'] #hand { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        [data-ask='piece'] #hand button { grid-template-columns: 1fr; justify-items: center; padding: 6px 0; }
+        [data-ask='rule'] #tray { left: calc(var(--gutter) + 144px); }
+        [data-ask='rule'] #hand { grid-template-columns: repeat(3, 1fr); }
+        [data-ask='rule'] #hand button { align-content: start; padding: 10px 12px; }
+        #world { display: none; }
+        [data-ask='rule'] #info, [data-ask='rule'] #tip { display: none; }
+        [data-ask='rule'][data-mode='play'] #field { opacity: .15; }
+    }
+    /* Where only the chosen piece is explained, the names and texts of the others are still read out. */
+    @media (max-width: 900px), (max-height: 460px) {
+        [data-ask='piece'] #hand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        [data-ask='piece'] #hand kbd { display: none; }
+        #tip.on ~ #tray #info { visibility: hidden; }
+    }
+    @media (max-height: 460px) { [data-ask='piece'] #hand b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage" tabindex="-1" data-mode="title">
+        <canvas id="field" aria-hidden="true"></canvas>
+
+        <div id="hud" hidden>
+            <div>
+                <div id="score">0</div>
+                <p id="need"></p>
+            </div>
+            <div>
+                <p id="round"></p>
+                <div class="row"><span id="pips" aria-hidden="true"><i></i><i></i><i></i></span><span id="lives"></span></div>
+                <p id="besting" hidden>Best <span id="best"></span></p>
+            </div>
+        </div>
+        <p id="tip" aria-live="polite"></p>
+        <p class="vh" id="say" aria-live="polite"></p>
+        <section id="tray" aria-label="Choices" hidden>
+            <p id="ask"></p>
+            <div id="hand"></div>
+            <p id="info"></p>
+        </section>
+
+        <div class="card" id="title">
+            <h1>Livewire</h1>
+            <p class="lead">Build a machine. Keep the core lit.</p>
+            <p class="muted">A spark leaves the core, and every piece it touches makes power. Add one piece a round. Every fifth round, change a rule of the world.</p>
+            <noscript><p>The game needs JavaScript to run.</p></noscript>
+            <button class="btn" type="button" id="play" hidden>Play</button>
+        </div>
+        <div class="card" id="over" hidden>
+            <p id="final"></p>
+            <p class="lead" id="cause"></p>
+            <p id="style"></p>
+            <p class="muted" id="world"></p>
+            <button class="btn" type="button" id="again">Again</button>
+        </div>
+        <nav id="other" aria-label="More games"><a href="/play/">Déjà Vu</a> <a href="/play/lockstep/">Lockstep</a></nav>
+        <button type="button" id="sound" hidden>Sound off</button>
+    </main>
+
+    <script src="/play/kit.js"></script>
+    <script src="/play/pixels.js"></script>
+    <script src="/play/livewire/livewire.js"></script>
+</body>
+</html>

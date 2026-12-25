@@ -88,13 +88,13 @@ function autopilot(w, slack = 16, blind = false) {
 {
     const root = document.documentElement;
     const stage = $('stage'), canvas = $('field'), ctx = canvas.getContext('2d');
-    const INK = '#F2F5F7', SIGNAL = '#C8FF3E', AREA = 230000;   // every screen gets the same amount of room, so scores compare
+    const INK = pixels.css(pixels.INK), SIGNAL = pixels.css(pixels.SIGNAL), AREA = 230000;   // every screen gets the same amount of room, so scores compare
     const touch = matchMedia('(pointer: coarse)').matches, tap = touch ? 'Tap' : 'Click or press space';
 
-    let mode = 'title', w, U = 1, unit = 1, gap = 16, speck = 1, tile, best = +store.get('dejavu-best') || 0, old = best, fresh = !best;
+    let mode = 'title', w, U = 1, unit = 1, gap = 16, speck = 1, field, best = +store.get('dejavu-best') || 0, old = best, fresh = !best;
     let last = 0, spare = 0, flow = 1, clock = 0, frame = 0, ended = 0, shown = 0, plan = 0, demo = 0, tipAt = 0, quiet = 0;
     let rings = [], bits = [], words = [];
-    const downs = new Set();
+    const downs = new Set(), panel = pixels.screen(), g = panel.g;
 
     // Fit the drawing to the screen, in whole device pixels.
     const size = () => {
@@ -104,9 +104,7 @@ function autopilot(w, slack = 16, blind = false) {
         canvas.width = Math.round(b.width * unit); canvas.height = Math.round(b.height * unit);
         U = Math.sqrt(canvas.width * canvas.height / AREA);
         gap = Math.round(16 * unit); speck = Math.max(1, Math.round(unit));
-        tile = document.createElement('canvas'); tile.width = tile.height = gap;
-        const t = tile.getContext('2d'); t.fillStyle = INK; t.globalAlpha = .26; t.fillRect((gap - speck) >> 1, (gap - speck) >> 1, speck, speck);
-        tile = ctx.createPattern(tile, 'repeat');
+        field = pixels.dots(ctx, gap, speck, .26); panel.size(ctx, canvas.width, canvas.height, Math.max(unit, Math.min(2 * unit, .9 * U)));
         const W = canvas.width / U, H = canvas.height / U;
         if (w) w.fit(W, H);
         return [W, H];
@@ -128,12 +126,17 @@ function autopilot(w, slack = 16, blind = false) {
         if (y < m) ys.push(y + ch); else if (y > ch - m) ys.push(y - ch);
         for (const a of xs) for (const b of ys) f(a, b);
     };
-    const square = (x, y, s, a) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillRect(-s / 2, -s / 2, s, s); ctx.restore(); };
+    const square = (s, round) => { g.save(); g.scale(s / 2, s / 2); pixels.box(g, 1, round); g.restore(); };
+    const halo = (x, y, r, tint, a, power = 2.4) => {
+        const f = g.createRadialGradient(x, y, 0, x, y, r);
+        for (let q = 0; q <= 10; q++) f.addColorStop(q / 10, pixels.css(tint, a * (1 - q / 10) ** power));
+        g.globalAlpha = 1; g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    };
 
     const draw = (T, ghost = 1) => {
         const cw = canvas.width, ch = canvas.height, half = (gap - speck) >> 1;
         ctx.globalAlpha = 1; ctx.clearRect(0, 0, cw, ch);
-        ctx.fillStyle = tile; ctx.fillRect(0, 0, cw, ch);
+        ctx.fillStyle = field; ctx.fillRect(0, 0, cw, ch);
         const [px, py, pa] = spot(T);
 
         // The grid answers: brighter around you, and in rings where something happened.
@@ -147,76 +150,81 @@ function autopilot(w, slack = 16, blind = false) {
         lit(px, py, 62 * U, d => .75 * Math.max(0, 1 - d / (62 * U)) ** 1.5);
         for (const r of rings) { const at = r.age * r.speed * U, wide = 26 * U, fade = 1 - r.age / r.life; lit(r.x * U, r.y * U, at + wide, d => .95 * fade * Math.max(0, 1 - Math.abs(d - at) / wide)); }
 
-        // Your path: the road the echoes are on.
+        // From here on it is drawn on the panel of fine pixels.
+        panel.clear(); g.lineCap = 'butt'; g.lineJoin = 'round';
         const n = w.echoes.length, c = w.closing / 84, pull = 1 - c * c, long = Math.min(T - 1, n ? n * LAG * pull : 34);
-        const cell = Math.max(2, Math.round(2.7 * U)), dot = cell - Math.max(1, Math.round(cell * .25));
-        let was = -1;
-        for (let d = 3; d < long; d += 1.2) {
-            const [x, y] = spot(T - d), i = Math.floor(x / cell), j = Math.floor(y / cell), id = j * 9999 + i;
-            if (id === was) continue;
-            was = id;
-            const grown = d > (n - 1) * LAG && n ? Math.min(1, w.echoes[n - 1].age / FADE) : 1;
-            ctx.globalAlpha = (n ? .58 - .34 * d / long : .5 * (1 - d / long)) * grown * ghost;
-            ctx.fillRect(i * cell, j * cell, dot, dot);
+        for (const r of rings) {
+            const at = r.age * r.speed * U, wide = 30 * U, x = r.x * U, y = r.y * U, f = g.createRadialGradient(x, y, Math.max(0, at - wide), x, y, at + wide * .6);
+            f.addColorStop(0, pixels.css(r.tint, 0)); f.addColorStop(.62, pixels.css(r.tint, .34)); f.addColorStop(1, pixels.css(r.tint, 0));
+            g.globalAlpha = (1 - r.age / r.life) ** 1.5; g.fillStyle = f; g.fillRect(x - at - wide, y - at - wide, 2 * (at + wide), 2 * (at + wide));
+        }
+
+        // Your path: the road the echoes are on. It glows behind you and behind each of them.
+        g.strokeStyle = INK;
+        const lap = n ? LAG * pull : 34, end = Math.min(T - 1, long + (n ? 46 : 0));
+        for (let from = 0; from < end; from += Math.max(lap, 1)) for (let b = from ? 0 : 1, step; b < lap && from + b < end; b += step) {
+            step = Math.min(b < 48 ? 2 : 8, lap - b);
+            const d = from + b, tail = Math.max(0, 1 - b / 48) ** 2, road = d < long ? (n ? .4 - .2 * d / long : .3 * (1 - d / long)) : 0;
+            const grown = n && d > long - lap ? Math.min(1, w.echoes[n - 1].age / FADE) : 1, a = (road + .6 * tail) * grown * ghost;
+            if (a < .02) continue;
+            let [x, y] = spot(T - d); g.beginPath(); g.moveTo(x, y);
+            for (let k = 1, m = step > 3 ? 4 : 1; k <= m; k++) { const [u, v] = spot(Math.max(0, T - d - k * step / m)); if (Math.abs(u - x) + Math.abs(v - y) > cw / 4) g.moveTo(u, v); else g.lineTo(u, v); x = u; y = v; }
+            g.globalAlpha = a * .2; g.lineWidth = (3.6 + 5 * tail) * U; g.stroke();
+            g.globalAlpha = a; g.lineWidth = (.9 + 1.5 * tail) * U; g.stroke();
         }
 
         // The light, and how long it has left.
         if (w.light) {
-            const l = w.light, x = l.x * U, y = l.y * U, up = Math.min(1, l.age / 24), left = 1 - l.age / LIFE, beat = 1 + .1 * Math.sin(l.age / 9);
-            ctx.fillStyle = SIGNAL; ctx.globalAlpha = up * ghost;
-            square(x, y, 10 * U * beat * up, Math.PI / 4);
-            const s = Math.max(2, Math.round(2.4 * U));
-            for (let q = 0; q < 24; q++) {
-                const on = left * 24 - q;
-                if (on <= 0) break;
-                const a = -Math.PI / 2 + q / 24 * 2 * Math.PI, rad = (19 + 14 * (1 - up)) * U;
-                ctx.globalAlpha = Math.min(1, on) * up * (left < .3 ? .5 + .5 * Math.sin(l.age / 5) : .75) * ghost;
-                ctx.fillRect(Math.round(x + Math.cos(a) * rad - s / 2), Math.round(y + Math.sin(a) * rad - s / 2), s, s);
-            }
+            const l = w.light, x = l.x * U, y = l.y * U, up = Math.min(1, l.age / 24), left = Math.max(0, 1 - l.age / LIFE), beat = 1 + .1 * Math.sin(l.age / 9), late = left < .3 ? .55 + .45 * Math.sin(l.age / 5) : 1;
+            halo(x, y, 40 * U * beat, pixels.SIGNAL, .42 * up * ghost);
+            g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.globalAlpha = up * ghost;
+            g.fillStyle = SIGNAL; square(10.5 * U * beat * up, .3); g.fill();
+            g.fillStyle = '#fff'; g.globalAlpha = .75 * up * ghost; square(4.4 * U * beat * up, .5); g.fill(); g.restore();
+            const rad = (19 + 14 * (1 - up)) * U, full = 2 * Math.PI * rad;
+            g.strokeStyle = SIGNAL; g.lineWidth = 1.1 * U; g.globalAlpha = .16 * up * ghost; g.beginPath(); g.arc(x, y, rad, 0, 7); g.stroke();
+            g.lineWidth = 2.1 * U; g.globalAlpha = .95 * up * late * ghost; g.setLineDash([full / 48 * .62, full / 48 * .38]); g.beginPath(); g.arc(x, y, rad, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI); g.stroke(); g.setLineDash([]);
         }
 
         // Your past selves: the same square, hollow.
-        ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, 1.7 * U);
+        g.strokeStyle = INK;
         for (let k = n - 1; k >= 0; k--) {
             const t = T - (k + 1) * LAG * pull;
             if (t < 1) continue;
-            const [x, y, a] = spot(t), up = Math.min(1, w.echoes[k].age / FADE), s = 9.6 * U * (1 + .7 * (1 - up));
-            both(x, y, 12 * U, (x, y) => {
-                ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-                ctx.globalAlpha = up * ghost; ctx.fillStyle = '#07090C'; ctx.fillRect(-s / 2, -s / 2, s, s);
-                ctx.globalAlpha = (.25 + .75 * up * up) * ghost; ctx.strokeRect(-s / 2, -s / 2, s, s);
-                ctx.restore();
+            const [x, y, a] = spot(t), up = Math.min(1, w.echoes[k].age / FADE), z = 10 * U * (1 + .7 * (1 - up));
+            both(x, y, 19 * U, (x, y) => {
+                halo(x, y, 19 * U, pixels.INK, .3 * up * ghost, 1.8);
+                g.save(); g.translate(x, y); g.rotate(a);
+                g.globalAlpha = up * ghost; g.fillStyle = '#07090C'; square(z, .22); g.fill();
+                g.globalAlpha = (.25 + .75 * up * up) * ghost; g.lineWidth = 1.7 * U; square(z, .22); g.stroke();
+                g.restore();
             });
         }
 
         // You, and where the curl is taking you.
-        ctx.fillStyle = INK;
+        g.fillStyle = INK;
         if (!w.dead && mode !== 'over') {
             let x = px, y = py, a = pa;
-            for (let q = 1; q <= 40; q++) {
+            for (let q = 1; q <= 48; q++) {
                 if (!w.held) a += w.dir * TURN;
                 x += Math.cos(a) * SPEED * U; y += Math.sin(a) * SPEED * U;
-                if (q % 6 || q < 10) continue;
-                ctx.globalAlpha = .6 * (1 - q / 46);
-                const s = Math.max(2, 2 * U);
-                ctx.fillRect(w.wrap(x, cw) - s / 2, w.wrap(y, ch) - s / 2, s, s);
+                if (q % 4 || q < 10) continue;
+                g.globalAlpha = .75 * (1 - q / 52); g.beginPath(); g.arc(w.wrap(x, cw), w.wrap(y, ch), .95 * U, 0, 7); g.fill();
             }
         }
-        if (!w.dead || mode === 'rewind') both(px, py, 44 * U, (x, y) => {
-            const g = ctx.createRadialGradient(x, y, 0, x, y, 44 * U);
-            for (let q = 0; q <= 8; q++) g.addColorStop(q / 8, `rgba(242,245,247,${(.2 * (1 - q / 8) ** 2.6).toFixed(3)})`);
-            ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(x - 44 * U, y - 44 * U, 88 * U, 88 * U);
-            ctx.fillStyle = INK; square(x, y, 11.5 * U, pa);
+        if (!w.dead || mode === 'rewind') both(px, py, 52 * U, (x, y) => {
+            halo(x, y, 52 * U, pixels.INK, .34 * ghost, 2.8);
+            g.save(); g.translate(x, y); g.rotate(pa); g.globalAlpha = 1; g.fillStyle = INK; square(12 * U, .26); g.fill(); g.restore();
         });
+        for (const b of bits) { g.fillStyle = b.tint; g.globalAlpha = (1 - b.age / b.life) ** 1.3; const z = b.size * unit; g.fillRect(b.x * U - z / 2, b.y * U - z / 2, z, z); }
+        panel.show(ctx);
 
-        for (const b of bits) { ctx.fillStyle = b.tint; ctx.globalAlpha = 1 - b.age / b.life; const s = Math.max(1, b.size * U * (1 - .5 * b.age / b.life)); ctx.fillRect(Math.round(b.x * U - s / 2), Math.round(b.y * U - s / 2), s, s); }
         ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(15 * unit)}px Geist, sans-serif`;
         for (const t of words) { ctx.globalAlpha = Math.min(1, 2 - 2 * t.age / t.life); ctx.fillText(t.text, Math.max(40 * unit, Math.min(cw - 40 * unit, t.x * U)), Math.max(30 * unit, t.y * U - (16 + 22 * t.age) * unit)); }
         ctx.globalAlpha = 1;
     };
 
-    const ring = (x, y, speed = 340, life = .8) => { if (!still.matches) rings.push({ x, y, speed, life, age: 0 }); };
-    const burst = (x, y, n, tint, push = 120) => { if (!still.matches) for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = push * (.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, tint, size: 2 + Math.random() * 2.6, age: 0, life: .35 + Math.random() * .4 }); } };
+    const ring = (x, y, speed = 340, life = .8, tint = pixels.INK) => { if (!still.matches) rings.push({ x, y, speed, life, tint, age: 0 }); };
+    const burst = (x, y, n, tint, push = 120) => { if (!still.matches) for (let i = 0; i < 4 * n; i++) { const a = Math.random() * 7, v = push * (.15 + 1.5 * Math.random() ** 2); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, tint, size: 2 + Math.random() * 2.6, age: 0, life: .35 + Math.random() * .4 }); } };
     const drift = dt => {
         for (const list of [rings, bits, words]) for (let i = list.length; i--;) {
             const o = list[i]; o.age += dt;
@@ -237,8 +245,8 @@ function autopilot(w, slack = 16, blind = false) {
     const react = () => {
         for (const e of w.events.splice(0)) {
             const playing = mode === 'play';
-            if (e.type === 'catch') { ring(e.x, e.y); burst(e.x, e.y, 14, SIGNAL); }
-            if (e.type === 'closing') { ring(e.x, e.y, 520, 1.1); burst(e.x, e.y, 26, SIGNAL, 200); }
+            if (e.type === 'catch') { ring(e.x, e.y, 340, .8, pixels.SIGNAL); burst(e.x, e.y, 14, SIGNAL); }
+            if (e.type === 'closing') { ring(e.x, e.y, 520, 1.1, pixels.SIGNAL); burst(e.x, e.y, 26, SIGNAL, 200); }
             if (e.type === 'loop') { ring(e.x, e.y, 620, 1.2); burst(e.x, e.y, 30, INK, 230); }
             if (e.type === 'close' && playing) words.push({ text: 'Close +1', x: e.x, y: e.y, age: 0, life: .8 });
             if (e.type === 'dead') { ring(e.x, e.y, 460, 1); burst(e.x, e.y, 40, INK, 210); }

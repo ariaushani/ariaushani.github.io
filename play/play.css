@@ -26,7 +26,8 @@ h2 { font-size: clamp(36px, 7vw, 88px); }
 #tip.on { opacity: 1; }
 #sound, #other { position: absolute; bottom: 12px; display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
 #sound { right: var(--gutter); }
-#other { left: var(--gutter); }
-#sound:hover, #other:hover { color: var(--ink); }
+#other { left: var(--gutter); gap: 18px; }
+#other a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+#sound:hover, #other a:hover { color: var(--ink); }
 [data-mode='play'] #other { visibility: hidden; }
 @media (max-height: 460px) { .card { inset-block: 60px 56px; gap: 8px; } h1, #final { font-size: clamp(36px, min(12.6vw, 21svh), 96px); } .card .btn { margin-top: 4px; min-height: 44px; } #hud { inset-block-start: 68px; } }

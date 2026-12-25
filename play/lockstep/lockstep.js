@@ -87,25 +87,19 @@ function think(g, deep) {
 
 {
     const stage = $('stage'), canvas = $('field'), ctx = canvas.getContext('2d');
-    const INK = '#F2F5F7', SIGNAL = '#C8FF3E', BODY = '#252E38', DUST = '#5A6673', CELL = 11;   // a cell is 11 pixels wide, a square 9
-    const ARROW = ['.#######.', '####o####', '###ooo###', '##ooooo##', '#ooooooo#', '###ooo###', '###ooo###', '###ooo###', '.#######.'];
-    const CROSS = ['.#######.', '#oo###oo#', '#ooo#ooo#', '##ooooo##', '###ooo###', '##ooooo##', '#ooo#ooo#', '#oo###oo#', '.#######.'];
-    const quarter = rows => rows.map((_, y) => rows.map((_, x) => rows[8 - x][y]).join(''));
-    const SHAPES = [ARROW, quarter(ARROW), quarter(quarter(ARROW)), quarter(quarter(quarter(ARROW))), CROSS];
-    const NAMES = ['up', 'right', 'down', 'left'], touch = matchMedia('(pointer: coarse)').matches;
+    const { INK, SIGNAL, css, path } = pixels, NAMES = ['up', 'right', 'down', 'left'], touch = matchMedia('(pointer: coarse)').matches;
+    // The signs: an arrow, turned four ways, and a cross for the ones that hunt you.
+    const arrow = d => x => { x.scale(1.16, 1.16); x.rotate(d * Math.PI / 2); x.lineWidth = .16; path(x, [0, -.8], [.72, .02], [.27, .02], [.27, .74], [-.27, .74], [-.27, .02], [-.72, .02]); x.closePath(); x.fill(); x.stroke(); };
+    const cross = x => { x.scale(1.12, 1.12); x.lineWidth = .4; path(x, [-.58, -.58], [.58, .58]); x.stroke(); path(x, [.58, -.58], [-.58, .58]); x.stroke(); };
+    const SIGNS = [arrow(0), arrow(1), arrow(2), arrow(3), cross];
 
     let mode = 'title', g, best = +store.get('lockstep-best') || 0, fresh = !best, old = best;
-    let unit = 1, p = 4, hide = false, left = 0, top = 0, gap = 16, speck = 1, tile, sprites = [];
+    let unit = 1, n = 33, q = 3, s = 2, cell = 99, hide = false, left = 0, top = 0, gap = 16, speck = 1, field, mesh, bright, cache = new Map();   // n pixels of size q make a cell
     let move = null, queue = -1, aim = -1, no = null, last = 0, frame = 0, clock = 0, next = 0, ended = 0, tipping = 0, longest = 0;
     let bits = [], rings = [], words = [], landed = new Map(), told = new Set(), grab = null;
 
-    // Everything is drawn on one grid of small squares, like the name on the front page.
-    const paint = (rows, on, body, p) => {
-        const c = document.createElement('canvas'); c.width = c.height = 9 * p;
-        const x = c.getContext('2d'), s = p - Math.max(1, Math.round(p * .16));
-        rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = ch === 'o' ? on : body; x.fillRect(i * p, j * p, s, s); } }));
-        return c;
-    };
+    const kept = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
+    const sprite = (kind, look = 'cool') => kept(kind + look, () => pixels.tile(n, q, SIGNS[kind], look));
     const size = () => {
         const b = stage.getBoundingClientRect();
         if (!b.width || !b.height) return;
@@ -117,66 +111,53 @@ function think(g, deep) {
         if (show && !wide) { roof = 172; floor = 122; }
         if (!show && wide) room = b.width * .5 - edge;
         if (!show && !wide) floor = b.height - document.querySelector('.card:not([hidden])').firstElementChild.getBoundingClientRect().top + b.top + 24;
-        p = Math.floor(Math.min(b.height - roof - floor, room, 700) * unit / (SIZE * CELL));
-        hide = p < 1.4 * unit; p = Math.max(1, p);
-        const board = p * SIZE * CELL, across = show ? (W - board) / 2 : wide ? W - edge * unit - board : edge * unit;
+        const most = Math.min(b.height - roof - floor, room, 700) * unit / SIZE;
+        [n, q] = pixels.fit(most, unit); s = pixels.inner(q); cell = n * q; hide = most < 14 * unit;
+        const board = cell * SIZE, across = show ? (W - board) / 2 : wide ? W - edge * unit - board : edge * unit;
         left = Math.round(across); top = Math.round((roof + (b.height - roof - floor) / 2) * unit - board / 2);
         stage.style.setProperty('--below', `${Math.ceil((top + board) / unit) + 12}px`);
-        gap = Math.round(16 * unit); speck = Math.max(1, Math.round(unit));
-        const t = document.createElement('canvas'); t.width = t.height = gap;
-        const c = t.getContext('2d'); c.fillStyle = INK; c.globalAlpha = .2; c.fillRect((gap - speck) >> 1, (gap - speck) >> 1, speck, speck);
-        tile = ctx.createPattern(t, 'repeat');
-        sprites = SHAPES.map(s => paint(s, INK, BODY, p));
-        sprites.me = paint(SHAPES[0].map((_, i) => i % 8 ? '.ooooooo.' : '.........'), INK, INK, p);
-        sprites.hot = SHAPES.map(s => paint(s, '#07090C', SIGNAL, p));
-        sprites.small = SHAPES.map(s => paint(s, INK, BODY, Math.max(1, Math.round(p * .6))));
+        gap = Math.round(16 * unit); speck = Math.max(1, Math.round(unit)); cache = new Map();
+        field = pixels.dots(ctx, gap, speck, .2); mesh = pixels.mesh(ctx, q, .05); bright = pixels.mesh(ctx, q, 1);
     };
-    const X = c => left + (c % SIZE) * CELL * p, Y = c => top + Math.floor(c / SIZE) * CELL * p;
-    const put = (img, x, y, a = 1) => { ctx.globalAlpha = a; const o = (CELL * p - img.width) / 2; ctx.drawImage(img, Math.round(x + o), Math.round(y + o)); };
-    // Four corners around a cell.
-    const corners = (c, tint, a, long = 2) => {
-        ctx.fillStyle = tint; ctx.globalAlpha = a;
-        const x = X(c), y = Y(c), s = p - Math.max(1, Math.round(p * .16)), e = CELL - 1;
-        for (let i = 0; i <= long; i++) for (const [u, v] of [[i, 0], [0, i], [e - i, 0], [e, i], [i, e], [0, e - i], [e - i, e], [e, e - i]]) ctx.fillRect(x + u * p, y + v * p, s, s);
-    };
+    const X = c => left + (c % SIZE) * cell, Y = c => top + Math.floor(c / SIZE) * cell;
+    const put = (img, x, y, a = 1) => { if (a > 0) { ctx.globalAlpha = a; ctx.drawImage(img, Math.round(x + (cell - img.width) / 2), Math.round(y + (cell - img.height) / 2)); } };
+    const glow = (img, x, y, a = 1) => { ctx.globalCompositeOperation = 'lighter'; put(img, x, y, a); ctx.globalCompositeOperation = 'source-over'; };
+    const snap = (v, from) => from + Math.round((v - from) / q) * q;
+    const corners = (c, tint, a, long = .22) => put(kept(`corners${tint}${long}`, () => pixels.corners(n, q, tint, long)), X(c), Y(c), a);
     // A bar on the side of your cell: that way is blocked, so you'd stay put while the rest move.
-    const bar = (c, d, tint, a) => {
-        ctx.fillStyle = tint; ctx.globalAlpha = a;
-        const s = p - Math.max(1, Math.round(p * .16)), e = CELL - 1;
-        for (let i = 3; i <= 7; i++) { const [u, v] = [[i, 0], [e, i], [i, e], [0, i]][d]; ctx.fillRect(X(c) + u * p, Y(c) + v * p, s, s); }
-    };
-    const dust = (c, life) => {
-        ctx.fillStyle = DUST; const s = p - Math.max(1, Math.round(p * .16)), full = life / RUBBLE;
-        for (let i = 0; i < 81; i++) {
-            let h = Math.imul(i * 97 + c * 1013 + 1, 2654435761); h = Math.imul(h ^ (h >>> 15), 2246822519); h = (h ^ (h >>> 13)) >>> 0;
-            if ((h >>> 8) % 1000 / 1000 > .14 + .8 * full) continue;
-            ctx.globalAlpha = .4 + .06 * (h % 11);
-            ctx.fillRect(X(c) + (1 + i % 9) * p, Y(c) + (1 + Math.floor(i / 9)) * p, s, s);
-        }
-    };
+    const bar = (c, d, tint, a) => put(kept(`bar${tint}${d}`, () => pixels.panel(n, n, q, (i, j) => {
+        const deep = [j, n - 1 - i, n - 1 - j, i][d], along = Math.abs((d % 2 ? j : i) - (n >> 1)), thick = Math.max(2, Math.round(n / 14));
+        return deep < thick && along < n * .3 ? [tint, 1] : deep < 2 * thick && along < n * .3 ? [tint, .16] : null;
+    })), X(c), Y(c), a);
+    // What a crash leaves: a crumbling block that thins out as it clears.
+    const dust = (c, life) => put(kept(`dust${c % 5}/${life}`, () => {
+        const m = pixels.mask(n, x => { pixels.box(x, .86, .2); x.fill(); }), full = life / RUBBLE, seed = c % 5;
+        return pixels.panel(n, n, q, (i, j, k) => {
+            const lump = pixels.cloud(i * 9 / n, j * 9 / n, seed), fine = pixels.noise(i, j, seed), h = .62 * lump + .38 * fine;
+            return m[k] < .5 || h > .24 + .5 * full ? null : [pixels.mix([66, 78, 91], [156, 170, 184], Math.max(0, .75 * fine + .5 * (.5 - j / n))), .92];
+        });
+    }), X(c), Y(c));
 
     const draw = () => {
-        const W = canvas.width, H = canvas.height, B = p * SIZE * CELL;
-        ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H); ctx.fillStyle = tile; ctx.fillRect(0, 0, W, H);
+        const W = canvas.width, H = canvas.height;
+        ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H); ctx.fillStyle = field; ctx.fillRect(0, 0, W, H);
         if (hide) return;
-        ctx.fillStyle = '#07090C'; ctx.globalAlpha = .55; ctx.fillRect(left, top, B, B);
-        ctx.fillStyle = INK;
+        ctx.fillStyle = css(INK);
         for (const r of rings) {
-            const at = r.age * 420 * unit, wideness = 46 * unit, fade = 1 - r.age / r.life, x0 = X(r.c) + CELL * p / 2, y0 = Y(r.c) + CELL * p / 2;
+            const at = r.age * 420 * unit, wideness = 46 * unit, fade = 1 - r.age / r.life, x0 = X(r.c) + cell / 2, y0 = Y(r.c) + cell / 2;
             for (let j = Math.max(0, Math.floor((y0 - at - wideness) / gap)); j <= Math.min(H / gap, (y0 + at + wideness) / gap); j++) for (let i = Math.max(0, Math.floor((x0 - at - wideness) / gap)); i <= Math.min(W / gap, (x0 + at + wideness) / gap); i++) {
                 const a = .9 * fade * (1 - Math.abs(Math.hypot((i + .5) * gap - x0, (j + .5) * gap - y0) - at) / wideness);
                 if (a > .04) { ctx.globalAlpha = a; ctx.fillRect(i * gap + ((gap - speck) >> 1), j * gap + ((gap - speck) >> 1), speck, speck); }
             }
         }
-        // The board: a frame, because its edges are walls, and a mark where cells meet.
-        ctx.globalAlpha = 1; ctx.strokeStyle = '#3A444F'; ctx.lineWidth = Math.max(1, Math.round(1.5 * unit)); ctx.strokeRect(left - p * .8, top - p * .8, B + p * 1.4, B + p * 1.4);
-        ctx.fillStyle = '#4A5561';
-        for (let j = 1; j < SIZE; j++) for (let i = 1; i < SIZE; i++) ctx.fillRect(Math.round(left + i * CELL * p - p * .3 - speck), Math.round(top + j * CELL * p - p * .3 - speck), 2 * speck, 2 * speck);
+        // The board has a frame, because its edges are walls. A crash sends a ring of light across it.
+        pixels.board(ctx, { left, top, cell, count: SIZE, q, unit, grain: mesh });
+        for (const r of rings) pixels.wave(ctx, { left, top, cell, count: SIZE, bright }, X(r.c) + cell / 2, Y(r.c) + cell / 2, r.age * 420 * unit, cell * .8, .75 * (1 - r.age / r.life) ** 1.4, INK);
 
-        const t = move ? Math.min(1, move.age / move.long) : 1, e = 1 - (1 - t) ** 3, nudge = Math.sin(Math.PI * t) * .16;
+        const t = move ? Math.min(1, move.age / move.long) : 1, nudge = Math.sin(Math.PI * t) * .16;
         const rubble = move ? move.rubble : g.rubble;
         rubble.forEach((life, c) => { if (life) dust(c, life); });
-        for (const u of move ? move.coming : g.coming) { corners(u.at, INK, .28, 1); put(sprites.small[u.kind], X(u.at), Y(u.at), .4); }
+        for (const u of move ? move.coming : g.coming) { corners(u.at, INK, .34, .14); put(kept(`small${u.kind}`, () => { const m = Math.round(n * .58) | 1; return pixels.tile(m, q, SIGNS[u.kind]); }), X(u.at), Y(u.at), .5); }
 
         const looks = !move && mode === 'play' ? options(g) : null, plan = looks && aim >= 0 ? looks[aim] : null;
         if (looks) for (const o of looks) {
@@ -184,41 +165,45 @@ function think(g, deep) {
             const tint = o.crashed ? SIGNAL : INK, a = plan ? (o === plan ? 1 : .15) : o.crashed ? 1 : .5;
             if (o.bump) bar(g.me, o.d, tint, a); else corners(o.me, tint, a);
         }
+        const me = kept('me', () => pixels.tile(Math.round(n * .84) | 1, q, null, 'solid')), aura = kept('aura', () => pixels.bloom(me, 2.6));
+        const you = (x, y, a = 1) => { glow(aura, x, y, .34 * a); put(me, x, y, a); };
         if (move) {
-            for (const u of move.units) {
-                const d = u.dir, stay = u.from === u.to, x = X(u.from) + (stay && d >= 0 ? DX[d] * nudge * CELL * p : (X(u.to) - X(u.from)) * e), y = Y(u.from) + (stay && d >= 0 ? DY[d] * nudge * CELL * p : (Y(u.to) - Y(u.from)) * e);
-                put(sprites[u.kind], x, y);
-            }
-            const stay = move.me === move.go, d = move.d;
-            put(sprites.me, X(move.me) + (stay ? DX[d] * nudge * CELL * p : (X(move.go) - X(move.me)) * e), Y(move.me) + (stay ? DY[d] * nudge * CELL * p : (Y(move.go) - Y(move.me)) * e));
+            // Each piece leaves a short smear of light behind it.
+            const slide = (from, to, d, late = 0) => { const f = Math.max(0, 1 - (1 - Math.max(0, t - late)) ** 3), stay = from === to && d >= 0; return [X(from) + (stay ? DX[d] * nudge * cell : (X(to) - X(from)) * f), Y(from) + (stay ? DY[d] * nudge * cell : (Y(to) - Y(from)) * f)]; };
+            for (const late of [.3, .2, .1]) for (const u of move.units) if (u.from !== u.to) put(sprite(u.kind), ...slide(u.from, u.to, u.dir, late), .34 - late);
+            for (const late of [.3, .2, .1]) if (move.me !== move.go) put(me, ...slide(move.me, move.go, move.d, late), .4 - late);
+            for (const u of move.units) put(sprite(u.kind), ...slide(u.from, u.to, u.dir));
+            you(...slide(move.me, move.go, move.d));
         } else {
             g.units.forEach((u, i) => {
                 const pop = landed.has(u.id) ? Math.min(1, (clock - landed.get(u.id)) / .2) : 1, bad = (no && no.f.hit === i) || (plan && plan.hit === i);
-                put(plan && plan.gone[i] ? sprites.hot[u.kind] : sprites[u.kind], X(u.at), Y(u.at), .4 + .6 * pop);
-                if (bad) corners(u.at, INK, no ? .5 + .5 * Math.sin(clock * 40) : 1, 9);
+                put(sprite(u.kind), X(u.at), Y(u.at), .4 + .6 * pop);
+                if (plan && plan.gone[i]) { glow(kept('warm', () => pixels.bloom(pixels.tile(n, q, null, 'hot'), 1.9)), X(u.at), Y(u.at), .5); put(sprite(u.kind, 'hot'), X(u.at), Y(u.at)); }
+                else if (pop < 1) glow(sprite(u.kind), X(u.at), Y(u.at), 1 - pop);
+                if (bad) corners(u.at, INK, no ? .5 + .5 * Math.sin(clock * 40) : 1, 1);
                 // Where everyone would go.
                 if (plan && plan.to[i] !== u.at) {
-                    ctx.fillStyle = plan.gone[i] ? SIGNAL : INK; ctx.globalAlpha = .9;
-                    const mx = X(u.at) + 5 * p, my = Y(u.at) + 5 * p, dx = X(plan.to[i]) - X(u.at), dy = Y(plan.to[i]) - Y(u.at), s = p - Math.max(1, Math.round(p * .16));
-                    for (let q = 5; q <= 9; q++) ctx.fillRect(Math.round(mx + dx / CELL * q), Math.round(my + dy / CELL * q), s, s);
-                    if (!plan.gone[i]) corners(plan.to[i], INK, .4, 1);
+                    const d = [0, 1, 2, 3].find(v => beside(u.at, v) === plan.to[i]), hot = !!plan.gone[i], way = kept(`way${d}${hot}`, () => { const m = pixels.mask(n, x => { x.rotate(d * Math.PI / 2); x.lineWidth = .1; path(x, [-.17, .1], [0, -.08], [.17, .1]); x.stroke(); }), g2 = pixels.soften(m, n, n * .05); return pixels.panel(n, n, q, (a, b, k) => [hot ? SIGNAL : INK, Math.max(m[k], g2[k] * .6)]); });
+                    put(way, X(u.at) + DX[d] * cell / 2, Y(u.at) + DY[d] * cell / 2);
+                    if (!hot) corners(plan.to[i], INK, .4, .14);
                 }
             });
             if (!(mode === 'over' || (mode === 'mate' && clock - ended > .75))) {
-                const shake = no ? Math.sin(no.age * 46) * p * 1.2 * (1 - no.age / .3) : 0;
-                if (plan && !plan.dead && !plan.bump) put(sprites.me, X(plan.me), Y(plan.me), .28);
-                put(sprites.me, X(g.me) + (no ? DX[no.f.d] * shake : 0), Y(g.me) + (no ? DY[no.f.d] * shake : 0));
+                const shake = no ? Math.sin(no.age * 46) * cell * .1 * (1 - no.age / .3) : 0;
+                if (plan && !plan.dead && !plan.bump) put(me, X(plan.me), Y(plan.me), .28);
+                you(X(g.me) + (no ? DX[no.f.d] * shake : 0), Y(g.me) + (no ? DY[no.f.d] * shake : 0));
             }
         }
-        for (const b of bits) { ctx.fillStyle = b.tint; ctx.globalAlpha = 1 - b.age / b.life; const s = Math.max(1, Math.round(b.size * p)); ctx.fillRect(Math.round(b.x), Math.round(b.y), s, s); }
-        ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(Math.max(17 * unit, p * 3.4))}px Geist, sans-serif`;
-        for (const w of words) { ctx.globalAlpha = Math.min(1, 2 - 2 * w.age / w.life); ctx.fillStyle = INK; ctx.fillText(w.text, X(w.c) + CELL * p / 2, Y(w.c) + CELL * p * .62 - 26 * unit * w.age); }
+        for (const b of bits) { ctx.fillStyle = b.tint; ctx.globalAlpha = (1 - b.age / b.life) ** 1.4; ctx.fillRect(snap(b.x, left), snap(b.y, top), s, s); }
+        const type = Math.round(Math.max(17 * unit, cell * .3));
+        ctx.textAlign = 'center'; ctx.font = `600 ${type}px Geist, sans-serif`; ctx.fillStyle = css(INK); ctx.strokeStyle = '#07090C'; ctx.lineWidth = type * .28; ctx.lineJoin = 'round';
+        for (const w of words) { ctx.globalAlpha = Math.min(1, 2 - 2 * w.age / w.life); const at = [w.text, X(w.c) + cell / 2, Y(w.c) + cell * .62 - 26 * unit * w.age]; ctx.strokeText(...at); ctx.fillText(...at); }
         ctx.globalAlpha = 1;
     };
 
-    const burst = (c, n, tint) => {
-        if (still.matches) return;
-        for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = (2 + Math.random() * 9) * CELL * p * .35; bits.push({ x: X(c) + (1 + Math.random() * 9) * p, y: Y(c) + (1 + Math.random() * 9) * p, vx: Math.cos(a) * v, vy: Math.sin(a) * v, tint, size: .5 + Math.random() * .5, age: 0, life: .3 + Math.random() * .4 }); }
+    const burst = (c, many, tint) => {
+        if (still.matches || bits.length > 900) return;
+        for (let i = 0; i < many; i++) { const a = Math.random() * 7, v = (.3 + Math.random() ** 2 * 4) * cell; bits.push({ x: X(c) + (.1 + Math.random() * .8) * cell, y: Y(c) + (.1 + Math.random() * .8) * cell, vx: Math.cos(a) * v, vy: Math.sin(a) * v, tint, age: 0, life: .3 + Math.random() * .6 }); }
     };
     const hush = () => { clearTimeout(tipping); $('tip').classList.remove('on'); };
     const tip = (text, secs = 6) => { hush(); $('tip').textContent = text; $('tip').classList.add('on'); tipping = setTimeout(hush, secs * 1000); };
@@ -226,7 +211,7 @@ function think(g, deep) {
     const hud = () => {
         $('score').textContent = g.score; const b = Math.max(best, g.score);
         $('best').textContent = b; $('besting').hidden = !b;
-        $('chaining').style.visibility = g.chain ? 'visible' : 'hidden'; $('chain').textContent = `Chain ×${g.chain}`;
+        $('chaining').style.visibility = g.chain ? '' : 'hidden'; $('chain').textContent = `Chain ×${g.chain}`;
         [...$('pips').children].forEach((q, i) => q.classList.toggle('on', i < PATIENCE - g.quiet));
     };
     const setMode = m => {
@@ -259,7 +244,7 @@ function think(g, deep) {
         const { f, units, fresh: news, lost } = move, mine = mode === 'play', spots = [...new Set(units.filter(u => u.gone).map(u => u.to))];
         move = null;
         news.forEach(u => landed.set(u.id, clock));
-        for (const c of spots) { burst(c, 16, INK); if (!still.matches) rings.push({ c, age: 0, life: .7 }); }
+        for (const c of spots) { burst(c, 140, css(INK)); if (!still.matches) rings.push({ c, age: 0, life: .7 }); }
         if (spots.length) words.push({ c: spots[0], text: `+${f.points}`, age: 0, life: .9 });
         if (!mine) return;
         hud();
@@ -313,7 +298,7 @@ function think(g, deep) {
             next = clock + .75; step(think(g, 2));
         }
         if (mode === 'mate') {
-            if (clock - ended > .75 && !told.has('bang')) { told.add('bang'); burst(g.me, 50, INK); if (!still.matches) rings.push({ c: g.me, age: 0, life: .9 }); }
+            if (clock - ended > .75 && !told.has('bang')) { told.add('bang'); burst(g.me, 320, css(INK)); if (!still.matches) rings.push({ c: g.me, age: 0, life: .9 }); }
             if (clock - ended > (still.matches ? .5 : 1.5)) finish();
         }
         draw();
@@ -324,7 +309,7 @@ function think(g, deep) {
 
     // Point, press or swipe: the direction is from you to there, or along the swipe.
     const toward = (dx, dy, least) => Math.max(Math.abs(dx), Math.abs(dy)) < least ? -1 : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
-    const from = e => { const b = canvas.getBoundingClientRect(), half = CELL * p / 2; return [(e.clientX - b.left) * unit - X(g.me) - half, (e.clientY - b.top) * unit - Y(g.me) - half]; };
+    const from = e => { const b = canvas.getBoundingClientRect(), half = cell / 2; return [(e.clientX - b.left) * unit - X(g.me) - half, (e.clientY - b.top) * unit - Y(g.me) - half]; };
     const look = d => { if (d !== aim) { aim = d; run(); } };
     stage.addEventListener('pointerdown', e => {
         if (e.target.closest('button, a') || e.button) return;
@@ -336,7 +321,7 @@ function think(g, deep) {
     });
     stage.addEventListener('pointermove', e => {
         if (mode !== 'play' || move) return;
-        if (grab && grab.swipe) { if (e.pointerId === grab.id) { const d = toward(e.clientX - grab.x, e.clientY - grab.y, 18); if (d >= 0) grab.far = true; look(d); } } else if (e.pointerType === 'mouse') look(e.target.closest('button, a') ? -1 : toward(...from(e), CELL * p / 2));
+        if (grab && grab.swipe) { if (e.pointerId === grab.id) { const d = toward(e.clientX - grab.x, e.clientY - grab.y, 18); if (d >= 0) grab.far = true; look(d); } } else if (e.pointerType === 'mouse') look(e.target.closest('button, a') ? -1 : toward(...from(e), cell / 2));
     });
     stage.addEventListener('pointerup', e => {
         if (!grab || e.pointerId !== grab.id) return;
@@ -344,7 +329,7 @@ function think(g, deep) {
         if (mode !== 'play') return;
         const slid = toward(e.clientX - held.x, e.clientY - held.y, 18);
         // A swipe that comes back to where it began is a change of mind; a plain tap means "go that way".
-        const d = held.swipe && (slid >= 0 || held.far) ? slid : toward(...from(e), CELL * p / 2);
+        const d = held.swipe && (slid >= 0 || held.far) ? slid : toward(...from(e), cell / 2);
         look(-1);
         if (d >= 0) step(d);
     });
