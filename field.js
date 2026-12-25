@@ -1,6 +1,7 @@
 // The home page field: thousands of small squares that spell the name, drawn with WebGL.
 // They stream into place on load. After that each square has momentum and a spring:
 // moving the pointer drags them along, a click sends out a ring, and they glide home.
+// Tilting or turning a phone stirs all of them at once, as a swipe does.
 // Behind the name is a grid of dots. They glow around the pointer, and small signals
 // run along them, turning corners and passing behind the letters.
 // Nothing runs once everything is at rest.
@@ -198,14 +199,15 @@
     }
     const pick = (a, b) => a + (b - a) * Math.random(), side = () => Math.random() < .5 ? 1 : -1;
 
+    let lean = [0, 0, 0], drift = 0;       // how the phone has turned since the last picture: across, down, round
     let mouse = null, hand = null, glow = { x: 0, y: 0, s: 0 }, signals = [], walked = 0, opening = 0, pulses = [], clock = 0, last = 0, running = false, awake = false;
 
     // One small slice of time for every square. Returns whether any is still moving.
-    function step(dt, from, to) {
+    function step(dt, from, to, tilt) {
         const mx = to ? to.x - from.x : 0, my = to ? to.y - from.y : 0, len = Math.hypot(mx, my);
         const soft = len ? 1 / (1 + len / (reach * .35)) : 0, r2 = reach * reach, far = r2 * 5;
         const rings = pulses.map(p => ({ x: p.x, y: p.y, front: (1 - (1 - p.age) ** 2) * 640 * unit, push: 5200 * unit * p.power * (1 - p.age) ** 1.6 * dt }));
-        const band = 44 * unit;
+        const band = 44 * unit, wave = 120 * unit, cx = canvas.width / 2, cy = canvas.height / 2;
         let moving = false;
         for (let i = 0; i < N; i++) {
             const a = i * 2, b = a + 1, hx = home[a], hy = home[b];
@@ -219,6 +221,12 @@
                     vx += (mx * 6.4 + dx / d * len * 4.6) * f;
                     vy += (my * 6.4 + dy / d * len * 4.6) * f;
                 }
+            }
+            if (tilt) {
+                // Some places are looser than others and give way a little to the side, so the squares stream instead of moving as a sheet.
+                const s = Math.sin(hx / wave + drift), give = .8 + .5 * Math.sin(hy / wave - drift * .7 + s), aside = .45 * s;
+                const x = tilt[0] - (hy - cy) * tilt[2], y = tilt[1] + (hx - cx) * tilt[2], f = 6.4 / (1 + Math.hypot(x, y) / (reach * .35));
+                vx += (x * give - y * aside) * f; vy += (y * give + x * aside) * f;
             }
             for (let r = 0; r < rings.length; r++) {
                 const p = rings[r], dx = hx - p.x, dy = hy - p.y, d = Math.hypot(dx, dy) + 1, z = (d - p.front) / band;
@@ -240,6 +248,8 @@
         const dt = Math.min(.05, last ? (now - last) / 1000 : 0), n = Math.max(1, Math.round(dt / STEP));
         last = now; clock += dt;
         let moving = clock < INTRO, stirred = false;
+        const tilt = lean.some(v => v) && lean.map(v => v / n);
+        lean = [0, 0, 0]; drift += dt * .4;
 
         for (let s = 0; s < n; s++) {
             let from = hand;
@@ -252,7 +262,7 @@
             } else hand = from = null;
             for (const p of pulses) p.age += dt / n / 1.2;
             pulses = pulses.filter(p => p.age < 1);
-            stirred = step(dt / n, from, hand);
+            stirred = step(dt / n, from, hand, tilt);
         }
 
         // A few signals cross the grid while the name forms.
@@ -362,6 +372,54 @@
         }
         run();
     }, { passive: true });
+    // A phone that is tilted or turned stirs the squares the way a swipe does: they slide downhill, then glide home.
+    // The sensor gives three angles that jump about when the phone is upright, so compare whole orientations instead.
+    (() => {
+        const button = document.querySelector('[data-tilt]'), Sensor = window.DeviceOrientationEvent, D = Math.PI / 180;
+        if (!button || !Sensor || !matchMedia('(pointer: coarse)').matches) return;
+        const recall = () => { try { return localStorage.getItem('tilt'); } catch { return null; } }, keep = v => { try { localStorage.setItem('tilt', v); } catch { /* private window */ } };
+        let on = false, was = null, at = 0, pace = [0, 0, 0], gone = 0;
+        const label = () => { button.textContent = on ? 'Tilt on' : 'Tilt to move'; button.parentElement.hidden = false; };
+        const feel = e => {
+            if (e.beta === null || e.gamma === null) return;               // a computer without the sensor
+            if (button.parentElement.hidden) label();
+            const [a, b, c] = [e.alpha || 0, e.beta, e.gamma].map(v => v * D), [ca, sa, cb, sb, cc, sc] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b), Math.cos(c), Math.sin(c)];
+            const now = [ca * cc - sa * sb * sc, -cb * sa, cc * sa * sb + ca * sc, cc * sa + ca * sb * sc, ca * cb, sa * sc - ca * cc * sb, -cb * sc, sb, cb * cc];
+            const dt = (e.timeStamp - at) / 1000, old = was;
+            was = now; at = e.timeStamp;
+            if (!old || dt <= 0 || dt > .3) { pace = [0, 0, 0]; return; }
+            // The turn from the last reading to this one, about the phone's own three axes.
+            const m = (i, j) => old[i] * now[j] + old[i + 3] * now[j + 3] + old[i + 6] * now[j + 6];
+            const turned = [(m(2, 1) - m(1, 2)) / 2, (m(0, 2) - m(2, 0)) / 2, (m(1, 0) - m(0, 1)) / 2], soft = 1 - Math.exp(-dt / .05);
+            pace = pace.map((v, i) => v + (turned[i] / dt - v) * soft);
+            // A hand is never quite still. Below a few degrees a second nothing moves, so the page can come to rest.
+            const speed = Math.hypot(...pace) / D, much = Math.max(0, Math.min(1, (speed - 7) / 12)) * dt;
+            if (!much) return;
+            const q = (screen.orientation ? screen.orientation.angle : window.orientation || 0) * D, x = pace[0] * Math.cos(q) - pace[1] * Math.sin(q), y = pace[0] * Math.sin(q) + pace[1] * Math.cos(q);
+            const go = [y * 300 * unit * much, x * 300 * unit * much, pace[2] * .9 * much];
+            lean = lean.map((v, i) => v + go[i]);
+            // Now and then the movement sends a signal off across the grid.
+            if ((gone += Math.hypot(go[0], go[1])) > 90 * unit) {
+                gone = 0;
+                const across = Math.abs(go[0]) > Math.abs(go[1]);
+                launch(pick(0, canvas.width), pick(0, canvas.height), across ? Math.sign(go[0]) : 0, across ? 0 : Math.sign(go[1]), pick(12, 30));
+            }
+            run();
+        };
+        const listen = yes => {
+            on = yes; was = null;
+            removeEventListener('deviceorientation', feel);
+            if (yes) addEventListener('deviceorientation', feel);
+        };
+        // Asked without a tap, an iPhone says no by itself and shows nothing. Then the button invites, and a tap puts the question.
+        const ask = () => (Sensor.requestPermission ? Sensor.requestPermission() : Promise.resolve('granted')).then(answer => { listen(answer === 'granted'); return on; }, () => false);
+        button.addEventListener('click', async () => {
+            if (on) listen(false); else await ask();
+            keep(on ? 'on' : 'off'); label();
+        });
+        if (recall() === 'off') label();
+        else ask().then(yes => { if (!yes) label(); });                     // otherwise the button shows up with the first reading
+    })();
     const leave = () => { mouse = null; };
     root.addEventListener('pointerleave', leave);
     addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') leave(); });
