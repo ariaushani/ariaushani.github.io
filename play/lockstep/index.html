@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lockstep · Aria Ushani</title>
+    <meta name="description" content="Lockstep, a small strategy game. You move, they all move. Make them crash.">
+    <link rel="canonical" href="https://ariaushani.me/play/lockstep/">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Lockstep · Aria Ushani">
+    <meta property="og:description" content="Lockstep, a small strategy game. You move, they all move. Make them crash.">
+    <meta property="og:url" content="https://ariaushani.me/play/lockstep/">
+    <meta property="og:image" content="https://ariaushani.me/image/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Aria Ushani, spelled out in a field of small squares">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/image/png/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/image/png/apple-icon-180x180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#07090C">
+
+    <link rel="preload" href="/font/saira-expanded.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/font/geist.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/site.css">
+
+    <link rel="stylesheet" href="/play/play.css">
+    <style>
+    [data-mode='title'] #field { opacity: .8; }
+    [data-mode='over'] #hud { visibility: hidden; }
+    h1 { font-size: clamp(44px, min(7.1vw, 22svh), 132px); }
+    #tip { inset-block: var(--below) auto; }
+    @media (max-width: 900px) and (min-height: 461px) {
+        h1 { font-size: clamp(44px, 14.4vw, 104px); }
+        .card { justify-content: flex-end; inset-block-end: 72px; }
+    }
+    @media (min-width: 901px) { .card { inset-inline-end: 52vw; } }
+    @media (max-height: 460px) { h1 { font-size: clamp(32px, 6.4vw, 56px); } .card { inset-inline-end: calc(100svh - 132px + var(--gutter) + 24px); } #tip { inset: auto auto 60px var(--gutter); width: 24vw; text-align: left; } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage" tabindex="-1" data-mode="title">
+        <canvas id="field" aria-hidden="true"></canvas>
+
+        <div id="hud" hidden>
+            <div>
+                <div id="score">0</div>
+                <div class="row" id="chaining"><span id="chain"></span><span id="pips" aria-hidden="true"><i></i><i></i><i></i></span></div>
+            </div>
+            <p id="besting" hidden>Best <span id="best"></span></p>
+        </div>
+        <p id="tip" aria-live="polite"></p>
+        <p class="vh" id="say" aria-live="polite"></p>
+
+        <div class="card" id="title">
+            <h1>Lockstep</h1>
+            <p class="lead">You move, they all move. Make them crash.</p>
+            <p class="muted">Each arrow shows where that square goes when you go up. Turn your move, and theirs turns with it.</p>
+            <noscript><p>The game needs JavaScript to run.</p></noscript>
+            <button class="btn" type="button" id="play" hidden>Play</button>
+        </div>
+        <div class="card" id="over" hidden>
+            <p id="final"></p>
+            <p class="lead" id="cause"></p>
+            <p class="muted" id="tally"></p>
+            <button class="btn" type="button" id="again">Again</button>
+        </div>
+        <a id="other" href="/play/">Other game: Déjà Vu</a>
+        <button type="button" id="sound" hidden>Sound off</button>
+    </main>
+
+    <script src="/play/kit.js"></script>
+    <script src="/play/lockstep/lockstep.js"></script>
+</body>
+</html>

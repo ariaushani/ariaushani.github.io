@@ -86,41 +86,15 @@ function autopilot(w, slack = 16, blind = false) {
 }
 
 {
-    const $ = id => document.getElementById(id), root = document.documentElement;
+    const root = document.documentElement;
     const stage = $('stage'), canvas = $('field'), ctx = canvas.getContext('2d');
     const INK = '#F2F5F7', SIGNAL = '#C8FF3E', AREA = 230000;   // every screen gets the same amount of room, so scores compare
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
     const touch = matchMedia('(pointer: coarse)').matches, tap = touch ? 'Tap' : 'Click or press space';
-    const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window: play on */ } } };
 
     let mode = 'title', w, U = 1, unit = 1, gap = 16, speck = 1, tile, best = +store.get('dejavu-best') || 0, old = best, fresh = !best;
     let last = 0, spare = 0, flow = 1, clock = 0, frame = 0, ended = 0, shown = 0, plan = 0, demo = 0, tipAt = 0, quiet = 0;
     let rings = [], bits = [], words = [];
     const downs = new Set();
-
-    // Sound: every note goes through a delay as long as an echo's, so the tune haunts you too.
-    let audio, sound = store.get('dejavu-sound') === 'on';
-    const listen = () => {
-        if (!sound) return;
-        if (!audio) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) return;
-            const c = new Ctx(), out = c.createGain(), delay = c.createDelay(2), again = c.createGain();
-            out.gain.value = .22; again.gain.value = .42; delay.delayTime.value = LAG / RATE;
-            out.connect(c.destination); out.connect(delay); delay.connect(again); again.connect(delay); again.connect(c.destination);
-            audio = { c, out, delay };
-        }
-        if (audio.c.state === 'suspended') audio.c.resume();
-    };
-    const note = (step, { len = .3, type = 'triangle', loud = 1, slide = 0, wait = 0 } = {}) => {
-        if (!sound || !audio) return;
-        const { c, out } = audio, at = c.currentTime + wait, o = c.createOscillator(), g = c.createGain(), hz = 220 * 2 ** (step / 12);
-        o.type = type; o.frequency.setValueAtTime(hz, at);
-        if (slide) o.frequency.exponentialRampToValueAtTime(hz * 2 ** (slide / 12), at + len);
-        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + .008); g.gain.exponentialRampToValueAtTime(.001, at + len);
-        o.connect(g).connect(out); o.start(at); o.stop(at + len + .02);
-    };
-    const scale = n => [0, 3, 5, 7, 10][n % 5] + 12 * Math.floor(n / 5);
 
     // Fit the drawing to the screen, in whole device pixels.
     const size = () => {
@@ -269,12 +243,12 @@ function autopilot(w, slack = 16, blind = false) {
             if (e.type === 'close' && playing) words.push({ text: 'Close +1', x: e.x, y: e.y, age: 0, life: .8 });
             if (e.type === 'dead') { ring(e.x, e.y, 460, 1); burst(e.x, e.y, 40, INK, 210); }
             if (!playing) continue;
-            if (e.type === 'catch') { note(scale(e.n + 1)); if (fresh && w.loop === 1 && e.n === 1) tip('The hollow square is you, a moment ago. Don’t touch it.'); if (fresh && w.loop === 1 && e.n === 3) tip('One more closes the loop.'); }
-            if (e.type === 'closing') for (let i = 0; i < e.n + 2; i++) note(scale(i + 2), { wait: i * .065, len: .22, loud: .8 });
-            if (e.type === 'loop') { note(0, { len: .9, loud: .9 }); note(7, { len: .9, loud: .6 }); note(12, { len: .9, loud: .6 }); if (audio) audio.delay.delayTime.value = LAG / RATE / w.pace(); if (fresh && e.n === 2) tip('Loop closed, past erased. The next one is faster.'); }
-            if (e.type === 'close') note(31, { len: .09, type: 'sine', loud: .5 });
-            if (e.type === 'miss') { note(-12, { len: .35, type: 'sine', loud: .8 }); tip('Too slow. You get an echo anyway.', 2.5); }
-            if (e.type === 'dead') { note(12, { len: .7, type: 'sawtooth', loud: .45, slide: -36 }); setMode('rewind'); ended = clock; }
+            if (e.type === 'catch') { sound.note(sound.scale(e.n + 1)); if (fresh && w.loop === 1 && e.n === 1) tip('The hollow square is you, a moment ago. Don’t touch it.'); if (fresh && w.loop === 1 && e.n === 3) tip('One more closes the loop.'); }
+            if (e.type === 'closing') for (let i = 0; i < e.n + 2; i++) sound.note(sound.scale(i + 2), { wait: i * .065, len: .22, loud: .8 });
+            if (e.type === 'loop') { sound.note(0, { len: .9, loud: .9 }); sound.note(7, { len: .9, loud: .6 }); sound.note(12, { len: .9, loud: .6 }); sound.echo(LAG / RATE / w.pace()); if (fresh && e.n === 2) tip('Loop closed, past erased. The next one is faster.'); }
+            if (e.type === 'close') sound.note(31, { len: .09, type: 'sine', loud: .5 });
+            if (e.type === 'miss') { sound.note(-12, { len: .35, type: 'sine', loud: .8 }); tip('Too slow. You get an echo anyway.', 2.5); }
+            if (e.type === 'dead') { sound.note(12, { len: .7, type: 'sawtooth', loud: .45, slide: -36 }); setMode('rewind'); ended = clock; }
             if (best && w.score > best && !shown) { shown = 1; tip('New best. Keep going.', 3); }
             pips();
         }
@@ -287,10 +261,10 @@ function autopilot(w, slack = 16, blind = false) {
         if (m !== 'play') { downs.clear(); w.release(); $('tip').classList.remove('on'); }
     };
     const start = () => {
-        listen(); begin(); setMode('play'); pips(); old = best; shown = 0; flow = .2; quiet = 0;
+        sound.listen(); begin(); setMode('play'); pips(); old = best; shown = 0; flow = .2; quiet = 0;
         stage.focus({ preventScroll: true });
         if (fresh) tip(`${tap} to curl the other way. Hold to fly straight.`, 60);
-        if (audio) audio.delay.delayTime.value = LAG / RATE / w.pace();
+        sound.echo(LAG / RATE / w.pace());
         run();
     };
     const finish = () => {
@@ -305,7 +279,7 @@ function autopilot(w, slack = 16, blind = false) {
         setMode('over'); pips(); ended = performance.now();
     };
     const pause = () => { if (mode === 'play') { setMode('pause'); } };
-    const resume = () => { listen(); setMode('play'); flow = .2; quiet = 0; stage.focus({ preventScroll: true }); run(); };
+    const resume = () => { sound.listen(); setMode('play'); flow = .2; quiet = 0; stage.focus({ preventScroll: true }); run(); };
 
     const fly = (dt, pace) => {
         spare += dt * pace * RATE;
@@ -345,7 +319,7 @@ function autopilot(w, slack = 16, blind = false) {
     const run = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
 
     const push = () => {
-        if (mode === 'play') { w.press(); note(24, { len: .05, type: 'sine', loud: .18 }); quiet = 0; }
+        if (mode === 'play') { w.press(); sound.note(24, { len: .05, type: 'sine', loud: .18 }); quiet = 0; }
         else if (mode === 'over' && performance.now() - ended > 350) start();
         else if (mode === 'pause') resume();
     };
@@ -369,12 +343,11 @@ function autopilot(w, slack = 16, blind = false) {
     });
     addEventListener('keyup', e => { if (downs.delete(e.code) && !downs.size) w.release(); });
     addEventListener('blur', pause);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (audio) audio.c.suspend(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.rest(); } });
 
     $('play').onclick = start; $('again').onclick = start; $('go').onclick = resume;
-    const label = () => { $('sound').textContent = sound ? 'Sound on' : 'Sound off'; };
-    $('sound').onclick = () => { sound = !sound; store.set('dejavu-sound', sound ? 'on' : 'off'); label(); listen(); note(12); if (mode === 'play') stage.focus({ preventScroll: true }); };
-    label(); $('sound').hidden = $('play').hidden = false;
+    sound.button(() => { if (mode === 'play') stage.focus({ preventScroll: true }); });
+    $('play').hidden = false;
     $('keys').textContent = `You never stop curling. ${tap} to curl the other way, or hold to fly straight.`;
 
     // Behind the title, the game plays itself. With reduced motion it's a still from the same run.
