@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Play · Aria Ushani</title>
-    <meta name="description" content="A small game: six tables, one bad record in each. Can you find it?">
+    <meta name="description" content="Déjà Vu, a one-button game. Catch the light. Avoid your past.">
     <link rel="canonical" href="https://ariaushani.me/play/">
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="Play · Aria Ushani">
-    <meta property="og:description" content="A small game: six tables, one bad record in each. Can you find it?">
+    <meta property="og:description" content="Déjà Vu, a one-button game. Catch the light. Avoid your past.">
     <meta property="og:url" content="https://ariaushani.me/play/">
     <meta property="og:image" content="https://ariaushani.me/image/og-image.png">
     <meta property="og:image:width" content="1200">
@@ -28,24 +28,35 @@
     <link rel="stylesheet" href="/site.css">
 
     <style>
-    body { display: grid; grid-template-rows: auto 1fr auto; min-height: 100svh; }
-    main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 7vw; align-content: center; align-items: start; padding: 40px var(--gutter) 64px; }
-    h1 { font-size: clamp(34px, 3.8vw, 56px); line-height: 1.05; }
-    .intro { margin-top: 24px; max-width: 38ch; color: var(--muted); }
-    .bar { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 14px; }
-    .bar span:last-child { color: var(--muted); }
-    .cols, .rec { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 12px; width: 100%; padding: 0 16px; text-align: left; border: 0; border-top: 1px solid var(--line); }
-    .cols.four, .rec.four { grid-template-columns: 1.5fr .8fr 1fr 1fr; }
-    .cols { padding-block: 10px; color: var(--muted); font-size: 15px; }
-    .rec { align-items: center; min-height: 56px; background: none; color: inherit; font-variant-numeric: tabular-nums; }
-    .rec:hover:enabled { background: #12161B; }
-    .rec:focus-visible { outline-offset: -2px; }
-    .rec:disabled { cursor: default; color: var(--muted); }
-    .rec.found { background: var(--signal); color: var(--bg); font-weight: 600; }
-    .say { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; min-height: 104px; padding-top: 20px; border-top: 1px solid var(--line); }
-    .say p { flex: 1 1 260px; max-width: 46ch; }
-    @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); align-content: start; } }
-    @media (max-width: 480px) { .cols, .rec { gap: 8px; padding-inline: 8px; font-size: 16px; } }
+    html, body { height: 100%; }
+    body { position: relative; overflow: hidden; }
+    header { position: absolute; inset: 0 0 auto; z-index: 1; transition: opacity .3s; }
+    [data-mode='play'] header:not(:hover):not(:focus-within) { opacity: .35; }
+    #stage { position: absolute; inset: 0; overflow: hidden; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    #stage:not([data-mode='title']) { touch-action: none; }
+    #field { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .35s; }
+    [data-mode='title'] #field { opacity: .5; }
+    [data-mode='pause'] #field, [data-mode='over'] #field { opacity: .45; }
+    .card { position: absolute; inset: 84px var(--gutter) 24px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 20px; pointer-events: none; }
+    .card .btn { margin-top: 12px; min-width: 132px; justify-content: center; pointer-events: auto; }
+    h1, h2, #final { margin-left: -.05em; font: 800 clamp(48px, min(12.6vw, 30svh), 208px)/.9 var(--display); letter-spacing: -.02em; text-transform: uppercase; }
+    h2 { font-size: clamp(36px, 7vw, 88px); }
+    #final { font-size: clamp(56px, min(26vw, 30svh), 208px); font-variant-numeric: tabular-nums; }
+    .lead { font-size: clamp(19px, 1.8vw, 24px); line-height: 1.35; max-width: 34ch; }
+    .card .muted { max-width: 44ch; }
+    #hud { position: absolute; inset: 84px var(--gutter) auto; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+    #score { font: 800 clamp(40px, 5vw, 64px)/1 var(--display); margin-left: -.04em; font-variant-numeric: tabular-nums; }
+    [data-mode='over'] #hud > div { visibility: hidden; }
+    .row { display: flex; align-items: center; gap: 12px; margin-top: 10px; color: var(--muted); }
+    #pips { display: flex; gap: 4px; }
+    #pips i { width: 9px; height: 9px; border: 1px solid var(--muted); transition: background-color .15s, border-color .15s; }
+    #pips i.on { background: var(--signal); border-color: var(--signal); }
+    #besting { color: var(--muted); font-variant-numeric: tabular-nums; }
+    #tip { position: absolute; inset: auto var(--gutter) max(72px, 9svh); text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; text-wrap: balance; }
+    #tip.on { opacity: 1; }
+    #sound { position: absolute; right: var(--gutter); bottom: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
+    #sound:hover { color: var(--ink); }
+    @media (max-height: 460px) { .card { inset-block: 64px 12px; gap: 10px; } .card .btn { margin-top: 4px; min-height: 44px; } #hud { inset-block-start: 68px; } }
     </style>
 </head>
 <body>
@@ -60,106 +71,39 @@
         </nav>
     </header>
 
-    <main>
-        <div>
-            <h1>One of these records is wrong</h1>
-            <p class="intro">Pick the row you wouldn’t trust. There are six rounds, and they get sneakier.</p>
-            <noscript><p class="intro">The game needs JavaScript to run.</p></noscript>
+    <main id="stage" tabindex="-1" data-mode="title">
+        <canvas id="field" aria-hidden="true"></canvas>
+
+        <div id="hud" hidden>
+            <div>
+                <div id="score">0</div>
+                <div class="row"><span id="loop"></span><span id="pips" aria-hidden="true"></span></div>
+            </div>
+            <p id="besting" hidden>Best <span id="best"></span></p>
         </div>
-        <div id="game" hidden>
-            <div class="bar"><span id="name"></span><span id="count"></span></div>
-            <div id="table"></div>
-            <div class="say"><p id="msg" aria-live="polite"></p><button class="btn" type="button" id="next" hidden>Next</button></div>
+        <p id="tip" aria-live="polite"></p>
+        <p class="vh" id="say" aria-live="polite"></p>
+
+        <div class="card" id="title">
+            <h1 lang="fr">Déjà Vu</h1>
+            <p class="lead">Catch the light. Avoid your past.</p>
+            <p class="muted" id="keys">You never stop curling. Press to curl the other way, or hold to fly straight.</p>
+            <noscript><p>The game needs JavaScript to run.</p></noscript>
+            <button class="btn" type="button" id="play" hidden>Play</button>
         </div>
+        <div class="card" id="pause" hidden>
+            <h2>Paused</h2>
+            <button class="btn" type="button" id="go">Carry on</button>
+        </div>
+        <div class="card" id="over" hidden>
+            <p id="final"></p>
+            <p class="lead" id="cause"></p>
+            <p class="muted" id="tally"></p>
+            <button class="btn" type="button" id="again">Again</button>
+        </div>
+        <button type="button" id="sound" hidden>Sound off</button>
     </main>
 
-    <footer>
-        <ul class="links">
-            <li><a href="mailto:ariaushani@proton.me">Email</a></li>
-            <li><a href="https://www.linkedin.com/in/ariaushani">LinkedIn</a></li>
-            <li><a href="https://github.com/ariaushani">GitHub</a></li>
-            <li hidden><button type="button" data-wa="NDI4NjU3OTE4NzE=">WhatsApp</button></li>
-        </ul>
-    </footer>
-
-    <script src="/site.js"></script>
-    <script>
-    {
-        const $ = id => document.getElementById(id);
-
-        // The game. `bad` is the index of the wrong row.
-        const rounds = [
-            { name: 'Boston weather, °C', cols: ['Day', 'Low', 'High'], bad: 2,
-              rows: [['Monday', '18', '27'], ['Tuesday', '19', '29'], ['Wednesday', '20', '84'], ['Thursday', '19', '28']],
-              why: 'Boston didn’t boil. That’s 84 °F, or about 29 °C: a good reading in the wrong unit.' },
-            { name: 'Shipping log', cols: ['Order', 'Ordered', 'Shipped'], bad: 2,
-              rows: [['5101', 'Mar 3', 'Mar 5'], ['5102', 'Mar 4', 'Mar 6'], ['5103', 'Mar 9', 'Mar 7'], ['5104', 'Mar 10', 'Mar 12']],
-              why: 'Order 5103 left the building two days before anyone ordered it.' },
-            { name: 'Invoice lines', cols: ['Item', 'Qty', 'Price', 'Total'], bad: 3,
-              rows: [['Mugs', '4', '$9', '$36'], ['Pens', '12', '$2', '$24'], ['Lamps', '2', '$35', '$70'], ['Chairs', '3', '$48', '$134']],
-              why: 'Three chairs at $48 come to $144. One digit off, and it still looks fine at a glance.' },
-            { name: 'Store addresses', cols: ['City', 'State', 'ZIP'], bad: 1,
-              rows: [['Boston', 'MA', '02108'], ['Salem', 'MA', '1970'], ['Denver', 'CO', '80202'], ['Austin', 'TX', '78701']],
-              why: 'Salem’s ZIP is 01970. Something read it as a number and dropped the zero.' },
-            { name: 'City coordinates', cols: ['City', 'Latitude', 'Longitude'], bad: 2,
-              rows: [['Tokyo', '35.68', '139.69'], ['Sydney', '−33.87', '151.21'], ['Lima', '−77.04', '−12.05'], ['Cairo', '30.04', '31.24']],
-              why: 'Lima’s latitude and longitude are swapped. As written, it’s in Antarctica.' },
-            { name: 'New members', cols: ['Member', 'Joined', 'Plan'], bad: 1,
-              rows: [['8841', '2023-02-28', 'Basic'], ['8842', '2023-02-29', 'Basic'], ['9907', '2024-02-29', 'Plus'], ['9911', '2024-03-01', 'Basic']],
-              why: '2023 wasn’t a leap year, so that day never happened. 2024 was, so the other February 29 is fine.' }
-        ];
-        let at = 0, first = 0, misses = 0;
-        const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
-        const show = () => {
-            const r = rounds[at], four = r.cols.length > 3 ? ' four' : '';
-            misses = 0;
-            $('name').textContent = r.name;
-            $('count').textContent = `${at + 1} of ${rounds.length}`;
-            $('msg').textContent = '';
-            $('next').hidden = true;
-            const head = el('div', 'cols' + four);
-            head.setAttribute('aria-hidden', 'true');
-            head.append(...r.cols.map(c => el('span', '', c)));
-            const list = r.rows.map((row, i) => {
-                const b = el('button', 'rec' + four);
-                b.type = 'button';
-                b.append(...row.map((v, j) => {
-                    const cell = el('span', '');
-                    cell.append(el('span', 'vh', r.cols[j] + ' '), v);
-                    return cell;
-                }));
-                b.onclick = () => pick(b, i);
-                return b;
-            });
-            $('table').replaceChildren(head, ...list);
-        };
-        const pick = (b, i) => {
-            const r = rounds[at], rows = [...document.querySelectorAll('.rec')];
-            if (i !== r.bad) {
-                misses++;
-                b.disabled = true;
-                rows.find(x => !x.disabled).focus();
-                $('msg').textContent = 'That one checks out. Try another.';
-                return;
-            }
-            if (!misses) first++;
-            rows.forEach(x => { x.disabled = true; });
-            b.classList.add('found');
-            const last = at === rounds.length - 1;
-            $('msg').textContent = r.why + (last ? ` You caught ${first} of ${rounds.length} on the first try.` : '');
-            $('next').textContent = last ? 'Play again' : 'Next';
-            $('next').hidden = false;
-            $('next').focus({ preventScroll: true });
-        };
-        $('next').onclick = () => {
-            at = (at + 1) % rounds.length;
-            if (!at) first = 0;
-            show();
-            document.querySelector('.rec').focus({ preventScroll: true });
-        };
-        show();
-        $('game').hidden = false;
-    }
-    </script>
+    <script src="/play/dejavu.js"></script>
 </body>
 </html>

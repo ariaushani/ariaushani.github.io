@@ -43,7 +43,7 @@ button { font: inherit; cursor: pointer; }
 footer { padding: 28px var(--gutter); border-top: 1px solid var(--line); }
 
 .btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border: 0; background: var(--signal); color: var(--bg); font-weight: 600; text-decoration: none; }
-.btn:hover { background: var(--ink); }
+@media (hover: hover) { .btn:hover { background: var(--ink); } }
 .btn:active { background: var(--muted); }
 
 /* Moving between pages fades the content while the menu stays put. */
