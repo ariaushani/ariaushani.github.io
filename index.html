@@ -36,6 +36,7 @@
     h1 { position: relative; width: max-content; margin: 0; font-size: max(48px, min((100vw - 2 * var(--gutter)) / 4.17, (100svh - 230px) / 1.76)); font-weight: 800; line-height: .88; letter-spacing: 0; text-transform: uppercase; }
     .js h1 { opacity: 0; }   /* the canvas draws it instead */
     footer.base { display: flex; border: 0; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 40px; padding: 24px var(--gutter) 28px; pointer-events: none; }
+    @media (max-height: 440px) { footer.base { gap: 4px 40px; padding-block: 8px 12px; } }
     .base p { text-wrap: balance; }
     .links { pointer-events: auto; }
     </style>
