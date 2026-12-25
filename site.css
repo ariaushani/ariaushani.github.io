@@ -1,73 +1,42 @@
-@font-face { font-family: 'Rokkitt'; src: url('/font/rokkitt.woff2') format('woff2'); font-weight: 400 800; font-display: swap; }
-@font-face { font-family: 'Libre Franklin'; src: url('/font/libre-franklin.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Saira Expanded'; src: url('/font/saira-expanded.woff2') format('woff2'); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: 'Geist'; src: url('/font/geist.woff2') format('woff2'); font-weight: 300 800; font-display: swap; }
 
 :root {
-    color-scheme: light dark;
-    /* The poster colours stay the same in light and dark. */
-    --indigo: #1F3A6B;
-    --ivory: #EEE8DD;
-    --stamp: #4766A8;
-    --bg: #FFFFFF;
-    --ink: #16181D;
-    --muted: #595E68;
-    --line: #DFE1E6;
-    --accent: #1F3A6B;
-    --on-accent: #FFFFFF;
+    color-scheme: dark;
+    --bg: #07090C;
+    --ink: #F2F5F7;
+    --muted: #98A2AD;
+    --line: #20262E;
+    --signal: #C8FF3E;   /* the one accent: whatever needs attention */
     --gutter: max(5vw, 20px);
-    --display: 'Rokkitt', Rockwell, 'Roboto Slab', serif;
-}
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #12110F;
-        --ink: #EEE8DD;
-        --muted: #B3AA9C;
-        --line: #2E2A25;
-        --accent: #8FA0D6;
-        --on-accent: #12110F;
-    }
+    --display: 'Saira Expanded', 'Eurostile Extended', sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
-html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 'Libre Franklin', system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 'Geist', system-ui, sans-serif; }
 h1, h2, h3, h4, p, ul, dl, dd { margin: 0; padding: 0; }
 p { text-wrap: pretty; }
 ul { list-style: none; }
-h1, h2 { font-family: var(--display); font-weight: 800; letter-spacing: -.02em; word-spacing: -.12em; text-wrap: balance; }
-a { color: var(--accent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
-a:hover { text-decoration-thickness: 2px; }
+h1, h2 { font-family: var(--display); font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+a { color: inherit; text-underline-offset: .25em; text-decoration-color: var(--muted); text-decoration-thickness: 1px; }
+a:hover { text-decoration-color: var(--signal); }
 button { font: inherit; cursor: pointer; }
-:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 4px; }
+::selection { background: var(--signal); color: var(--bg); }
 .muted { color: var(--muted); }
 [hidden] { display: none !important; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.seal { background: currentColor; aspect-ratio: 368 / 736; -webkit-mask: url('/image/logo/seal.svg') center / contain no-repeat; mask: url('/image/logo/seal.svg') center / contain no-repeat; }
+.nav { display: flex; justify-content: space-between; align-items: center; padding: 20px var(--gutter); }
+.nav ul { display: flex; gap: 32px; }
+.nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.nav li a:hover { color: var(--signal); }
+.nav li [aria-current]::before { content: ''; width: 8px; height: 8px; margin-right: 10px; background: var(--signal); }
 
-.poster { background: var(--indigo); color: var(--ivory); padding-inline: var(--gutter); }
-.poster a { color: inherit; }
+.links { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.links a, .links button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); text-decoration: none; }
+.links a:hover, .links button:hover { color: var(--signal); }
+footer { padding: 28px var(--gutter); border-top: 1px solid var(--line); }
 
-.nav { display: flex; justify-content: space-between; align-items: center; padding-block: 16px; font-weight: 600; }
-.nav a { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; text-decoration: none; }
-.nav a:hover, .nav [aria-current] { text-decoration: underline; }
-.nav .seal { width: 20px; }
-.nav ul { display: flex; gap: 28px; }
-
-.btn {
-    display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 4px;
-    background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none;
-}
-.btn:hover { text-decoration: underline; }
-.poster .btn { background: var(--ivory); color: var(--indigo); }
-
-.contact { padding-block: clamp(48px, 7vw, 88px); }
-.contact h2 { font-size: clamp(36px, 5vw, 60px); line-height: 1; }
-.contact ul { display: flex; flex-wrap: wrap; gap: 4px 36px; margin-top: 20px; }
-.contact a, .contact li button { display: inline-flex; align-items: center; min-height: 44px; }
-.contact li button { padding: 0; border: 0; background: none; color: inherit; text-decoration: underline 1px; text-underline-offset: .2em; }
-.contact li button:hover { text-decoration-thickness: 2px; }
-
-@media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-}
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border: 0; background: var(--signal); color: var(--bg); font-weight: 600; text-decoration: none; }
+.btn:hover { background: var(--ink); }

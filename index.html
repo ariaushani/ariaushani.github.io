@@ -4,108 +4,63 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Aria Ushani</title>
-    <meta name="description" content="Aria Ushani’s corner of the web: a stamp to play with, a small game about bad data, and a page about work.">
+    <meta name="description" content="Aria Ushani’s corner of the web: an interactive field of squares, a small game about bad data, and a page about work.">
     <link rel="canonical" href="https://ariaushani.me/">
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="Aria Ushani">
-    <meta property="og:description" content="Aria Ushani’s corner of the web: a stamp to play with, a small game about bad data, and a page about work.">
+    <meta property="og:description" content="Aria Ushani’s corner of the web: an interactive field of squares, a small game about bad data, and a page about work.">
     <meta property="og:url" content="https://ariaushani.me/">
     <meta property="og:image" content="https://ariaushani.me/image/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Aria Ushani, beside an AU stamp">
+    <meta property="og:image:alt" content="Aria Ushani, spelled out in a field of small squares">
     <meta name="twitter:card" content="summary_large_image">
 
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/image/png/favicon-32x32.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="/image/png/android-icon-192x192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/image/png/apple-icon-180x180.png">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#1F3A6B">
+    <meta name="theme-color" content="#07090C">
 
-    <link rel="preload" href="/font/rokkitt.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/font/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/font/saira-expanded.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/font/geist.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/site.css">
+    <script>document.documentElement.classList.add('js');</script>
 
     <style>
-    .hero { position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: min(100svh, 860px); user-select: none; -webkit-user-select: none; }
-    .hero > .nav, .hero > .text { position: relative; z-index: 1; }
-    .text { margin-block: auto clamp(40px, 7vh, 80px); }
-    .hero h1 { font-size: clamp(84px, 15.5vw, 216px); line-height: .76; letter-spacing: -.045em; }
-    .hero p { max-width: 34ch; margin: clamp(28px, 4vh, 44px) 0 28px; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.45; }
-    .hero > .seal { position: absolute; right: 8vw; top: 88px; height: min(100% - 136px, 62vw); transform: rotate(4deg); animation: press .45s cubic-bezier(.2, .8, .3, 1); }
-    @keyframes press { from { transform: rotate(7deg) scale(1.12); } }
-    .stamps { position: absolute; inset: 0; pointer-events: none; color: var(--stamp); }
-    .stamps .seal { position: absolute; translate: -50% -50%; animation: tap .16s ease-out; }
-    @keyframes tap { from { scale: 1.25; } }
-    .tools { display: flex; flex-wrap: wrap; gap: 8px 20px; min-height: 48px; }
-    .plain { min-height: 48px; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline 1px; text-underline-offset: .2em; }
-
-    .game { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 7vw; align-items: start; padding: clamp(56px, 9vw, 120px) var(--gutter); }
-    .game h2 { font-size: clamp(42px, 4.6vw, 66px); line-height: .95; }
-    .game .intro { margin-top: 20px; max-width: 38ch; }
-    .bar { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); font-weight: 600; }
-    .cols, .rec { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 12px; width: 100%; padding: 0 12px; text-align: left; }
-    .cols.four, .rec.four { grid-template-columns: 1.5fr .8fr 1fr 1fr; }
-    .cols { padding-block: 10px; color: var(--muted); font-size: 15px; }
-    .rec { align-items: center; min-height: 56px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font-variant-numeric: tabular-nums; }
-    .rec:hover:enabled { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-    .rec:focus-visible { outline-offset: -2px; }
-    .rec:disabled { cursor: default; color: var(--muted); }
-    .rec.found { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-    .say { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; min-height: 104px; padding-top: 20px; border-top: 1px solid var(--line); }
-    .say p { flex: 1 1 260px; max-width: 46ch; }
-
-    @media (max-width: 900px) { .game { grid-template-columns: minmax(0, 1fr); } }
-    @media (max-width: 760px) {
-        .hero { min-height: 0; }
-        .text { margin-block: 32px 0; }
-        .hero h1 { font-size: clamp(84px, 29vw, 190px); }
-        .hero > .seal { position: relative; right: auto; top: auto; align-self: flex-end; width: 58vw; height: auto; margin: 32px 2vw -52vw 0; }
-        .cols, .rec { gap: 8px; padding-inline: 8px; font-size: 16px; }
-    }
+    body { position: relative; display: grid; grid-template-rows: auto 1fr auto; min-height: 100svh; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+    .nav, .base { position: relative; }
+    main { display: grid; align-content: center; padding: 0 var(--gutter); pointer-events: none; }
+    h1 { position: relative; width: max-content; font-size: min(18.6vw, 33svh); font-weight: 800; line-height: .88; letter-spacing: 0; text-transform: uppercase; }
+    .js h1 { opacity: 0; }   /* the canvas draws it instead */
+    footer.base { display: flex; border: 0; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 40px; padding: 24px var(--gutter) 28px; pointer-events: none; }
+    .base p { max-width: 36ch; }
+    .links { pointer-events: auto; }
     </style>
 </head>
 <body>
+    <canvas aria-hidden="true"></canvas>
 
-    <header class="poster hero">
-        <div class="stamps" aria-hidden="true"></div>
+    <header>
         <nav class="nav" aria-label="Main">
-            <a href="/" aria-current="page"><span class="seal" aria-hidden="true"></span>Home</a>
+            <a class="logo" href="/" aria-label="Aria Ushani, home" aria-current="page"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
             <ul>
                 <li><a href="/work/">Work</a></li>
-                <li><a href="#contact">Contact</a></li>
+                <li><a href="/play/">Play</a></li>
             </ul>
         </nav>
-        <div class="text">
-            <h1>Aria<br>Ushani</h1>
-            <p>I look after data for a living, near Boston. This is my corner of the web.</p>
-            <div class="tools" hidden>
-                <button class="btn" type="button" id="stamp">Stamp the page</button>
-                <button class="plain" type="button" id="clear" hidden>Wash it off</button>
-            </div>
-        </div>
-        <div class="seal" aria-hidden="true"></div>
     </header>
 
     <main>
-        <section class="game" id="game" aria-labelledby="game-title" hidden>
-            <div>
-                <h2 id="game-title">One of these records is wrong</h2>
-                <p class="intro">Pick the row you wouldn’t trust. There are six rounds, and they get sneakier.</p>
-            </div>
-            <div>
-                <div class="bar"><span id="name"></span><span id="count"></span></div>
-                <div id="table"></div>
-                <div class="say"><p id="msg" aria-live="polite"></p><button class="btn" type="button" id="next" hidden>Next</button></div>
-            </div>
-        </section>
+        <h1>Aria<br>Ushani</h1>
     </main>
 
-    <footer class="poster contact" id="contact">
-        <h2>Say hello</h2>
-        <ul>
-            <li><a href="mailto:ariaushani@proton.me">ariaushani@proton.me</a></li>
+    <footer class="base">
+        <p>I look after data for a living, near Boston. This is my corner of the web.</p>
+        <ul class="links">
+            <li><a href="mailto:ariaushani@proton.me">Email</a></li>
             <li><a href="https://www.linkedin.com/in/ariaushani">LinkedIn</a></li>
             <li><a href="https://github.com/ariaushani">GitHub</a></li>
             <li hidden><button type="button" data-wa="NDI4NjU3OTE4NzE=">WhatsApp</button></li>
@@ -113,102 +68,6 @@
     </footer>
 
     <script src="/site.js"></script>
-    <script>
-    {
-        const $ = id => document.getElementById(id);
-
-        // Stamps
-        const hero = document.querySelector('.hero'), layer = document.querySelector('.stamps');
-        const stamp = (x, y) => {
-            const s = document.createElement('span');
-            s.className = 'seal';
-            s.style.cssText = `left:${x}%;top:${y}%;width:${44 + Math.random() * 36}px;rotate:${Math.random() * 40 - 20}deg`;
-            layer.append(s);
-            if (layer.children.length > 60) layer.firstChild.remove();
-            $('clear').hidden = false;
-        };
-        document.querySelector('.tools').hidden = false;
-        $('stamp').onclick = () => stamp(8 + Math.random() * 84, 12 + Math.random() * 76);
-        $('clear').onclick = () => { layer.replaceChildren(); $('clear').hidden = true; $('stamp').focus(); };
-        hero.addEventListener('click', e => {
-            if (e.target.closest('a, button')) return;
-            const b = hero.getBoundingClientRect();
-            stamp((e.clientX - b.left) / b.width * 100, (e.clientY - b.top) / b.height * 100);
-        });
-
-        // The game. `bad` is the index of the wrong row.
-        const rounds = [
-            { name: 'Boston weather, °C', cols: ['Day', 'Low', 'High'], bad: 2,
-              rows: [['Monday', '18', '27'], ['Tuesday', '19', '29'], ['Wednesday', '20', '84'], ['Thursday', '19', '28']],
-              why: 'Boston didn’t boil. That’s 84 °F, or about 29 °C: a good reading in the wrong unit.' },
-            { name: 'Shipping log', cols: ['Order', 'Ordered', 'Shipped'], bad: 2,
-              rows: [['5101', 'Mar 3', 'Mar 5'], ['5102', 'Mar 4', 'Mar 6'], ['5103', 'Mar 9', 'Mar 7'], ['5104', 'Mar 10', 'Mar 12']],
-              why: 'Order 5103 left the building two days before anyone ordered it.' },
-            { name: 'Invoice lines', cols: ['Item', 'Qty', 'Price', 'Total'], bad: 3,
-              rows: [['Mugs', '4', '$9', '$36'], ['Pens', '12', '$2', '$24'], ['Lamps', '2', '$35', '$70'], ['Chairs', '3', '$48', '$134']],
-              why: 'Three chairs at $48 come to $144. One digit off, and it still looks fine at a glance.' },
-            { name: 'Store addresses', cols: ['City', 'State', 'ZIP'], bad: 1,
-              rows: [['Boston', 'MA', '02108'], ['Salem', 'MA', '1970'], ['Denver', 'CO', '80202'], ['Austin', 'TX', '78701']],
-              why: 'Salem’s ZIP is 01970. Something read it as a number and dropped the zero.' },
-            { name: 'City coordinates', cols: ['City', 'Latitude', 'Longitude'], bad: 2,
-              rows: [['Tokyo', '35.68', '139.69'], ['Sydney', '−33.87', '151.21'], ['Lima', '−77.04', '−12.05'], ['Cairo', '30.04', '31.24']],
-              why: 'Lima’s latitude and longitude are swapped. As written, it’s in Antarctica.' },
-            { name: 'New members', cols: ['Member', 'Joined', 'Plan'], bad: 1,
-              rows: [['8841', '2023-02-28', 'Basic'], ['8842', '2023-02-29', 'Basic'], ['9907', '2024-02-29', 'Plus'], ['9911', '2024-03-01', 'Basic']],
-              why: '2023 wasn’t a leap year, so that day never happened. 2024 was, so the other February 29 is fine.' }
-        ];
-        let at = 0, first = 0, misses = 0;
-        const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
-        const show = () => {
-            const r = rounds[at], four = r.cols.length > 3 ? ' four' : '';
-            misses = 0;
-            $('name').textContent = r.name;
-            $('count').textContent = `${at + 1} of ${rounds.length}`;
-            $('msg').textContent = '';
-            $('next').hidden = true;
-            const head = el('div', 'cols' + four);
-            head.setAttribute('aria-hidden', 'true');
-            head.append(...r.cols.map(c => el('span', '', c)));
-            const list = r.rows.map((row, i) => {
-                const b = el('button', 'rec' + four);
-                b.type = 'button';
-                b.append(...row.map((v, j) => {
-                    const cell = el('span', '');
-                    cell.append(el('span', 'vh', r.cols[j] + ' '), v);
-                    return cell;
-                }));
-                b.onclick = () => pick(b, i);
-                return b;
-            });
-            $('table').replaceChildren(head, ...list);
-        };
-        const pick = (b, i) => {
-            const r = rounds[at], rows = [...document.querySelectorAll('.rec')];
-            if (i !== r.bad) {
-                misses++;
-                b.disabled = true;
-                rows.find(x => !x.disabled).focus();
-                $('msg').textContent = 'That one checks out. Try another.';
-                return;
-            }
-            if (!misses) first++;
-            rows.forEach(x => { x.disabled = true; });
-            b.classList.add('found');
-            const last = at === rounds.length - 1;
-            $('msg').textContent = r.why + (last ? ` You caught ${first} of ${rounds.length} on the first try.` : '');
-            $('next').textContent = last ? 'Play again' : 'Next';
-            $('next').hidden = false;
-            $('next').focus({ preventScroll: true });
-        };
-        $('next').onclick = () => {
-            at = (at + 1) % rounds.length;
-            if (!at) first = 0;
-            show();
-            document.querySelector('.rec').focus({ preventScroll: true });
-        };
-        show();
-        $('game').hidden = false;
-    }
-    </script>
+    <script src="/field.js"></script>
 </body>
 </html>
