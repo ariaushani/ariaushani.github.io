@@ -30,13 +30,13 @@
 
     <style>
     body { position: relative; display: grid; grid-template-rows: auto 1fr auto; min-height: 100svh; }
-    canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
     .nav, .base { position: relative; }
     main { display: grid; align-content: center; padding: 0 var(--gutter); pointer-events: none; }
-    h1 { position: relative; width: max-content; font-size: min(18.6vw, 33svh); font-weight: 800; line-height: .88; letter-spacing: 0; text-transform: uppercase; }
+    h1 { position: relative; width: max-content; margin: 0; font-size: max(48px, min((100vw - 2 * var(--gutter)) / 4.17, (100svh - 230px) / 1.76)); font-weight: 800; line-height: .88; letter-spacing: 0; text-transform: uppercase; }
     .js h1 { opacity: 0; }   /* the canvas draws it instead */
     footer.base { display: flex; border: 0; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 40px; padding: 24px var(--gutter) 28px; pointer-events: none; }
-    .base p { max-width: 36ch; }
+    .base p { text-wrap: balance; }
     .links { pointer-events: auto; }
     </style>
 </head>
@@ -58,7 +58,7 @@
     </main>
 
     <footer class="base">
-        <p>I look after data for a living, near Boston. This is my corner of the web.</p>
+        <p>I look after data for a living, near Boston.<br>This is my corner of the web.</p>
         <ul class="links">
             <li><a href="mailto:ariaushani@proton.me">Email</a></li>
             <li><a href="https://www.linkedin.com/in/ariaushani">LinkedIn</a></li>
@@ -68,6 +68,6 @@
     </footer>
 
     <script src="/site.js"></script>
-    <script src="/field.js"></script>
+    <script src="/field.js" onerror="document.documentElement.classList.remove('js')"></script>
 </body>
 </html>

@@ -1,170 +1,369 @@
-// The home page field: a grid of squares that spells the name.
-// Noise settles into place on load; after that it only moves when a visitor does.
-// Green squares are bad records, sitting off the grid. Go near one to fix it.
+// The home page field: thousands of small squares that spell the name, drawn with WebGL.
+// They stream into place on load. After that each square has momentum and a spring:
+// moving the pointer drags them along, a click sends out a ring, and they glide home.
+// Behind the name is a grid of dots. They glow around the pointer, and small signals
+// run along them, turning corners and passing behind the letters.
+// Nothing runs once everything is at rest.
 (async () => {
-    const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
-    const h1 = document.querySelector('h1');
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
-    const INK = '#F2F5F7', SIGNAL = '#C8FF3E', INTRO = 1500, BAD = 7;
-    const TEXT = .3;   // how much of a cell the name must cover before it counts as part of a letter
-    let W, H, gap, n, hx, hy, x, y, sx, sy, cover, size, bad = [], free = [];
-    let mouse = null, pulses = [], running = false, started = 0;
+    const root = document.documentElement, canvas = document.querySelector('canvas'), h1 = document.querySelector('h1');
+    const gl = canvas.getContext('webgl2', { antialias: false });
+    const giveUp = () => { root.classList.remove('js'); canvas.hidden = true; };   // shows the plain heading
+    if (!gl) return giveUp();
+    canvas.addEventListener('webglcontextlost', giveUp);
 
+    const INTRO = 2.7, TAIL = 11, STEP = 1 / 60;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const VERT = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec2 home;   // resting centre, device pixels
+    layout(location=1) in vec3 look;   // size, alpha, how much it glows near the pointer
+    layout(location=2) in vec3 seed;   // all zero for squares that skip the intro
+    layout(location=3) in vec2 off;    // how far it is from home right now
+    uniform vec2 res;
+    uniform float t, unit;             // seconds, device pixels per CSS pixel
+    uniform vec3 glow;                 // pointer x, y, strength
+    out vec2 centre; out vec2 turn; out float half_; out float alpha;
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+    }
+    void main() {
+        vec2 p = home + off, near = (home - glow.xy) / (150. * unit); float size = look.x, a = look.y;
+        float lit = look.z * glow.z * exp(-dot(near, near));
+        a = mix(a, .85, lit); size += lit * 1.1 * unit;
+        // Squares tumble a little as they travel, and are square to the grid at rest.
+        float spin = (seed.x - .5) * 2.6 * (1. - exp(-length(off) / (26. * unit)));
+
+        // Intro: neighbours share a current, so the squares arrive in streams.
+        float k = clamp((t - home.x / res.x * .75 - seed.x * .4) / 1.5, 0., 1.), away = pow(1. - k, 3.);
+        if (seed.z > 0. && away > 0.) {
+            float dir = noise(home / (210. * unit)) * 12.6 + seed.y * .9 + away * 1.5;
+            p += vec2(cos(dir), sin(dir)) * away * (90. + 330. * seed.z) * unit;
+            a *= smoothstep(0., .35, k);
+            size *= 1. - .4 * away;
+            spin += away * (seed.y - .5) * 6.;
+        }
+        centre = p; turn = vec2(cos(spin), sin(spin)); half_ = size * .5; alpha = a;
+        gl_Position = vec4(p / res * vec2(2, -2) + vec2(-1, 1), 0, 1);
+        gl_PointSize = ceil(size * (abs(turn.x) + abs(turn.y))) + 2.;
+    }`;
+    // Edges are blended by hand, so squares glide between pixels and are razor sharp at rest.
+    const FRAG = `#version 300 es
+    precision highp float;
+    in vec2 centre; in vec2 turn; in float half_; in float alpha;
+    uniform vec2 res; out vec4 colour;
+    void main() {
+        vec2 q = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) - centre;
+        q = vec2(q.x * turn.x + q.y * turn.y, q.y * turn.x - q.x * turn.y);
+        vec2 d = clamp(half_ + .5 - abs(q), 0., 1.);
+        float a = d.x * d.y * alpha;
+        colour = vec4(vec3(.949, .961, .969) * a, a);
+    }`;
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return giveUp();
+    gl.useProgram(prog);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const uni = {};
+    for (const n of ['res', 't', 'unit', 'glow']) uni[n] = gl.getUniformLocation(prog, n);
+
+    // Eight floats per square (home, look, seed), plus an offset for the ones that move.
+    const attrs = list => list.forEach(([i, n, stride, at]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, at); });
+    const layer = moves => {
+        const l = { vao: gl.createVertexArray(), buf: gl.createBuffer(), off: moves && gl.createBuffer(), count: 0 };
+        gl.bindVertexArray(l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, l.buf);
+        attrs([[0, 2, 32, 0], [1, 3, 32, 8], [2, 3, 32, 20]]);
+        if (moves) { gl.bindBuffer(gl.ARRAY_BUFFER, l.off); attrs([[3, 2, 8, 0]]); }
+        return l;
+    };
+    const field = layer(true), lights = layer(false);
+    const send = (buf, data, use) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, use); };
+
+    let W, H, unit, reach, speck, N = 0, home, off, vel, spring;
+    // The dots as a grid of their own: how many across and down, where the first is, how far apart,
+    // which square each one is, how brightly it is lit, and what the letters cover.
+    let across, down, gx, gy, gap, dotAt, heat, hidden = () => false;
     const box = el => {
         const c = canvas.getBoundingClientRect(), r = el.getBoundingClientRect();
-        return { l: r.left - c.left, t: r.top - c.top, r: r.right - c.left, b: r.bottom - c.top };
+        return [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top].map(v => v * unit);
     };
 
     function build() {
-        const dpr = Math.min(devicePixelRatio || 1, 2);
+        unit = Math.min(devicePixelRatio || 1, 3);
         W = canvas.clientWidth; H = canvas.clientHeight;
-        canvas.width = W * dpr; canvas.height = H * dpr;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        gap = Math.max(5, Math.min(12, W / 120));
-        const cols = Math.floor(W / gap), rows = Math.floor(H / gap), S = 4;
+        const w = canvas.width = Math.round(W * unit), h = canvas.height = Math.round(H * unit);
+        gl.viewport(0, 0, w, h);
+        // Whole device pixels only, so the grid stays even.
+        const pitch = Math.max(4, Math.round(Math.max(2.6, Math.min(5, W / 400)) * unit));
+        const dot = pitch - Math.max(1, Math.round(pitch * .2)), every = Math.round(16 * unit / pitch), S = 3;
+        speck = Math.max(1, Math.round(unit));
+        reach = Math.max(46, Math.min(96, W * .062)) * unit;
 
-        // Draw the heading small, then read how much of each cell it covers.
+        // Fit the lettering to the grid: flat tops, baselines and the left margin all land on a grid line.
         const m = document.createElement('canvas'), mc = m.getContext('2d', { willReadFrequently: true });
+        const cs = getComputedStyle(h1), [left, top, , bottom] = box(h1), words = h1.innerText.trim().toUpperCase().split(/\s+/);
+        const font = px => { mc.font = `${cs.fontWeight} ${px}px ${cs.fontFamily}`; };
+        let px = parseFloat(cs.fontSize) * unit;
+        font(px);
+        const cap = mc.measureText('H').actualBoundingBoxAscent, tall = Math.round(cap / pitch);
+        font(px *= tall * pitch / cap);
+        const line = (bottom - top) / words.length, first = Math.round(top + line / 2 + tall * pitch / 2), lead = Math.round(line / pitch) * pitch;
+        // Where the ink of each word really starts and how wide it is. Browsers report this loosely, so look at the pixels.
+        const pad = Math.ceil(px / 6), deep = Math.ceil(px * 1.2), strip = pad * 2;
+        const ink = words.map(word => {
+            const long = mc.measureText(word).width;
+            m.width = Math.ceil(long) + strip; m.height = deep;
+            font(px);
+            mc.fillText(word, pad, px);
+            // Only the first and last few columns matter. Finds the outermost one with ink in it.
+            const edge = (from, dir) => {
+                const d = mc.getImageData(from, 0, strip, deep).data;
+                for (let n = 0; n < strip; n++) {
+                    const x = dir > 0 ? n : strip - 1 - n;
+                    for (let y = 0; y < deep; y++) if (d[(y * strip + x) * 4 + 3] > 127) return from + x;
+                }
+                return from;
+            };
+            const a = edge(0, 1), b = edge(m.width - strip, -1);
+            return [pad - a, b - a + 1];
+        });
+        const wide = Math.max(...ink.map(b => b[1])), room = w - 2 * left, fit = Math.abs(room / wide - 1) < .04 ? room / wide : 1;
+        const x0 = Math.round(left) % pitch - pitch, y0 = first % pitch - pitch;
+        const cols = Math.ceil((w - x0) / pitch), rows = Math.ceil((h - y0) / pitch);
+
+        // Draw the lettering offscreen, then read how much of each cell it covers.
         m.width = cols * S; m.height = rows * S;
-        mc.scale(S / gap, S / gap);
-        const cs = getComputedStyle(h1), r = box(h1), lh = parseFloat(cs.lineHeight);
-        mc.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-        mc.textBaseline = 'middle';
-        h1.innerText.trim().split(/\s+/).forEach((w, i) => mc.fillText(w.toUpperCase(), r.l, r.t + lh * (i + .54)));
-        const px = mc.getImageData(0, 0, m.width, m.height).data;
+        font(px);
+        words.forEach((word, i) => {
+            mc.setTransform(S / pitch * fit, 0, 0, S / pitch, (Math.round(left) - x0) * S / pitch, (first + lead * i - y0) * S / pitch);
+            mc.fillText(word, ink[i][0], 0);
+        });
+        const cover = new Float32Array(cols * rows), lines = words.map((s, i) => Math.round((first + lead * i - y0) / pitch));
+        const from = Math.max(0, lines[0] - tall - 1), to = Math.min(rows, lines[lines.length - 1] + 1);
+        const img = mc.getImageData(0, from * S, m.width, (to - from) * S).data;
+        for (let j = 0; j < (to - from) * S; j++) for (let i = 0; i < cols * S; i++) cover[(from + (j / S | 0)) * cols + (i / S | 0)] += img[(j * cols * S + i) * 4 + 3] / (S * S * 255);
 
-        const keep = [...document.querySelectorAll('.nav a, .base p, .links li:not([hidden])')].map(box);
-        const pts = [];
-        for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-            const cx = (i + .5) * gap, cy = (j + .5) * gap;
-            if (keep.some(k => cx > k.l - 14 && cx < k.r + 14 && cy > k.t - 6 && cy < k.b + 6)) continue;
-            let a = 0;
-            for (let q = 0; q < S; q++) for (let p = 0; p < S; p++) a += px[((j * S + q) * m.width + i * S + p) * 4 + 3];
-            pts.push([cx, cy, a / (S * S * 255)]);
-        }
-        n = pts.length;
-        hx = Float32Array.from(pts, p => p[0]); hy = Float32Array.from(pts, p => p[1]);
-        cover = Float32Array.from(pts, p => p[2]);
-        size = cover.map(c => c < TEXT ? Math.max(1, gap * .11) : gap * (.34 + .44 * c));
-        x = hx.slice(); y = hy.slice();
-        sx = new Float32Array(n); sy = new Float32Array(n);
-        // Bad records keep clear of the letters and the edges.
-        const key = (cx, cy) => Math.floor(cy / gap) * cols + Math.floor(cx / gap), letters = new Set();
-        for (let i = 0; i < n; i++) if (cover[i] > 0) letters.add(key(hx[i], hy[i]));
-        const clear = i => {
-            for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) if (letters.has(key(hx[i], hy[i]) + q * cols + p)) return false;
-            return true;
+        const g = 14 * unit;
+        const text = [...document.querySelectorAll('.nav a, .base p, .links li:not([hidden])')].map(box);
+        const gi = Math.round((Math.round(left) - x0) / pitch) % every, gj = Math.round((first - y0) / pitch) % every;
+        // Straight edges snap to whole cells and stay crisp. On curves and diagonals,
+        // cells the letter only partly covers are dimmer, which keeps them smooth.
+        const like = (k, d) => Math.abs((cover[k + d] || 0) - cover[k]) < .06;
+        const flat = (k, d) => like(k, d) && (like(k, -d) || like(k, 2 * d)) || like(k, -d) && like(k, -2 * d);
+        const shade = k => {
+            const c = cover[k], row = k / cols | 0;
+            // Round letters dip slightly past the line. On a grid that reads as a stray row, so trim it.
+            if (!c || !lines.some(b => row < b && row >= b - tall)) return 0;
+            if (flat(k, 1) || flat(k, cols)) return c >= .5 ? 1 : 0;
+            const e = Math.max(0, Math.min(1, (c - .22) / .6)), a = e * e * (3 - 2 * e);
+            return a > .2 ? a : 0;
         };
-        free = [];
-        for (let i = 0; i < n; i++) {
-            const e = gap * 2;
-            if (clear(i) && hx[i] > e && hx[i] < W - e && hy[i] > e && hy[i] < H - e) free.push(i);
+        const data = [], put = (i, j, size, a, lit) => data.push(x0 + i * pitch + size / 2, y0 + j * pitch + size / 2, size, a, lit, Math.random(), Math.random(), .001 + Math.random());
+        across = Math.ceil((cols - gi) / every); down = Math.ceil((rows - gj) / every);
+        gx = x0 + gi * pitch + speck / 2; gy = y0 + gj * pitch + speck / 2; gap = every * pitch;
+        dotAt = new Int32Array(across * down).fill(-1); heat = new Float32Array(across * down);
+        hidden = (x, y) => cover[Math.floor((y - y0) / pitch) * cols + Math.floor((x - x0) / pitch)] > .2;
+        for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+            const at = j * cols + i, c = cover[at], c1 = shade(at);
+            if (c1) { put(i, j, dot, (.9 + Math.random() * .1) * c1, 0); continue; }
+            if (i % every !== gi || j % every !== gj) continue;
+            const x = x0 + i * pitch, y = y0 + j * pitch;
+            // The grid runs on behind everything. Dots only step aside for the letters of the name.
+            if ([-1, 0, 1].some(q => cover[at + q] || cover[at + q * cols])) continue;
+            const behind = text.some(k => x > k[0] - g / 2 && x < k[2] + g / 2 && y > k[1] && y < k[3]);
+            dotAt[(j - gj) / every * across + (i - gi) / every] = data.length / 8;
+            put(i, j, speck, .3, behind ? .4 : 1);   // under text they glow less, so it stays easy to read
         }
-        bad = [];
-        for (let k = 0; k < BAD; k++) spawn();
+        N = field.count = data.length / 8;
+        home = new Float32Array(N * 2); off = new Float32Array(N * 2); vel = new Float32Array(N * 2); spring = new Float32Array(N);
+        for (let i = 0; i < N; i++) {
+            home[i * 2] = data[i * 8]; home[i * 2 + 1] = data[i * 8 + 1];
+            spring[i] = 34 + 44 * Math.random();   // uneven, so a disturbed edge frays instead of moving as a sheet
+        }
+        send(field.buf, new Float32Array(data), gl.STATIC_DRAW);
+        send(field.off, off, gl.DYNAMIC_DRAW);
     }
 
-    // A new bad record, away from the pointer and from the others.
-    function spawn() {
-        for (let t = 0; t < 40; t++) {
-            const i = free[Math.random() * free.length | 0], far = Math.min(W, H) * .22;
-            if (mouse && Math.hypot(hx[i] - mouse.x, hy[i] - mouse.y) < far * 1.5) continue;
-            if (bad.some(b => Math.hypot(hx[i] - hx[b.i], hy[i] - hy[b.i]) < far)) continue;
-            bad.push({ i, dx: gap * .45, dy: -gap * .4, s: 0, fixed: false });
-            return;
-        }
+    // Send a signal out from the dot nearest to a point. It runs along the grid and now and then turns a corner.
+    function launch(x, y, dx, dy, far) {
+        const a = Math.round((x - gx) / gap), b = Math.round((y - gy) / gap);
+        if (signals.length < 18 && a >= 0 && b >= 0 && a < across && b < down) signals.push({ a, b, dx, dy, u: 0, far, path: [[a, b]], pace: 28 + 14 * Math.random() });
     }
+    const pick = (a, b) => a + (b - a) * Math.random(), side = () => Math.random() < .5 ? 1 : -1;
 
-    const R = () => Math.max(60, Math.min(130, W * .1));
+    let mouse = null, hand = null, glow = { x: 0, y: 0, s: 0 }, signals = [], walked = 0, opening = 0, pulses = [], clock = 0, last = 0, running = false, awake = false;
 
-    function step(now) {
-        const intro = started ? (now - started) / INTRO : 2;
-        let moving = intro < 1.4;
-        const rad = R();
-        pulses = pulses.filter(p => now - p.t < 900);
-        for (let i = 0; i < n; i++) {
-            if (intro < 1.4) {
-                const p = Math.max(0, Math.min(1, (intro - hx[i] / W * .4) / .9)), e = Math.pow(1 - p, 4);
-                x[i] = hx[i] + sx[i] * e; y[i] = hy[i] + sy[i] * e;
-                continue;
+    // One small slice of time for every square. Returns whether any is still moving.
+    function step(dt, from, to) {
+        const mx = to ? to.x - from.x : 0, my = to ? to.y - from.y : 0, len = Math.hypot(mx, my);
+        const soft = len ? 1 / (1 + len / (reach * .35)) : 0, r2 = reach * reach, far = r2 * 5;
+        const rings = pulses.map(p => ({ x: p.x, y: p.y, front: (1 - (1 - p.age) ** 2) * 640 * unit, push: 5200 * unit * p.power * (1 - p.age) ** 1.6 * dt }));
+        const band = 44 * unit;
+        let moving = false;
+        for (let i = 0; i < N; i++) {
+            const a = i * 2, b = a + 1, hx = home[a], hy = home[b];
+            let vx = vel[a], vy = vel[b], ox = off[a], oy = off[b];
+            if (len) {
+                // Distance to the path the pointer took, not just to where it ended up.
+                const x = hx + ox * .5 - from.x, y = hy + oy * .5 - from.y;
+                const u = Math.max(0, Math.min(1, (x * mx + y * my) / (len * len))), dx = x - mx * u, dy = y - my * u, d2 = dx * dx + dy * dy;
+                if (d2 < far) {
+                    const f = Math.exp(-d2 / r2) * soft, d = Math.sqrt(d2) + 1;
+                    vx += (mx * 6.4 + dx / d * len * 4.6) * f;
+                    vy += (my * 6.4 + dy / d * len * 4.6) * f;
+                }
             }
-            let tx = hx[i], ty = hy[i];
+            for (let r = 0; r < rings.length; r++) {
+                const p = rings[r], dx = hx - p.x, dy = hy - p.y, d = Math.hypot(dx, dy) + 1, z = (d - p.front) / band;
+                if (z > -2.5 && z < 2.5) { const f = Math.exp(-z * z) * p.push / d; vx += dx * f; vy += dy * f; }
+            }
+            if (vx || vy || ox || oy) {
+                const k = spring[i], c = 1.5 * Math.sqrt(k);   // just short of fully damped, for a slight settle
+                vx += (-k * ox - c * vx) * dt; vy += (-k * oy - c * vy) * dt;
+                ox += vx * dt; oy += vy * dt;
+                if (Math.abs(ox) + Math.abs(oy) < .04 && Math.abs(vx) + Math.abs(vy) < 1) ox = oy = vx = vy = 0;
+                else moving = true;
+                vel[a] = vx; vel[b] = vy; off[a] = ox; off[b] = oy;
+            }
+        }
+        return moving;
+    }
+
+    function frame(now) {
+        const dt = Math.min(.05, last ? (now - last) / 1000 : 0), n = Math.max(1, Math.round(dt / STEP));
+        last = now; clock += dt;
+        let moving = clock < INTRO, stirred = false;
+
+        for (let s = 0; s < n; s++) {
+            let from = hand;
             if (mouse) {
-                const dx = hx[i] - mouse.x, dy = hy[i] - mouse.y, d = Math.hypot(dx, dy);
-                if (d < rad && d > 0) { const f = (1 - d / rad) ** 2 * rad * .42 / d; tx += dx * f; ty += dy * f; }
-            }
-            for (const p of pulses) {
-                const dx = hx[i] - p.x, dy = hy[i] - p.y, d = Math.hypot(dx, dy) || 1, age = (now - p.t) / 900;
-                const w = 1 - Math.abs(d - age * 520) / 70;
-                if (w > 0) { const f = w * (1 - age) * 16 / d; tx += dx * f; ty += dy * f; }
-            }
-            x[i] += (tx - x[i]) * .2; y[i] += (ty - y[i]) * .2;
-            if (Math.abs(tx - x[i]) + Math.abs(ty - y[i]) > .05) moving = true;
+                // The hand trails the pointer slightly, which rounds off jerky input.
+                if (!hand) from = hand = { ...mouse };
+                const e = 1 - Math.exp(-dt / n / .035);
+                hand = { x: hand.x + (mouse.x - hand.x) * e, y: hand.y + (mouse.y - hand.y) * e };
+                if (Math.hypot(mouse.x - hand.x, mouse.y - hand.y) > .5) moving = true;
+            } else hand = from = null;
+            for (const p of pulses) p.age += dt / n / 1.2;
+            pulses = pulses.filter(p => p.age < 1);
+            stirred = step(dt / n, from, hand);
         }
-        let respawn = 0;
-        for (const b of bad) {
-            const near = mouse && Math.hypot(hx[b.i] + b.dx - mouse.x, hy[b.i] + b.dy - mouse.y) < rad * .55;
-            if (near && !b.fixed && intro >= 1.4) { b.fixed = true; respawn++; }
-            const to = b.fixed ? 0 : 1;
-            b.s += (to - b.s) * .12;
-            if (Math.abs(to - b.s) > .01) moving = true;
+
+        // A few signals cross the grid while the name forms.
+        while (opening < 7 && clock > .5 + opening * .28) {
+            if (opening++ % 2) launch(pick(gx, canvas.width), gy, 0, 1, pick(26, 44));
+            else launch(gx, pick(gy, canvas.height), 1, 0, pick(34, 56));
         }
-        bad = bad.filter(b => !(b.fixed && b.s < .02));
-        while (respawn--) spawn();
+        if (hand) { glow.x = hand.x; glow.y = hand.y; }
+        const to = hand ? 1 : 0;
+        glow.s += (to - glow.s) * (1 - Math.exp(-dt / .16));
+        if (Math.abs(to - glow.s) > .01) moving = true;
+        else glow.s = to;
+
+        const cool = Math.exp(-dt / .34);
+        for (let i = 0; i < heat.length; i++) if (heat[i]) heat[i] = heat[i] < .02 ? 0 : heat[i] * cool;
+        for (const s of signals) {
+            s.u += s.pace * dt;
+            while (s.u >= 1 && s.far > 0) {
+                if (s.a >= 0 && s.b >= 0 && s.a < across && s.b < down) heat[s.b * across + s.a] = 1;
+                s.a += s.dx; s.b += s.dy; s.u--; s.far--;
+                s.path.push([s.a, s.b]);
+                if (s.a < 0 || s.b < 0 || s.a >= across || s.b >= down) s.far = 0;
+                else if (Math.random() < .13) [s.dx, s.dy] = side() > 0 ? [s.dy, s.dx] : [-s.dy, -s.dx];
+            }
+        }
+        // One that has arrived waits for its tail to run in behind it.
+        signals = signals.filter(s => s.far > 0 || s.u < TAIL);
+        if (signals.length || heat.some(h => h)) moving = true;
+        if (stirred || awake) send(field.off, off, gl.DYNAMIC_DRAW);
+        awake = stirred;
         draw();
-        return moving || pulses.length > 0;
+        return moving || stirred || pulses.length > 0;
     }
 
     function draw() {
-        ctx.clearRect(0, 0, W, H);
-        const hide = new Set(bad.map(b => b.i));
-        for (const text of [false, true]) {
-            ctx.fillStyle = INK; ctx.globalAlpha = text ? 1 : .26;
-            ctx.beginPath();
-            for (let i = 0; i < n; i++) {
-                if (cover[i] >= TEXT !== text || hide.has(i)) continue;
-                const s = size[i];
-                ctx.rect(x[i] - s / 2, y[i] - s / 2, s, s);
+        const data = [], put = (x, y, size, a) => data.push(x, y, size, a, 0, 0, 0, 0);
+        for (let i = 0; i < heat.length; i++) if (heat[i] && dotAt[i] >= 0) {
+            const k = dotAt[i] * 2;
+            put(home[k] + off[k], home[k + 1] + off[k + 1], speck + heat[i] * 1.6 * unit, heat[i]);
+        }
+        // Each signal is a bright head and a fine tail, drawn back along the path it took.
+        for (const s of signals) {
+            const done = s.far <= 0, last = s.path.length - 1, head = done ? last : last + s.u, end = Math.max(0, last + s.u - TAIL);
+            for (let d = head; d >= end; d -= .25) {
+                const n = Math.min(last, Math.floor(d)), f = d - n, [a, b] = s.path[n], [c, e] = s.path[n + 1] || [a + s.dx, b + s.dy];
+                const x = gx + (a + (c - a) * f) * gap, y = gy + (b + (e - b) * f) * gap;
+                if (hidden(x, y)) continue;
+                const k = (d - last - s.u + TAIL) / TAIL;
+                if (d === head && !done) put(x, y, 4 * unit, 1);
+                else put(x, y, (1 + k) * unit, .75 * k * k);
             }
-            ctx.fill();
         }
-        ctx.globalAlpha = 1; ctx.fillStyle = SIGNAL;
-        for (const b of bad) {
-            const s = Math.max(1, gap * .78 * b.s);
-            ctx.fillRect(x[b.i] + b.dx * b.s - s / 2, y[b.i] + b.dy * b.s - s / 2, s, s);
-        }
+        lights.count = data.length / 8;
+        send(lights.buf, new Float32Array(data), gl.DYNAMIC_DRAW);
+        gl.uniform2f(uni.res, canvas.width, canvas.height);
+        gl.uniform1f(uni.t, clock); gl.uniform1f(uni.unit, unit); gl.uniform3f(uni.glow, glow.x, glow.y, glow.s);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        for (const l of [field, lights]) { gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.count); }
     }
 
     function run() {
-        if (running || still.matches) return;
-        running = true;
-        requestAnimationFrame(function f(now) {
-            if (step(now)) requestAnimationFrame(f);
-            else { running = false; started = 0; }
+        if (running || still) return;
+        running = true; last = 0;
+        requestAnimationFrame(function next(now) {
+            if (frame(now)) requestAnimationFrame(next);
+            else running = false;
         });
     }
-    const settle = () => { bad.forEach(b => { b.s = 1; }); started = 0; draw(); };
+    const settle = () => { clock = INTRO + 1; opening = 7; pulses = []; signals = []; glow.s = 0; draw(); };
 
     await document.fonts.load(`800 100px 'Saira Expanded'`).catch(() => {});
     // The canvas can have no size for a moment, for example in a tab that opens in the background.
     while (!canvas.clientWidth || !canvas.clientHeight) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r));   // let the page breathe between setup steps
     build();
-    if (still.matches) settle();
-    else {
-        for (let i = 0; i < n; i++) { sx[i] = (Math.random() - .5) * 260; sy[i] = (Math.random() - .5) * 260; }
-        started = performance.now();
-        run();
-    }
+    // When the page fits the screen there is nothing to scroll, so a finger can stir in any direction.
+    const touch = () => { canvas.style.touchAction = root.scrollHeight > innerHeight + 1 ? '' : 'pinch-zoom'; };
+    touch();
+    const refit = () => {
+        if (!canvas.clientWidth || !canvas.clientHeight) return;
+        if (canvas.clientWidth === W && canvas.clientHeight === H && Math.min(devicePixelRatio || 1, 3) === unit) return;
+        build(); settle(); touch();
+    };
+    new ResizeObserver(refit).observe(canvas);
+    // Moving the window to a sharper screen changes the pixels but not the size.
+    (function watch() { matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { refit(); watch(); }, { once: true }); })();
+    if (still) return settle();
+    run();
 
-    const at = e => { const c = canvas.getBoundingClientRect(); return { x: e.clientX - c.left, y: e.clientY - c.top }; };
-    addEventListener('pointermove', e => { mouse = at(e); run(); }, { passive: true });
-    addEventListener('pointerdown', e => { mouse = at(e); pulses.push({ ...mouse, t: performance.now() }); run(); }, { passive: true });
-    const leave = () => { mouse = null; run(); };
-    document.documentElement.addEventListener('pointerleave', leave);
+    const at = e => { const c = canvas.getBoundingClientRect(); return { x: (e.clientX - c.left) * unit, y: (e.clientY - c.top) * unit }; };
+    addEventListener('pointermove', e => {
+        const p = at(e), mx = mouse ? p.x - mouse.x : 0, my = mouse ? p.y - mouse.y : 0;
+        mouse = p;
+        // Moving sets a signal off every so often, ahead or to one side.
+        if ((walked += Math.hypot(mx, my)) > 150 * unit) {
+            walked = 0;
+            const flat = Math.abs(mx) > Math.abs(my) === Math.random() < .6;
+            launch(p.x, p.y, flat ? Math.sign(mx) || side() : 0, flat ? 0 : Math.sign(my) || side(), pick(12, 30));
+        }
+        run();
+    }, { passive: true });
+    addEventListener('pointerdown', e => {
+        mouse = at(e);
+        if (pulses.length < 6) {
+            pulses.push({ ...mouse, age: 0, power: 1 });
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) launch(mouse.x + dy * gap * 2, mouse.y + dx * gap * 2, dx, dy, pick(16, 34));
+        }
+        run();
+    }, { passive: true });
+    const leave = () => { mouse = null; };
+    root.addEventListener('pointerleave', leave);
     addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') leave(); });
     addEventListener('pointercancel', leave);
-    new ResizeObserver(() => {
-        if (!canvas.clientWidth || !canvas.clientHeight || canvas.clientWidth === W && canvas.clientHeight === H) return;
-        build(); settle();
-    }).observe(canvas);
 })();
