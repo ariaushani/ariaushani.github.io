@@ -3,8 +3,8 @@
   "short_name": "Aria Ushani",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#12110F",
-  "theme_color": "#12110F",
+  "background_color": "#07090C",
+  "theme_color": "#07090C",
   "icons": [
     {
       "src": "/image/png/android-icon-36x36.png",
