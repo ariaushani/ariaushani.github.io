@@ -337,9 +337,6 @@
     // The canvas can have no size for a moment, for example in a tab that opens in the background.
     while (!canvas.clientWidth || !canvas.clientHeight) await new Promise(r => setTimeout(r, 100));
     await new Promise(r => setTimeout(r));   // let the page breathe between setup steps
-    // Keep the tilt button's place from the start, so nothing shifts when it appears.
-    const tilter = !still && window.DeviceOrientationEvent && matchMedia('(pointer: coarse)').matches && document.querySelector('[data-tilt]');
-    if (tilter) { tilter.parentElement.hidden = false; tilter.style.visibility = 'hidden'; }
     build();
     // When the page fits the screen there is nothing to scroll, so a finger can stir in any direction.
     const touch = () => { canvas.style.touchAction = root.scrollHeight > innerHeight + 1 ? '' : 'pinch-zoom'; };
@@ -378,14 +375,11 @@
     // A phone that is tilted or turned stirs the squares the way a swipe does: they slide downhill, then glide home.
     // The sensor gives three angles that jump about when the phone is upright, so compare whole orientations instead.
     (() => {
-        const button = tilter, Sensor = window.DeviceOrientationEvent, D = Math.PI / 180;
-        if (!button) return;
-        const recall = () => { try { return localStorage.getItem('tilt'); } catch { return null; } }, keep = v => { try { localStorage.setItem('tilt', v); } catch { /* private window */ } };
-        let on = false, was = null, at = 0, pace = [0, 0, 0], gone = 0;
-        const label = words => { button.textContent = words || (on ? 'Tilt on' : 'Tilt to move'); button.style.visibility = ''; };
+        const Sensor = window.DeviceOrientationEvent, D = Math.PI / 180;
+        if (!Sensor || !matchMedia('(pointer: coarse)').matches) return;
+        let was = null, at = 0, pace = [0, 0, 0], gone = 0;
         const feel = e => {
             if (e.beta === null || e.gamma === null) return;               // a computer without the sensor
-            if (button.style.visibility) label();
             const [a, b, c] = [e.alpha || 0, e.beta, e.gamma].map(v => v * D), [ca, sa, cb, sb, cc, sc] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b), Math.cos(c), Math.sin(c)];
             const now = [ca * cc - sa * sb * sc, -cb * sa, cc * sa * sb + ca * sc, cc * sa + ca * sb * sc, ca * cb, sa * sc - ca * cc * sb, -cb * sc, sb, cb * cc];
             const dt = (e.timeStamp - at) / 1000, old = was;
@@ -409,22 +403,23 @@
             }
             run();
         };
-        const listen = yes => {
-            on = yes; was = null;
-            removeEventListener('deviceorientation', feel);
-            if (yes) addEventListener('deviceorientation', feel);
+        // Android just starts. An iPhone has to ask its owner, and lets a page put the question only when it is touched,
+        // so the first touch that isn't on a link does. Whoever says no is left alone for a month.
+        const refused = () => { try { return Date.now() - localStorage.getItem('tilt-no') < 30 * 864e5; } catch { return false; } };
+        const refuse = () => { try { localStorage.setItem('tilt-no', Date.now()); } catch { /* private window */ } };
+        const ask = async () => {
+            const answer = await (Sensor.requestPermission?.() ?? 'granted');
+            if (answer === 'granted') addEventListener('deviceorientation', feel);
+            return answer;
         };
-        // Asked without a tap, an iPhone says no by itself and shows nothing. Then the button invites, and a tap puts the question.
-        const ask = () => (Sensor.requestPermission ? Sensor.requestPermission() : Promise.resolve('granted')).then(answer => { listen(answer === 'granted'); return on; }, () => false);
-        button.addEventListener('click', async () => {
-            if (on) { listen(false); keep('off'); label(); return; }
-            await ask(); label();
-            // Some apps open links in a browser of their own that says yes and then sends nothing. Say so either way.
-            if (on) { keep('on'); await new Promise(r => setTimeout(r, 1200)); if (!on || was) return; listen(false); }
-            label('Motion is blocked');
-        });
-        if (recall() === 'off') label();
-        else ask().then(yes => { if (!yes) label(); });                     // otherwise the button shows up with the first reading
+        const listen = on => { for (const type of ['touchend', 'click']) (on ? addEventListener : removeEventListener)(type, touched); };
+        const touched = e => {
+            if (e.target.closest('a, button')) return;
+            listen(false);
+            ask().then(answer => { if (answer === 'denied') refuse(); }, () => listen(true));       // it didn't count as a touch: the next one may
+        };
+        const later = answer => { if (answer !== 'granted' && !refused()) listen(true); };
+        ask().then(later, later);
     })();
     const leave = () => { mouse = null; };
     root.addEventListener('pointerleave', leave);
