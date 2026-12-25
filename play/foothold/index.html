@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Foothold · Aria Ushani</title>
+    <meta name="description" content="Foothold, a real-time strategy game in fine pixels. Lead a people from the Stone Age to the Signal Age, from above or through their own eyes.">
+    <link rel="canonical" href="https://ariaushani.me/play/foothold/">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Foothold · Aria Ushani">
+    <meta property="og:description" content="Foothold, a real-time strategy game in fine pixels. Lead a people from the Stone Age to the Signal Age, from above or through their own eyes.">
+    <meta property="og:url" content="https://ariaushani.me/play/foothold/">
+    <meta property="og:image" content="https://ariaushani.me/image/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Aria Ushani, spelled out in a field of small squares">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/image/png/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/image/png/apple-icon-180x180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#07090C">
+
+    <link rel="preload" href="/font/saira-expanded.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/font/geist.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/site.css">
+
+    <link rel="stylesheet" href="/play/play.css">
+    <link rel="stylesheet" href="/play/foothold/foothold.css">
+    <noscript><style>#step, #bar { display: none; }</style></noscript>
+</head>
+<body>
+
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage" tabindex="-1" data-mode="loading" data-view="sky">
+        <canvas id="world" aria-label="The world" role="img"></canvas>
+        <div id="shade" aria-hidden="true"></div>
+
+        <!-- Everything over the world while you play. hud.js fills it in. -->
+        <div id="deck" hidden>
+            <div id="top">
+                <div id="stores" class="glass" role="group" aria-label="Your stores"></div>
+                <div id="status" class="glass" role="group" aria-label="Your people">
+                    <button type="button" id="pop"><span class="vh">People </span><b></b></button>
+                    <button type="button" id="ageing"><b></b><span id="ages" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="ageat"></span></button>
+                </div>
+                <div id="system" class="glass" role="group" aria-label="Game">
+                    <span id="clock" role="timer" aria-label="Time played">0:00</span>
+                    <button type="button" id="speed" aria-label="Speed, 1×">1×</button>
+                    <button type="button" id="mute" aria-label="Sound"></button>
+                    <button type="button" id="menu" aria-label="Menu"></button>
+                </div>
+            </div>
+
+            <ul id="beacons" aria-label="Beacons"></ul>
+            <ul id="alerts" aria-label="Alerts"></ul>
+            <section id="guide" class="glass" aria-label="What to do next" hidden></section>
+
+            <div id="corner">
+                <div id="mapbox" class="glass"><canvas id="minimap" tabindex="0" role="application" aria-label="Map. Arrow keys move the view."></canvas></div>
+                <div id="finders" role="group" aria-label="Find">
+                    <button type="button" class="glass" id="idle"></button>
+                    <button type="button" class="glass" id="army"></button>
+                    <button type="button" class="glass" id="home"></button>
+                </div>
+            </div>
+
+            <div id="bottom">
+                <div id="middle">
+                    <p id="said"></p>
+                    <div id="groups" role="group" aria-label="Groups"></div>
+                    <section id="chosen" class="glass" aria-label="Selected" hidden></section>
+                </div>
+                <section id="card" class="glass" aria-label="Orders" hidden></section>
+            </div>
+            <div id="more" class="glass" role="tooltip" hidden></div>
+            <p id="tag" class="glass" aria-hidden="true" hidden></p>
+
+            <!-- What you see through a unit's eyes. -->
+            <div id="eyes" hidden>
+                <div id="aim" aria-hidden="true"><canvas></canvas><i></i><i></i><i></i><i></i></div>
+                <p id="target" aria-live="polite"></p>
+                <div id="self" class="glass"></div>
+                <p id="keys"></p>
+                <div id="stick" aria-hidden="true"><i></i></div>
+                <div id="thumbs">
+                    <button type="button" id="rise" aria-label="Rise back to the sky"></button>
+                    <button type="button" id="shout" aria-label="Rally"></button>
+                    <button type="button" id="send" aria-label="Send troops there"></button>
+                    <button type="button" id="call" aria-label="Follow me"></button>
+                    <button type="button" id="strike" aria-label="Strike"></button>
+                </div>
+            </div>
+        </div>
+        <p class="vh" id="say" aria-live="polite"></p>
+
+        <section class="card" id="loading" aria-label="Loading">
+            <p class="lead" id="step">Raising the land</p>
+            <div id="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+            <noscript><p>The game needs JavaScript to run.</p></noscript>
+        </section>
+
+        <section class="card" id="title" aria-label="Foothold" hidden>
+            <h1>Foothold</h1>
+            <p class="lead">Lead a people from the first fire to the last signal.</p>
+            <p class="muted">Gather, build, study and hold your ground. Command from above, or step into any one of your people and fight through their eyes.</p>
+            <div class="choices">
+                <button class="btn" type="button" id="go">Play</button>
+                <button class="btn" type="button" id="resume" hidden>Continue</button>
+                <button class="quiet" type="button" data-how>How to play</button>
+            </div>
+        </section>
+
+        <section class="sheet" id="setup" aria-labelledby="setting" hidden>
+            <div class="body">
+                <h2 id="setting">Your people</h2>
+                <form id="options"></form>
+                <figure id="land"><canvas aria-hidden="true"></canvas><figcaption></figcaption></figure>
+            </div>
+            <div class="choices">
+                <button class="btn" type="submit" form="options" id="begin">Begin</button>
+                <button class="quiet" type="button" id="setback">Back</button>
+                <p class="muted" id="instead" hidden>This takes the place of the war you left.</p>
+            </div>
+        </section>
+
+        <section class="card" id="pause" aria-labelledby="paused" hidden>
+            <h2 id="paused">Paused</h2>
+            <ul id="standing" aria-label="Everyone"></ul>
+            <fieldset id="detail"><legend>Detail</legend></fieldset>
+            <div class="choices">
+                <button class="btn" type="button" id="carry">Carry on</button>
+                <button class="quiet" type="button" id="away">Save and leave</button>
+                <button class="quiet" type="button" data-how>How to play</button>
+                <button class="quiet" type="button" id="anew">Start over</button>
+                <button class="quiet" type="button" id="yield">Give up</button>
+            </div>
+        </section>
+
+        <section class="sheet" id="over" aria-labelledby="outcome" hidden>
+            <div class="body">
+                <h2 id="outcome">The war is over</h2>
+                <p class="lead" id="cause"></p>
+                <div id="chart"></div>
+                <div class="wide"><table id="sums"></table></div>
+            </div>
+            <div class="choices">
+                <button class="btn" type="button" id="again">Play again</button>
+                <button class="quiet" type="button" id="leave">Title</button>
+            </div>
+        </section>
+
+        <section class="card" id="lost" role="alert" hidden>
+            <h2>No picture</h2>
+            <p class="lead">Foothold draws its world with WebGL 2, and this browser isn’t offering it.</p>
+            <p class="muted">Try a current version of Chrome, Edge, Firefox or Safari, and check that graphics acceleration is on.</p>
+        </section>
+
+        <dialog id="how" aria-label="How to play"></dialog>
+
+        <nav id="other" aria-label="More games"><a href="/play/">Déjà Vu</a> <a href="/play/lockstep/">Lockstep</a> <a href="/play/livewire/">Livewire</a></nav>
+        <button type="button" id="sound" hidden>Sound off</button>
+    </main>
+
+    <script src="/play/kit.js"></script>
+    <script type="module" src="/play/foothold/main.js"></script>
+</body>
+</html>
