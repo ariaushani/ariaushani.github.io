@@ -1,9 +1,9 @@
 // What each unit does with its step: carry out its task, or look after itself if it has none.
 import { AIM, TICK, UNITS } from './data.js';
 import { angle, clamp, dist, hypot, wrap } from './util.js';
-import { canHit, isBuilding, isNode, isUnit, unitStats } from './sim-rules.js';
+import { canHit, hostile, isBuilding, isNode, isUnit, unitStats } from './sim-rules.js';
 import { around, body, gap, midX, midZ, seen, spotFor, tileAt } from './sim-world.js';
-import { GOING, JAM, LOST, THERE, circle, pace, rested, setAnim, travel, winged } from './sim-move.js';
+import { GOING, JAM, LOST, THERE, circle, pace, rested, rethink, setAnim, travel, winged } from './sim-move.js';
 import { CANT, CHASING, FIGHTING, REACH, engage, land, pick, swing } from './sim-fight.js';
 import { STROKE, begin, build, byHand, deposit, drop, finish, gather, nextDrop } from './sim-work.js';
 
@@ -64,7 +64,7 @@ function move(state, L, u, i, s, k) { if (walk(state, L, u, i, k, inStep(state, 
 const notice = (s, u) => Math.max(s.range, Math.min(s.sight, Math.max(s.range + 2.5, 6.5) + (u.line === 'air' ? 2 : 0)));
 const current = (state, L, u, s) => {
     const foe = u.target ? L.byId.get(u.target) : null;
-    return foe && foe.p !== u.p && state.players[foe.p].alive && canHit(u.line, s.range, foe) && seen(state, u.p, foe) && (isBuilding(foe) || seen(state, u.p, foe) === 2) ? foe : null;
+    return foe && hostile(state, u.p, foe.p) && state.players[foe.p].alive && canHit(u.line, s.range, foe) && seen(state, u.p, foe) && (isBuilding(foe) || seen(state, u.p, foe) === 2) ? foe : null;
 };
 // Fight whatever comes up on the way. True while busy with somebody.
 function skirmish(state, L, u, i, s, k, raid) {
@@ -73,12 +73,12 @@ function skirmish(state, L, u, i, s, k, raid) {
     if ((state.t + u.id) % NOTICE === 0 && !(k.shun > state.t)) {
         if (!foe) { k.fx = u.x; k.fz = u.z; }
         const better = pick(state, L, u, s, notice(s, u), { cx: k.fx, cz: k.fz, far: STRAY + s.range, raid });
-        if (better && better !== foe) { foe = better; u.goal = null; rested(state, u); }
+        if (better && better !== foe) { foe = better; rethink(state, u); }
     }
-    if (!foe) { if (u.target) { u.target = 0; u.goal = null; rested(state, u); } return false; }
+    if (!foe) { if (u.target) { u.target = 0; rethink(state, u); } return false; }
     if (engage(state, L, u, i, s, foe, true) !== CANT) return true;
     // Can't be got at: leave it be for a while and go on.
-    u.target = 0; u.goal = null; k.shun = state.t + 2 * TICK; rested(state, u);
+    u.target = 0; k.shun = state.t + 2 * TICK; rethink(state, u);
     return false;
 }
 function charge(state, L, u, i, s, k) {
@@ -112,7 +112,7 @@ function attack(state, L, u, i, s, k) {
     if (u.slow > 5 && gap(u, foe) > (s.range || REACH)) { const other = pick(state, L, u, s, s.range || REACH); if (other && isUnit(other)) { engage(state, L, u, i, s, other, false); return; } }
     const how = engage(state, L, u, i, s, foe, true);
     if (how === FIGHTING) k.tries = 0;
-    if (how === CANT) { k.tries = (k.tries || 0) + 1; u.goal = null; rested(state, u); if (k.tries > 4) finish(state, u); }
+    if (how === CANT) { k.tries = (k.tries || 0) + 1; rethink(state, u); if (k.tries > 4) finish(state, u); }
 }
 // Stay near a friend, each at a place of its own round it, and fight beside it.
 function follow(state, L, u, i, s, k) {
@@ -145,13 +145,13 @@ function idle(state, L, u, i, s) {
         if (better) foe = better;
     }
     if (foe) {
-        if (foe.id !== u.target) { u.goal = null; rested(state, u); }
+        if (foe.id !== u.target) { rethink(state, u); }
         const how = engage(state, L, u, i, s, foe, free || worker);
         if (how === CHASING) u.post.away = true;
         if (how !== CANT) return;
         if (free) u.post.shun = t + 2 * TICK;
     }
-    if (u.target) { u.target = 0; u.goal = null; rested(state, u); }
+    if (u.target) { u.target = 0; rethink(state, u); }
     if (winged(state, u) && (!u.post.away || dist(u, u.post) < 2.5)) { u.post.away = false; circle(state, L, u, i, u.post.x, u.post.z); return; }
     if (!u.post.away) { u.post.x = u.x; u.post.z = u.z; return; }
     if (travel(state, L, u, i, u.post.x, u.post.z, .3) !== GOING || u.slow > 12) { u.post.x = u.x; u.post.z = u.z; u.post.away = false; }
@@ -178,13 +178,13 @@ function driven(state, L, u, i, s) {
         u.blow = { id: foe.id, at: state.t + 8, work: true, hit: AIM, x, z };
         return;
     }
-    if (foe && (isNode(foe) || foe.p === u.p || !canHit(u.line, s.range, foe))) foe = null;
+    if (foe && (isNode(foe) || !hostile(state, u.p, foe.p) || !canHit(u.line, s.range, foe))) foe = null;
     if (!s.range && (!foe || gap(u, foe) > REACH + .5)) {
         // By hand: whoever stands in front of us within arm's length.
         let least = 1;
         foe = null;
-        for (const o of around(state, L, u.x, u.z, 2.2, near)) { if (o.p === u.p || !canHit(u.line, 0, o) || gap(u, o) > REACH + .5) continue; const off = Math.abs(wrap(angle(o.x - u.x, o.z - u.z) - u.face)); if (off < least) { least = off; foe = o; } }
-        if (!foe) for (const b of state.buildings) if (b.p !== u.p && b.hp > 0 && gap(u, b) <= REACH + .5 && Math.abs(wrap(angle(clamp(u.x + Math.sin(u.face), b.x, b.x + b.size) - u.x, clamp(u.z + Math.cos(u.face), b.z, b.z + b.size) - u.z) - u.face)) < 1) { foe = b; break; }
+        for (const o of around(state, L, u.x, u.z, 2.2, near)) { if (!hostile(state, u.p, o.p) || !canHit(u.line, 0, o) || gap(u, o) > REACH + .5) continue; const off = Math.abs(wrap(angle(o.x - u.x, o.z - u.z) - u.face)); if (off < least) { least = off; foe = o; } }
+        if (!foe) for (const b of state.buildings) if (hostile(state, u.p, b.p) && b.hp > 0 && gap(u, b) <= REACH + .5 && Math.abs(wrap(angle(clamp(u.x + Math.sin(u.face), b.x, b.x + b.size) - u.x, clamp(u.z + Math.cos(u.face), b.z, b.z + b.size) - u.z) - u.face)) < 1) { foe = b; break; }
     }
     swing(state, L, u, s, foe, AIM, foe ? midX(foe) : x, foe ? midZ(foe) : z);
     u.target = foe ? foe.id : 0;

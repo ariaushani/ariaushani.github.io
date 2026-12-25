@@ -5,7 +5,7 @@
 import { BUILDINGS, HEAL, NODES, RES, SIDES, SIZES, START, SWAP, TICK } from './data.js';
 import { angle, clamp } from './util.js';
 import { makeMap } from './map.js';
-import { flies, times } from './sim-rules.js';
+import { flies, hostile, times } from './sim-rules.js';
 import { addBuilding, addUnit, around, claim, endNode, live, look, midX, midZ, openNear, recount, sortUnits, sweep, tell, tileAt } from './sim-world.js';
 import { moveAll } from './sim-move.js';
 import { flyShots, guard } from './sim-fight.js';
@@ -14,9 +14,10 @@ import { muster, think } from './sim-units.js';
 import { work } from './sim-orders.js';
 import { chronicle, judge } from './sim-end.js';
 
-export { ageReady, buildingStats, priceOf, unitStats } from './sim-rules.js';
-export { find, seen } from './sim-world.js';
-export { buildable, canPlace, command, offers } from './sim-orders.js';
+export { ageReady, buildingStats, hostile, lacks, priceOf, shortOf, unitStats } from './sim-rules.js';
+export { find, midOf, seen, tileAt } from './sim-world.js';
+export { shotAt } from './sim-fight.js';
+export { buildable, canPlace, command, offers, underWay } from './sim-orders.js';
 
 const LOOKS = 6;                               // steps between one player's looks around; players take turns
 const RECORD = 10;                             // seconds between lines of the history
@@ -81,7 +82,7 @@ function mend(state, seconds) {
         if (u.hp <= 0 || !players[u.p].alive) continue;
         const lord = owner[tileAt(state, u.x, u.z)];
         if (lord === u.p) { if (u.hp < u.max && t - Math.max(u.last, u.hurtAt) >= HEAL.wait * TICK) u.hp = Math.min(u.max, u.hp + HEAL.rate * times(players[u.p], 'heal') * seconds); continue; }
-        const wear = lord >= 0 ? times(players[lord], 'attrition') : 1;
+        const wear = hostile(state, u.p, lord) ? times(players[lord], 'attrition') : 1;
         if (wear > 1 && u.hp > u.max * WEAR) u.hp = Math.max(u.max * WEAR, u.hp - wear * seconds);
     }
 }
@@ -99,13 +100,20 @@ function visit(state, L) {
 }
 
 // ---- Saving. Long rows of numbers are packed so a save stays small enough to keep in the browser.
-const PACKED = { height: Float32Array, ground: Uint8Array, taken: Int32Array, owner: Int8Array, sight: Uint8Array };
 const pack = a => { const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
-const unpack = (s, Kind) => { const bytes = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new Kind(bytes.buffer); };
-export const save = state => JSON.stringify(state, (key, v) => ArrayBuffer.isView(v) ? pack(v) : v);
+const unpack = (s, Kind) => { const text = atob(s), bytes = new Uint8Array(text.length); for (let i = 0; i < bytes.length; i++) bytes[i] = text.charCodeAt(i); return new Kind(bytes.buffer); };
+const land = new WeakMap(), packOnce = a => { let s = land.get(a); if (!s) land.set(a, s = pack(a)); return s; };       // the land never changes once it is made
+export const save = state => JSON.stringify({
+    ...state, map: { ...state.map, height: packOnce(state.map.height), ground: packOnce(state.map.ground) }, taken: pack(state.taken), owner: pack(state.owner),
+    players: state.players.map(p => ({ ...p, sight: pack(p.sight) }))
+});
 export function load(text) {
-    const state = JSON.parse(text, (key, v) => PACKED[key] && typeof v === 'string' ? unpack(v, PACKED[key]) : v);
+    const state = JSON.parse(text);
     if (state?.v !== 1 || !state.players) throw new Error('Not a saved game.');
+    const { map } = state;
+    map.height = unpack(map.height, Float32Array); map.ground = unpack(map.ground, Uint8Array);
+    state.taken = unpack(state.taken, Int32Array); state.owner = unpack(state.owner, Int8Array);
+    for (const p of state.players) p.sight = unpack(p.sight, Uint8Array);
     live(state);
     return state;
 }

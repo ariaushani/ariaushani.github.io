@@ -1,8 +1,8 @@
 // Where a rival puts its buildings, and who puts them up.
-import { BUILDINGS, TICK } from './data.js';
+import { BUILDINGS, SHALLOW, TICK } from './data.js';
 import { hypot } from './util.js';
-import { canPlace } from './sim.js';
-import { SHALLOW, far, front, guns, mid, nearTo } from './ai-sight.js';
+import { canPlace, midOf as mid } from './sim.js';
+import { far, front, guns, nearTo } from './ai-sight.js';
 
 const TRIES = 24;                              // of the best places, how many are put to the rules before giving up
 

@@ -1,7 +1,8 @@
 // The whole land in a hand's width, one small pixel at a time.
-import { BUILDINGS, SIDES } from './data.js';
+import { BUILDINGS, DEEP, SHALLOW, SIDES } from './data.js';
 import { clamp } from './util.js';
 import { heightAt } from './map.js';
+import { seen } from './sim.js';
 
 const GROUND = [[58, 82, 74], [78, 70, 60], [138, 126, 98], [92, 101, 112], [44, 92, 122], [18, 44, 68], [66, 73, 83]];       // grass, dirt, sand, rock, shallows, deep, cliff
 const NODE = { tree: [30, 56, 52], berry: [222, 78, 104], ore: [186, 202, 218], crystal: [120, 226, 255], ruin: [226, 216, 190] }, KINDS = [null, ...Object.values(NODE)], KIND = Object.fromEntries(Object.keys(NODE).map((k, i) => [k, i + 1]));
@@ -11,7 +12,7 @@ const SLICES = 6, CYCLE = 125, PING = 3200;          // redrawn in this many par
 const relief = (map, size, n) => {
     const out = new Uint8Array(n * n * 3), step = size / n;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const x = (i + .5) * step, z = (j + .5) * step, g = map.ground[Math.floor(z) * size + Math.floor(x)], here = heightAt(map, size, x, z), wet = g === 4 || g === 5;
+        const x = (i + .5) * step, z = (j + .5) * step, g = map.ground[Math.floor(z) * size + Math.floor(x)], here = heightAt(map, size, x, z), wet = g === SHALLOW || g === DEEP;
         const lean = here - heightAt(map, size, Math.min(size, x + .8), Math.min(size, z + .8)), light = wet ? 1 : clamp(.92 + here * .075 + lean * .85, .5, 1.75);
         for (let k = 0; k < 3; k++) out[(j * n + i) * 3 + k] = Math.min(255, GROUND[g][k] * light);
     }
@@ -80,11 +81,10 @@ export function createMinimap(canvas, { act, ui }) {
         spots.forEach((s, i) => { const e = spots[(i + 1) % 4]; trace(s.x * k, s.z * k, e.x * k, e.z * k); });
     };
     const paint = (state, cam, now) => {
-        const { size } = state, sight = state.players[mine].sight, seen = (x, z) => open ? 2 : sight[Math.min(size - 1, Math.floor(z)) * size + Math.min(size - 1, Math.floor(x))];
+        const { size } = state, sight = state.players[mine].sight, lit = (x, z) => open ? 2 : sight[Math.min(size - 1, Math.floor(z)) * size + Math.min(size - 1, Math.floor(x))];
         ctx.clearRect(0, 0, n, n); ctx.drawImage(sheet, 0, 0);
         for (const b of state.buildings) {
-            const known = b.p === mine || b.type === 'beacon' || seen(b.x, b.z) || seen(b.x + b.size - 1, b.z + b.size - 1);
-            if (!known) continue;
+            if (!open && !seen(state, mine, b)) continue;
             const x = Math.floor(b.x * k), y = Math.floor(b.z * k), w = Math.max(3, Math.round(b.size * k)), hurt = state.t - b.hurtAt < 30 && Math.floor(now / 180) % 2;
             ctx.fillStyle = '#07090C'; ctx.fillRect(x - 1, y - 1, w + 2, w + 2);
             ctx.fillStyle = hurt ? '#FFFFFF' : SIDES[b.p].css; ctx.fillRect(x, y, w, w);
@@ -93,7 +93,7 @@ export function createMinimap(canvas, { act, ui }) {
         }
         const dot = k > 1.3 ? 2 : 1;
         for (const u of state.units) {
-            if (u.p !== mine && seen(u.x, u.z) !== 2) continue;
+            if (u.p !== mine && lit(u.x, u.z) !== 2) continue;
             const x = Math.round(u.x * k - dot / 2), y = Math.round(u.z * k - dot / 2);
             ctx.fillStyle = 'rgb(7 9 12 / .55)'; ctx.fillRect(x, y, dot + 1, dot + 1);
             ctx.fillStyle = ui.sel.has(u.id) || state.t - u.hurtAt < 10 && Math.floor(now / 180) % 2 ? '#FFFFFF' : SIDES[u.p].css; ctx.fillRect(x, y, dot, dot);

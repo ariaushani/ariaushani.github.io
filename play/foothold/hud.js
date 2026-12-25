@@ -11,7 +11,7 @@
 // Keys: this file listens for the letters on the order card (Q W E R T, Z X C V B, D G N) in sky view. All others belong to input.js.
 import { AGES, BEACON_HOLD, BUILDINGS, GATHER, LINES, MAX_POP, NODES, RALLY, RES, RES_NAMES, SELL, SIDES, SWAP, TECHS, TICK, UNITS, at, buildingName, unitName } from './data.js';
 import { clamp } from './util.js';
-import { ageReady, buildable, buildingStats, find, offers, priceOf, seen, unitStats } from './sim.js';
+import { ageReady, buildable, buildingStats, find, hostile, lacks, midOf, offers, priceOf, seen, shortOf, underWay, unitStats } from './sim.js';
 import { $, attr, button, count, fresh, lower, make, mark, show, style, text, time } from './dom.js';
 import { icon, paint } from './icons.js';
 import { createScreens } from './screens.js';
@@ -68,8 +68,8 @@ export function createHud({ ui, act }) {
             const parts = [head];
             if (says) parts.push(make('p', '', says));
             if (cost || secs) {
-                const row = make('p', 'price'), have = state.players[me].res;
-                for (const r of RES) if (cost?.[r]) { const short = Math.ceil(cost[r] - have[r] - 1e-6); row.append(make('span', short > 0 ? 'short' : '', icon(r, Math.round(em * 1.3)), short > 0 ? `${cost[r]} (${short} short)` : `${cost[r]}`)); }
+                const row = make('p', 'price'), who = state.players[me];
+                for (const r of RES) if (cost?.[r]) { const short = shortOf(who, cost, r); row.append(make('span', short > 0 ? 'short' : '', icon(r, Math.round(em * 1.3)), short > 0 ? `${cost[r]} (${short} short)` : `${cost[r]}`)); }
                 if (secs) row.append(make('span', 'muted', icon('clock', Math.round(em)), `${Math.round(secs)} s`));
                 parts.push(row);
             }
@@ -87,7 +87,7 @@ export function createHud({ ui, act }) {
         style(more, 'left', `${Math.round(Math.max(8, x))}px`); style(more, 'top', `${Math.round(up ? Math.max(8, a.top - h - 8) : Math.min(s.height - h - 8, a.bottom + 8))}px`);
     };
 
-    const unitNote = (line, age, p = me) => { const u = unitStats(state, p, line); return [['health', u.hp, 'health'], ['hit', round(u.hit), u.cool < .95 ? 'attack, fast' : 'attack'], ['armor', u.armor, 'armour'], ...(u.range ? [['range', round(u.range), 'range']] : []), ['pace', round(u.speed), 'speed']]; };
+    const unitNote = line => { const u = unitStats(state, me, line); return [['health', u.hp, 'health'], ['hit', round(u.hit), u.cool < .95 ? 'attack, fast' : 'attack'], ['armor', u.armor, 'armour'], ...(u.range ? [['range', round(u.range), 'range']] : []), ['pace', round(u.speed), 'speed']]; };
 
     /* ---------- the top line ---------- */
 
@@ -107,13 +107,11 @@ export function createHud({ ui, act }) {
     explain(pop, () => { const p = state.players[me]; return { title: 'People', says: `${p.pop} of the ${p.cap} you have room for.`, list: [p.cap >= MAX_POP ? `${MAX_POP} is the most a people can grow to.` : `Each House makes room for ${BUILDINGS.house.pop} more.`], why: p.pop >= p.cap && p.cap < MAX_POP ? 'No room. Build a House.' : '' }; });
     const hearth = () => state.buildings.find(b => b.p === me && b.type === 'hearth' && b.done >= 1 && b.queue.some(q => q.kind === 'age')) || state.buildings.find(b => b.p === me && b.type === 'hearth' && b.done >= 1);
     ageing.onclick = () => { const h = hearth(); if (h) act.select([h.id]); };
-    const payable = price => Object.entries(price).every(([r, n]) => state.players[me].res[r] >= n);
     const ageNote = () => {
         const p = state.players[me], next = p.age + 1;
         if (!AGES[next]) return { title: AGES[p.age].name, says: 'The last age. Light the Beacon, or bring down every rival Hearth.' };
         const ready = ageReady(state, me), price = priceOf(state, me, 'age', next), opens = Object.keys(BUILDINGS).filter(t => BUILDINGS[t].age === next).map(t => buildingName(t, next)), grow = LINES.filter(l => l !== 'worker' && l !== 'commander' && UNITS[l].names[next]).map(l => unitName(l, next));
-        const queued = state.buildings.some(b => b.p === me && b.queue.some(q => q.kind === 'age'));
-        return { title: AGES[next].name, says: AGES[next].line, cost: price, secs: AGES[next].time, list: [...(opens.length ? [`Opens ${opens.join(', ')}.`] : []), `Your troops become ${grow.join(', ')}.`], why: ready.ok ? '' : ready.why, good: queued ? 'On the way.' : ready.ok && payable(price) ? 'Your Hearth can begin.' : '' };
+        return { title: AGES[next].name, says: AGES[next].line, cost: price, secs: AGES[next].time, list: [...(opens.length ? [`Opens ${opens.join(', ')}.`] : []), `Your troops become ${grow.join(', ')}.`], why: ready.ok ? '' : ready.why, good: underWay(state, me, 'age') ? 'On the way.' : ready.ok && !lacks(p, price) ? 'Your Hearth can begin.' : '' };
     };
     explain(ageing, ageNote);
     const ages = [...$('ages').children];
@@ -142,7 +140,7 @@ export function createHud({ ui, act }) {
         }
         text(pop.querySelector('b'), `${p.pop}/${p.cap}`); mark(pop, 'full', p.pop >= p.cap && p.cap < MAX_POP);
         const q = state.buildings.reduce((found, b) => found || (b.p === me && b.queue[0]?.kind === 'age' ? b.queue[0] : null), null), share = q ? clamp(q.t / q.need, 0, 1) : 0;
-        const next = AGES[p.age + 1], ready = !q && next && ageReady(state, me).ok && payable(priceOf(state, me, 'age', p.age + 1));
+        const next = AGES[p.age + 1], ready = !q && next && ageReady(state, me).ok && !lacks(p, priceOf(state, me, 'age', p.age + 1));
         text(ageing.querySelector('b'), AGES[p.age].name); mark(ageing, 'ready', ready);
         text($('ageat'), q ? `${Math.floor(share * 100)}%` : ready ? 'Ready' : ''); style(ageing, '--done', Math.round(share * 100) + '%'); mark(ageing, 'going', q);
         attr(ageing, 'aria-label', `${AGES[p.age].name}${q ? `, ${AGES[p.age + 1].name} at ${Math.floor(share * 100)}%` : ready ? `, ready for the ${next.name}` : ''}`);
@@ -260,7 +258,7 @@ export function createHud({ ui, act }) {
     let single = null;
     const lone = o => {
         const ours = o.p === me, alive = o.max !== undefined, pic = icon(picOf(o), 52, Math.max(0, o.p ?? 0)), name = make('b', 'name'), hp = make('span', 'hp'), bar = alive ? health(1) : null, now = make('p', 'doing'), stats = make('p', 'stats'), queue = make('div', 'queue');
-        const face = button('face', '', pic); face.onclick = () => act.look(o.x + (o.size || 0) / 2, o.z + (o.size || 0) / 2); face.setAttribute('aria-label', 'Look there');
+        const face = button('face', '', pic); face.onclick = () => { const c = midOf(o); act.look(c.x, c.z); }; face.setAttribute('aria-label', 'Look there');
         chosen.replaceChildren(make('div', 'one', face, make('div', 'facts', make('p', 'who', name, hp), ...(bar ? [bar] : []), now, stats)), queue);
         chosen.className = 'glass alone'; style(name, 'color', o.p === undefined || ours ? '' : SIDES[o.p].css);
         single = { id: o.id, pic, name, hp, bar, now, stats, queue, nums: '', slots: [] };
@@ -352,12 +350,12 @@ export function createHud({ ui, act }) {
         slot.now = c;
         show(slot.b, c);
         if (!c) return;
-        const res = c.cost && !c.done ? RES.filter(r => c.cost[r]) : [], have = state.players[me].res;
+        const res = c.cost && !c.done ? RES.filter(r => c.cost[r]) : [], who = state.players[me], can = r => !shortOf(who, c.cost, r);
         mark(slot.b, 'three', res.length > 2); mark(slot.b, 'broad', c.wide); paint(slot.pic, c.pic, Math.round(em * (res.length > 2 && !c.wide ? size * .84 : size))); text(slot.key, c.key || ''); show(slot.key, c.key);
         attr(slot.b, 'aria-label', `${c.name}${res.map(r => `, ${c.cost[r]} ${RES_NAMES[r].toLowerCase()}`).join('')}${c.key ? `, key ${c.key}` : ''}${c.done ? ', done' : c.why ? `. ${c.why}` : ''}`); attr(slot.b, 'aria-disabled', c.ok === false ? 'true' : 'false');
         mark(slot.b, 'off', c.ok === false); mark(slot.b, 'done', c.done); mark(slot.b, 'busy', c.busy); mark(slot.b, 'on', c.on); mark(slot.b, 'star', c.star);
-        const as = c.done ? '' : c.foot || res.map(r => `${r}${c.cost[r]}${have[r] >= c.cost[r]}`).join();
-        if (fresh(slot.price, 'price', as)) slot.price.replaceChildren(...(c.foot ? [c.foot] : res.map(r => make('i', have[r] >= c.cost[r] ? r : `${r} short`, short(c.cost[r])))));
+        const as = c.done ? '' : c.foot || res.map(r => `${r}${c.cost[r]}${can(r)}`).join();
+        if (fresh(slot.price, 'price', as)) slot.price.replaceChildren(...(c.foot ? [c.foot] : res.map(r => make('i', can(r) ? r : `${r} short`, short(c.cost[r])))));
         text(slot.extra, c.extra || '');
     };
 
@@ -368,9 +366,9 @@ export function createHud({ ui, act }) {
         return TOWN.map((type, i) => {
             const b = BUILDINGS[type], o = open.get(type);
             if (b.age > p.age + 1) return null;
-            const early = b.age > p.age, ok = !early && o?.ok, why = ok ? '' : early ? later(b.age) : o?.why || 'Not now.', name = buildingName(type, Math.max(p.age, b.age)), stats = buildingStats(state, me, type), pic = `${type}-${Math.max(p.age, b.age)}`;
-            return { key: KEYS[i], name, pic, cost: o?.cost || priceOf(state, me, 'building', type), ok, why, on: ui.placing?.type === type, go: () => ok ? act.place(type) : hud.say(why),
-                note: () => ({ title: name, key: KEYS[i], says: b.says, cost: o?.cost || priceOf(state, me, 'building', type), secs: stats.time, stats: [['health', stats.hp, 'health'], ...(stats.hit ? [['hit', round(stats.hit), 'attack'], ['range', round(stats.range), 'range']] : []), ['land', stats.land, 'land']], why }) };
+            const early = b.age > p.age, ok = !early && o.ok, why = ok ? '' : early ? later(b.age) : o.why, name = buildingName(type, Math.max(p.age, b.age)), stats = buildingStats(state, me, type), pic = `${type}-${Math.max(p.age, b.age)}`;
+            return { key: KEYS[i], name, pic, cost: o.cost, ok, why, on: ui.placing?.type === type, go: () => ok ? act.place(type) : hud.say(why),
+                note: () => ({ title: name, key: KEYS[i], says: b.says, cost: o.cost, secs: stats.time, stats: [['health', stats.hp, 'health'], ...(stats.hit ? [['hit', round(stats.hit), 'attack'], ['range', round(stats.range), 'range']] : []), ['land', stats.land, 'land']], why }) };
         });
     };
     const makings = (type, all) => {
@@ -383,7 +381,7 @@ export function createHud({ ui, act }) {
             add({ name, pic: `${line}-${age}`, cost, ok: !why, why, extra: waiting || '',
                 // Several of the same building share the work; with Shift you ask for five.
                 go: shift => { if (why) { hud.say(why); return; } for (let n = shift ? 5 : 1; n--;) act.order({ do: 'train', id: [...all].sort((a, b) => a.queue.length - b.queue.length)[0].id, line, n: 1 }); },
-                note() { return { title: name, key: this.key, says: UNITS[line].says, cost, secs: UNITS[line].time, stats: unitNote(line, age), list: line === 'commander' || ui.touch ? [] : ['Shift trains five.'], why }; } });
+                note() { return { title: name, key: this.key, says: UNITS[line].says, cost, secs: o?.time ?? UNITS[line].time, stats: unitNote(line), list: line === 'commander' || ui.touch ? [] : ['Shift trains five.'], why }; } });
         }
         if (type === 'hearth' && AGES[p.age + 1]) {
             const o = open.get(`age ${p.age + 1}`), busy = o?.busy;
@@ -404,14 +402,14 @@ export function createHud({ ui, act }) {
         return list;
     };
     const commands = (units, all, type) => {
-        const list = [], ids = units.map(u => u.id), toggle = what => () => { ui.placing = null; ui.order = ui.order === what ? null : what; }, sign = (pic, key, name, says, go, extra = {}) => list.push({ pic, key, name, go, note: () => ({ title: name, key, says, ...extra.why && { why: extra.why } }), ...extra });
+        const list = [], ids = units.map(u => u.id), toggle = what => () => act.arm(what), sign = (pic, key, name, says, go, extra = {}) => list.push({ pic, key, name, go, note: () => ({ title: name, key, says, ...extra.why && { why: extra.why } }), ...extra });
         if (units.length) {
             const fighters = units.some(u => u.line !== 'worker'), hold = units.every(u => u.stance === 'hold'), lead = units.find(u => u.line === 'commander');
             if (units.some(u => u.line === 'worker') && !build()) sign('build', 'B', 'Build', 'Opens everything your workers can build.', () => { page = 'build'; });
             if (fighters) {
                 sign('charge', 'A', 'Attack-move', 'They advance and fight whatever they meet.', toggle('charge'), { on: ui.order === 'charge' });
                 sign('patrol', 'P', 'Patrol', 'They walk to and fro between here and there.', toggle('patrol'), { on: ui.order === 'patrol' });
-                sign('hold', 'H', hold ? 'Let go' : 'Hold', hold ? 'They may chase again.' : 'They stay put, and fight only what comes to them.', () => act.order({ do: 'stance', ids, stance: hold ? 'free' : 'hold' }), { on: hold });
+                sign('hold', 'H', hold ? 'Let go' : 'Hold', hold ? 'They may chase again.' : 'They stay put, and fight only what comes to them.', () => act.hold(units), { on: hold });
             }
             sign('stop', 'S', 'Stop', 'They drop what they are doing.', () => act.order({ do: 'stop', ids }));
             if (lead) { const wait = Math.ceil((state.players[me].rallyAt - state.t) / TICK), key = build() ? '' : 'Q'; sign('cheer', key, 'Rally', `Everyone within ${RALLY.reach} tiles moves and fights faster for ${RALLY.lasts} seconds.`, () => act.cheer(), { ok: wait <= 0, extra: wait > 0 ? `${wait}` : '', why: wait > 0 ? `Ready again in ${wait} s.` : '' }); }
@@ -422,7 +420,7 @@ export function createHud({ ui, act }) {
             if (b.trains && first.done >= 1) sign('rally', '', 'Meeting point', 'New people go there. Point at trees or ore and new workers start on them.', toggle('rally'), { on: ui.order === 'rally' });
             sign('sell', '', warned ? 'Press again to take it down' : 'Take down', first.done < 1 ? 'Stops the work and gives most of the price back.' : `Gives back ${Math.round(SELL * 100)}% of what it cost, less if it is damaged.`, () => { if (performance.now() - warned < 3000) { warned = 0; sayAt = -1e9; for (const o of all) act.order({ do: 'sell', id: o.id }); } else { warned = performance.now(); hud.say(`Press again to take down ${all.length > 1 ? 'all of them' : `this ${buildingName(type, first.age)}`}.`); } }, { on: warned });
         }
-        if (ui.placing || ui.order) sign('cancel', '', 'Never mind', 'Puts the order away.', () => { ui.placing = null; ui.order = null; });
+        if (ui.placing || ui.order) sign('cancel', '', 'Never mind', 'Puts the order away.', () => act.putAway());
         return list;
     };
     // Workers alone show what they can build at once; B brings it up when others are chosen too.
@@ -478,7 +476,7 @@ export function createHud({ ui, act }) {
     const through = slow => {
         const u = state.units.find(o => o.p === me && o.drive) || picked.find(o => o.line && o.p === me);
         if (!u) return;
-        const s = unitStats(state, me, u.line), foe = ui.hover ? find(state, ui.hover) : null, enemy = foe && foe.p !== undefined && foe.p !== me;
+        const s = unitStats(state, me, u.line), foe = ui.hover ? find(state, ui.hover) : null, enemy = !!foe && hostile(state, me, foe.p);
         ring(clamp(1 - u.cool / Math.max(1, s.cool * TICK), 0, 1));
         mark(aim, 'enemy', enemy); mark(aim, 'friend', foe && foe.p === me); mark(aim, 'hit', state.t - u.hitAt < 5 && enemy);
         fill(selfBar, u.hp / u.max); text(selfHp, `${Math.max(1, Math.ceil(u.hp))} / ${Math.round(u.max)}`); mark(self, 'hurt', state.t - u.hurtAt < 8);

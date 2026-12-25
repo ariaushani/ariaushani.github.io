@@ -1,5 +1,5 @@
 // Finding out: where things are, who lives where, what they are up to, and what lies in the ruins.
-import { TICK, UNITS } from './data.js';
+import { DEEP, TICK, UNITS } from './data.js';
 import { hypot } from './util.js';
 import { find } from './sim.js';
 import { far, guns, minutes } from './ai-sight.js';
@@ -15,7 +15,7 @@ function unknown(W, u) {
         const x = Math.min(size - 3, i * CELL + CELL / 2), z = Math.min(size - 3, j * CELL + CELL / 2);
         let dark = 0;
         for (const [a, b] of [[0, 0], [-3, -3], [3, -3], [-3, 3], [3, 3]]) if (!me.sight[Math.min(size - 1, z + b) * size + Math.min(size - 1, x + a)]) dark++;
-        if (dark < 2 || state.map.ground[z * size + x] > 4 && me.sight[z * size + x]) continue;
+        if (dark < 2 || state.map.ground[z * size + x] >= DEEP && me.sight[z * size + x]) continue;
         if (brain.fear.some(f => far(f, x, z) < 12)) continue;
         const rival = Math.min(...brain.spots.filter(s => s.p !== -2).map(s => far(s, x, z)), 99), score = hypot(u.x - x, u.z - z) + far(home, x, z) * (early ? 1.1 : .25) + rival * (early ? 0 : .2) - dark * 1.5;
         if (score < least) { least = score; best = { x, z }; }
@@ -44,7 +44,7 @@ export function scout(W) {
         const early = m < 3 && me.age === 0 && !army.length, tied = [...(brain.wave?.ids || []), ...(brain.raid?.ids || [])];
         const who = !early ? army.filter(u => !['commander', 'siege', 'air'].includes(u.line) && u.hp > u.max * .6 && !tied.includes(u.id)) : skill.scouts && workers.length > 5 ? workers.filter(u => u.task?.kind !== 'build') : [];
         const u = who.sort((a, b) => UNITS[b.line].speed[me.age] - UNITS[a.line].speed[me.age] || (a.carry?.n || 0) - (b.carry?.n || 0) || a.id - b.id)[0];
-        if (u && !brain.alarm) brain.scout = { id: u.id, goal: null, t, until: t + (early ? 75 : 110) * TICK };
+        if (u && !brain.alarm) brain.scout = { id: u.id, goal: null, until: t + (early ? 75 : 110) * TICK };
         return;
     }
     const u = find(state, s.id);

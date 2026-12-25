@@ -1,14 +1,13 @@
 // The army: where it waits, what it guards, when it goes and against what, and when it has had enough.
-import { BEACON_HOLD, BUILDINGS, LINES, MAX_POP, RALLY, TICK, UNITS, at } from './data.js';
+import { BEACON_HOLD, BUILDINGS, LINES, MAX_POP, RALLY, SHALLOW, TICK, UNITS, at } from './data.js';
 import { clamp, random } from './util.js';
-import { find, seen, unitStats } from './sim.js';
+import { find, hostile, midOf as mid, seen, tileAt, unitStats } from './sim.js';
 import { crowd, odds } from './ai-odds.js';
-import { LINE, SHALLOW, beaconOf, far, front, guns, mid, minutes, nearTo, remembered, townOf } from './ai-sight.js';
+import { LINE, beaconOf, centre, far, front, guns, minutes, nearTo, remembered, townOf } from './ai-sight.js';
 
 const HOLD = 14;                               // tiles round the middle of an army that count as being with it
 const ids = units => units.map(u => u.id);
 const popOf = units => units.reduce((s, u) => s + UNITS[u.line].pop + (u.line === 'commander' ? 2 : 0), 0);
-const centre = units => { let x = 0, z = 0; for (const u of units) { x += u.x; z += u.z; } return { x: x / units.length, z: z / units.length }; };
 const armed = u => u.line !== 'worker';
 const send = (W, units, x, z, how = 'charge', more = false) => units.length > 0 && W.order({ do: how, ids: ids(units), x, z, more });
 
@@ -41,7 +40,7 @@ function rivalOf(W) {
     if (light) return light.p;
     let best = -1, most = -Infinity;
     for (const q of state.players) {
-        if (q.i === W.p || !q.alive) continue;
+        if (!hostile(state, W.p, q.i) || !q.alive) continue;
         const town = townOf(W, q.i);
         if (!town) continue;
         // Near, weaker, further behind, and with a score to settle; and no changing one's mind without a reason.
@@ -72,10 +71,9 @@ function aim(W, p, units, from) {
 function defend(W, free) {
     const { brain, t, me, state } = W, a = brain.alarm;
     if (!a || t - a.t > 3 * TICK || !free.length) return false;
-    const foeAge = state.players[a.p].age, order = free.slice().sort((u, v) => far(a, u.x, u.z) - far(a, v.x, v.z) || u.id - v.id), help = { n: 0, tower: 0, hearth: 0, hp: 0 }, pick = [];
-    let sum = 0;
-    for (const u of order) { pick.push(u); if (pick.length % 3 === 0 && (sum = odds(crowd(pick), me.age, a.crowd, foeAge, help)) > 2.2) break; }
-    sum = odds(crowd(pick), me.age, a.crowd, foeAge, help);
+    const foeAge = state.players[a.p].age, order = free.slice().sort((u, v) => far(a, u.x, u.z) - far(a, v.x, v.z) || u.id - v.id), pick = [];
+    for (const u of order) { pick.push(u); if (pick.length % 3 === 0 && odds(crowd(pick), me.age, a.crowd, foeAge) > 2.2) break; }
+    const sum = odds(crowd(pick), me.age, a.crowd, foeAge);
     const covered = W.mine.some(b => b.done >= 1 && BUILDINGS[b.type].hit && nearTo(b, a.x, a.z) < 7);
     // Hopelessly few: fall back on the guns of the Hearth and wait for the rest.
     const spot = sum > (covered ? .45 : .7) || a.hearth ? a : W.home, stand = pick.filter(u => !(u.target && far(u, spot.x, spot.z) < 9));
@@ -188,7 +186,7 @@ function lead(W) {
 function strike(W, units, m, close, target, chance) {
     const { state, brain, t, theirs, foes, p, me, skill } = W, w = brain.wave, { goal } = w, left = theirs.some(b => b.p === goal.p), use = (who, id) => who.length > 0 && W.order({ do: 'use', ids: ids(who), id });
     // A goal without a building is only a place where somebody ought to live.
-    const gone = goal.id ? !target || target.p === p : !close.length && me.sight[Math.floor(goal.z) * state.size + Math.floor(goal.x)] === 2 && !theirs.some(b => b.p === goal.p && nearTo(b, goal.x, goal.z) < 9);
+    const gone = goal.id ? !target || target.p === p : !close.length && me.sight[tileAt(state, goal.x, goal.z)] === 2 && !theirs.some(b => b.p === goal.p && nearTo(b, goal.x, goal.z) < 9);
     if (gone || (!goal.id && left)) {
         const next = aim(W, state.players[goal.p].alive ? goal.p : rivalOf(W), units, m);
         // Nothing left to knock down that we know of: go home, and let the scouts look for the rest.
@@ -198,7 +196,7 @@ function strike(W, units, m, close, target, chance) {
         send(W, units, next.x, next.z);
         return;
     }
-    const siege = units.filter(u => u.line === 'siege'), troops = units.filter(u => u.line !== 'siege'), danger = close.filter(u => far(m, u.x, u.z) < HOLD), onStone = u => state.buildings.some(b => b.id === u.target);
+    const siege = units.filter(u => u.line === 'siege'), troops = units.filter(u => u.line !== 'siege'), danger = close.filter(u => far(m, u.x, u.z) < HOLD), onStone = u => !!find(state, u.target)?.type;
     // Siege: first what shoots at us, then what we came for.
     if (siege.length) {
         const s = centre(siege), gun = theirs.filter(b => BUILDINGS[b.type].hit && nearTo(b, s.x, s.z) < 11).sort((a, b) => nearTo(a, s.x, s.z) - nearTo(b, s.x, s.z) || a.id - b.id)[0], what = gun || target;

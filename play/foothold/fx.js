@@ -4,6 +4,7 @@ import { BUILDINGS, RALLY, SIDES, TICK, UNITS } from './data.js';
 import { clamp, hash, hypot, lerp } from './util.js';
 import { COLORS, PALETTE, TEAM } from './voxel.js';
 import { floorAt } from './map.js';
+import { find, shotAt, tileAt } from './sim.js';
 import { buildingModel } from './builds3d.js';
 import { unitModel } from './units3d.js';
 
@@ -88,15 +89,15 @@ export function createFx() {
     // Each cube is a row of numbers: place, speed, age, life, size, fall, air, wind, ground, run, colour and glow at both ends, cool.
     const W = 23, all = new Float32Array(MOST * W), points = new Float32Array(MOST * 8), lights = [];
     const [X, Y, Z, VX, VY, VZ, AGE, LIFE, SIZE, FALL, AIR, DRIFT, GROUND, RUN, FROM, TO, COOL] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 22];
-    let alive = 0, world = null, me = 0, sight = null, size = 0, reveal = false, still = false, most = MOST, focus = null, clock = 0, later = 0;       // `later` puts off everything thrown up while it is set
+    let alive = 0, world = null, me = 0, sight = null, size = 0, reveal = false, still = false, most = MOST, focus = null, later = 0;       // `later` puts off everything thrown up while it is set
     const flashes = Array.from({ length: LIGHTS }, () => ({ x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, reach: 0, age: 0, lasts: 0, R: 0, G: 0, B: 0 })), steady = Array.from({ length: LIGHTS }, () => ({ x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, reach: 0, R: 0, G: 0, B: 0, shake: 0 }));
     let flashing = 0, burning = 0;
-    const wounds = new Map(), places = new WeakMap(), marks = [], struckNow = [];
+    const wounds = new Map(), places = new WeakMap();
 
     // ---------- Putting cubes in the air ----------
     const ground = (x, z) => Math.max(WATER, floorAt(world.map, size, x, z));
-    const landOf = (x, z) => world.map.ground[clamp(Math.floor(z), 0, size - 1) * size + clamp(Math.floor(x), 0, size - 1)];
-    const seen = (x, z) => reveal || !sight || sight[clamp(Math.floor(z), 0, size - 1) * size + clamp(Math.floor(x), 0, size - 1)] === 2;
+    const landOf = (x, z) => world.map.ground[tileAt(world, x, z)];
+    const seen = (x, z) => reveal || !sight || sight[tileAt(world, x, z)] === 2;
     // What nobody would miss is left out first when the air is getting full, and far from where we look.
     const spare = (x, z) => alive < most * .55 && (!focus || Math.abs(x - focus.x) + Math.abs(z - focus.z) < focus.far);
     // Turn "about 2.4 of them" into a whole number, fewer when the air is full.
@@ -180,7 +181,7 @@ export function createFx() {
 
     // A building comes down: its own cubes, in its own colours, fall and bounce and lie there a while.
     function collapse(e) {
-        const m = buildingModel(e.kind, e.age ?? 0, e.id), { grid: g, pivot, at } = m.parts[0], y = base({ x: e.x - e.size / 2, z: e.z - e.size / 2, size: e.size }), side = SIDE[e.p], land = landOf(e.x, e.z), n = some(90 + e.size * 60);
+        const m = buildingModel(e.kind, e.age ?? 0, e.id), { grid: g, pivot, at } = m.parts[0], y = base({ x: e.x - e.size / 2, z: e.z - e.size / 2, size: e.size }), side = SIDE[e.p], n = some(90 + e.size * 60);
         for (let i = 0, tries = 0; i < n && tries < n * 14; tries++) {
             const a = Math.floor(Math.random() * g.w), b = Math.floor(Math.random() * g.h), c = Math.floor(Math.random() * g.d), v = g.get(a, b, c);
             if (!v || (g.get(a + 1, b, c) && g.get(a - 1, b, c) && g.get(a, b + 1, c) && g.get(a, b, c + 1) && g.get(a, b, c - 1))) continue;
@@ -231,7 +232,7 @@ export function createFx() {
     // Where the end of the barrel is: the model knows, once it is turned the way its owner faces. Set down in `barrel`.
     const barrel = { x: 0, y: 0, z: 0 };
     function muzzle(state, e, face) {
-        const b = UNITS[e.line] ? null : state.buildings.find(o => o.id === e.id), m = b ? modelOf(b) : UNITS[e.line] && unitModel(e.line, e.age), [mx, my, mz] = m && m.muzzle || [0, .6, .3];
+        const b = UNITS[e.line] ? null : find(state, e.id), m = b ? modelOf(b) : UNITS[e.line] && unitModel(e.line, e.age), [mx, my, mz] = m && m.muzzle || [0, .6, .3];
         const s = b ? 0 : Math.sin(face), c = b ? 1 : Math.cos(face);          // a building stays put
         barrel.x = e.x + mx * c + mz * s; barrel.z = e.z - mx * s + mz * c; barrel.y = (b ? base(b) : ground(e.x, e.z) + (UNITS[e.line]?.fly || 0)) + my;
     }
@@ -277,7 +278,7 @@ export function createFx() {
         if (wet) for (let i = some(5); i > 0; i--) put(K.clod[4], x, 0, z, roll(-.5, .5), roll(1, 2.4), roll(-.5, .5), 0, .7); else { scatter(K.clod[land], 2.4, x, g + .05, z, .8, 1.8); scatter(K.dust[land], 2, x, g + .05, z, .5, .4); }
     }
     function struck(state, e) {
-        const { x, z } = e, y = ground(x, z), big = e.line === 'siege', built = state.buildings.find(b => b.id === e.target);
+        const { x, z } = e, y = ground(x, z), big = e.line === 'siege', at = e.target && find(state, e.target), built = at && at.type && at;
         if (big) {
             scatter(K.wood, 12, x, y + .6, z, 2.6, 2.4); scatter(K.stone, 9, x, y + .5, z, 2.2, 2); ring(K.billow[landOf(x, z)], 9, x, z, .2, 1.2, .5, .05, .6);
         } else if (built) { scatter(built.age > 0 ? K.stone : K.wood, 2.5, x, y + .55, z, 1.8, 1.4); if (e.age > 0) scatter(K.spark, 1.5, x, y + .55, z, 2.6, 1); }
@@ -285,9 +286,9 @@ export function createFx() {
     }
     // Chips fly off in the unit's own colour, away from whoever struck it.
     function hurt(state, e) {
-        const u = state.units.find(o => o.id === e.id);
-        if (!u) return;
-        const by = state.units.find(o => o.id === e.by) || state.buildings.find(o => o.id === e.by), fly = UNITS[u.line].fly || 0, y = ground(u.x, u.z) + fly + .55;
+        const u = find(state, e.id);
+        if (!u?.line) return;
+        const by = find(state, e.by), fly = UNITS[u.line].fly || 0, y = ground(u.x, u.z) + fly + .55;
         const a = by ? Math.atan2(u.x - by.x - (by.size || 0) / 2, u.z - by.z - (by.size || 0) / 2) : Math.random() * TAU;
         spray(K.chip[u.p], 2.4, u.x, y, u.z, Math.sin(a), Math.cos(a), 1.7, .5, 1.8);
         if (machine(u.line, state.players[u.p].age)) spray(K.spark, 2.4, u.x, y, u.z, Math.sin(a), Math.cos(a), 3, 1, 1.6);
@@ -310,10 +311,8 @@ export function createFx() {
 
     // ---------- Work ----------
     function chopped(state, e) {
-        // Chips come off on the side of whoever struck: tools land on whole seconds. Two at once each get their own.
-        const u = state.units.find(o => o.p === e.p && o.anim === 'gather' && o.job && o.job.id === e.id && (state.t - o.animAt) % TICK === 0 && !struckNow.includes(o.id));
-        if (u) struckNow.push(u.id);
-        const a = u ? Math.atan2(u.x - e.x, u.z - e.z) : Math.random() * TAU, dx = Math.sin(a), dz = Math.cos(a), g = ground(e.x, e.z);
+        // Chips come off on the side of whoever struck.
+        const u = find(state, e.by), a = u ? Math.atan2(u.x - e.x, u.z - e.z) : Math.random() * TAU, dx = Math.sin(a), dz = Math.cos(a), g = ground(e.x, e.z);
         const at = (r, h) => [e.x + dx * r, g + h, e.z + dz * r];
         if (e.kind === 'tree') { spray(K.wood, 4.5, ...at(.3, .34), dx, dz, 1.5, .8, 2.4); if (Math.random() < .5 && spare(e.x, e.z)) put(K.needle, e.x + roll(-.4, .4), g + roll(1, 1.6), e.z + roll(-.4, .4), 0, 0, 0); }
         else if (e.kind === 'berry') { spray(K.leaf, 1.4, ...at(.5, .45), dx, dz, .7, .5, 1); spray(K.red, 1, ...at(.5, .45), dx, dz, .9, .4, 1.5); }
@@ -441,7 +440,7 @@ export function createFx() {
         for (const s of state.shots) {
             const how = styleOf(s.line, s.age), n = how === 'lance' ? s.line === 'siege' && 10 : TRAIL[how];
             if (!n || !s.t || !(s.p === me || seen(s.x, s.z))) continue;
-            const k = (s.t - 1) / s.need, x0 = lerp(s.sx, s.tx, k), z0 = lerp(s.sz, s.tz, k), y0 = lerp(s.sy, s.ty, k) + (s.bend || 0) * 4 * k * (1 - k);
+            const { x: x0, y: y0, z: z0 } = shotAt(s, (s.t - 1) / s.need);
             for (let i = 0; i < n; i++) {
                 const q = (i + Math.random()) / n, x = lerp(x0, s.x, q), y = lerp(y0, s.y, q), z = lerp(z0, s.z, q), wait = (q + .4) / TICK;
                 if (how === 'rocket') { put(K.powder, x, y, z, roll(-.1, .1), 0, roll(-.1, .1), wait, .62); if (i & 1) put(K.flame, x, y, z, 0, 0, 0, wait, .5); }
@@ -453,23 +452,21 @@ export function createFx() {
         }
     }
 
-    function clear() { alive = 0; fx.count = 0; flashing = burning = 0; lights.length = 0; marks.length = 0; wounds.clear(); }
+    function clear() { alive = 0; fx.count = 0; flashing = burning = 0; lights.length = 0; wounds.clear(); }
     const fx = {
-        points, count: 0, lights, marks, clear,
+        points, count: 0, lights, clear,
         // Call after each step of the simulation.
-        see(state, who, now = 0) {
+        see(state, who) {
             if (state !== world) { clear(); world = state; size = state.size; }
-            me = who; clock = now; sight = state.players[who] ? state.players[who].sight : null; burning = 0; struckNow.length = 0;
+            me = who; sight = state.players[who] ? state.players[who].sight : null; burning = 0;
             for (const e of state.events) { const f = EVENTS[e.type]; if (f && (LOUD.has(e.type) || seen(e.x, e.z))) f(state, e); }
             moving(state); standing(state); flying(state);
         },
         // Call before drawing, if you like: it tells the effects where we look, so what is far off can be left out when there is much to do.
-        before(state, k, view) {
+        before(view) {
             reveal = !!view.reveal; still = !!view.still; most = FULL[view.quality ?? 2];
             if (view.cam) { focus ||= { x: 0, z: 0, far: 60 }; focus.x = view.cam.x; focus.z = view.cam.z; focus.far = view.cam.mode === 'eyes' ? 34 : clamp((view.cam.dist || 30) * 1.7, 34, 90); }
         },
-        // The mark an order leaves on the ground. The renderer draws them; old ones are cleared away here.
-        mark(x, z, sort, at = clock) { while (marks.length && at - marks[0].at > 1) marks.shift(); marks.push({ x, z, kind: sort, at }); },
         step(dt) {
             dt = Math.min(dt, .1);
             let out = 0;

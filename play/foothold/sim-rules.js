@@ -41,6 +41,9 @@ export function buildingStats(state, p, type) {
     });
 }
 
+// Would anybody of player `a` fight, shoot at or knock down what belongs to `b`? The one place that says who is against whom.
+export const hostile = (state, a, b) => b >= 0 && b !== a;
+
 // Food, wood, metal or insight a second for one worker. `kind` is a thing in GATHER.
 export function gatherRate(player, kind) {
     const g = GATHER[kind];
@@ -55,15 +58,17 @@ export function priceOf(state, p, kind, id) {
     const cost = kind === 'age' ? AGES[a + 1]?.cost || {} : TECHS[id].cost, less = times(player, 'cost.study');
     return Object.fromEntries(Object.entries(cost).map(([res, n]) => [res, Math.round(n * less)]));
 }
-// What is missing, in words, or nothing if the price can be paid.
+// How much of one thing is missing for a price.
+export const shortOf = (player, price, res) => Math.max(0, Math.ceil((price[res] || 0) - player.res[res] - 1e-6));
+// The first thing that is missing, in words, or nothing if the price can be paid.
 export function lacks(player, price) {
     for (const res of RES) {
-        const short = Math.ceil((price[res] || 0) - player.res[res] - 1e-6);
-        if (short > 0) return `You need ${short} more ${RES_NAMES[res].toLowerCase()}.`;
+        const n = shortOf(player, price, res);
+        if (n) return `You need ${n} more ${RES_NAMES[res].toLowerCase()}.`;
     }
     return '';
 }
-export const pay = (player, price, share = 1) => { for (const res in price) player.res[res] = Math.max(0, player.res[res] - price[res] * share); };
+export const pay = (player, price) => { for (const res in price) player.res[res] = Math.max(0, player.res[res] - price[res]); };
 export const refund = (player, price, share = 1) => { for (const res in price) player.res[res] += price[res] * share; };
 
 export const swapGain = (player, get) => clamp(SWAP.best - (player.swaps[get] || 0), SWAP.worst, SWAP.best);

@@ -1,9 +1,9 @@
 // Orders: the only way anybody changes the game. Each one is checked, then done, or refused with a reason a player can read.
-import { AGES, BUILDINGS, MAX_POP, RALLY, RES, RES_NAMES, SELL, SWAP, TECHS, TICK, UNITS, buildingName, unitName } from './data.js';
+import { AGES, BUILDINGS, CLIFF, MAX_POP, RALLY, RES, SELL, SHALLOW, SWAP, TECHS, TICK, UNITS, unitName } from './data.js';
 import { angle, clamp, dist, hypot } from './util.js';
-import { ageReady, buildingStats, canHit, flies, isBuilding, isNode, isUnit, lacks, pay, priceOf, refund, steps, swapGain, trainTime, unitStats } from './sim-rules.js';
+import { ageReady, canHit, flies, isBuilding, isNode, isUnit, lacks, pay, priceOf, refund, steps, swapGain, trainTime, unitStats } from './sim-rules.js';
 import { addBuilding, addUnit, around, body, find, live, midX, midZ, openNear, recount, refresh, regionOf, regions, seen, spotFor, sweep, tell, tileAt } from './sim-world.js';
-import { beside, setAnim, spots } from './sim-move.js';
+import { beside, forgetOrders, setAnim, spots } from './sim-move.js';
 import { end } from './sim-fight.js';
 import { begin, gatherTask, nextNode, nextPlace, slotsUsed } from './sim-work.js';
 import { strike } from './sim-units.js';
@@ -18,11 +18,13 @@ const no = why => ({ ok: false, why });
 const yes = more => ({ ok: true, ...more });
 
 // ---- Placing buildings
+// Why this kind of building can't be put up anywhere yet, or nothing.
+const notYet = (state, p, type) => { const def = BUILDINGS[type]; return state.players[p].age < def.age ? `Opens in the ${AGES[def.age].name}.` : def.unique && state.buildings.some(b => b.p === p && b.type === type) ? 'There can only be one.' : ''; };
 export function canPlace(state, p, type, x, z) {
     const def = BUILDINGS[type], player = state.players[p], { size, owner, taken, map } = state;
     if (!def) return no('There is no such building.');
-    if (player.age < def.age) return no(`Opens in the ${AGES[def.age].name}.`);
-    if (def.unique && state.buildings.some(b => b.p === p && b.type === type)) return no('There can only be one.');
+    const early = notYet(state, p, type);
+    if (early) return no(early);
     x = Math.floor(x); z = Math.floor(z);
     const n = def.size;
     if (!Number.isFinite(x) || !Number.isFinite(z) || x < 1 || z < 1 || x + n > size - 1 || z + n > size - 1) return no('Too close to the edge of the world.');
@@ -30,8 +32,7 @@ export function canPlace(state, p, type, x, z) {
     for (let j = z; j < z + n; j++) for (let i = x; i < x + n; i++) {
         const c = j * size + i;
         if (!player.sight[c]) return no('You have not seen this place yet.');
-        if (map.ground[c] === 4 || map.ground[c] === 5) return no('It can’t stand in water.');
-        if (map.ground[c] === 6) return no('The ground is too steep here.');
+        if (map.ground[c] >= SHALLOW) return no(map.ground[c] === CLIFF ? 'The ground is too steep here.' : 'It can’t stand in water.');
         if (taken[c]) return no('Something is in the way.');
         if (owner[c] !== p) { mine = false; if (owner[c] >= 0) return no('This land belongs to someone else.'); }
     }
@@ -87,7 +88,7 @@ const offer = (state, p, kind, id, more, refused = '') => {
     return { kind, id, cost, ok: !why, why, busy: false, ...more };
 };
 const roomFor = (player, line) => player.pop + player.coming + UNITS[line].pop > MAX_POP ? 'Your people are as many as they can be.' : player.pop + player.coming + UNITS[line].pop > player.cap ? 'No room. Build a House.' : '';
-const underWay = (state, p, kind, id) => state.buildings.some(b => b.p === p && b.queue.some(q => q.kind === kind && (id === undefined || q.id === id)));
+export const underWay = (state, p, kind, id) => state.buildings.some(b => b.p === p && b.queue.some(q => q.kind === kind && (id === undefined || q.id === id)));
 const noTrain = (state, p, b, line) => {
     const u = UNITS[line], player = state.players[p];
     if (!u || !BUILDINGS[b.type].trains?.includes(line)) return 'It can’t be trained here.';
@@ -112,26 +113,22 @@ const noAge = (state, p, b) => {
 export function offers(state, p, b) {
     const player = state.players[p], out = [];
     if (!b || !isBuilding(b) || b.p !== p || b.done < 1 || !player.alive) return out;
-    for (const line of BUILDINGS[b.type].trains || []) {
-        const u = UNITS[line];
-        out.push(offer(state, p, 'unit', line, { name: unitName(line, player.age) || u.names.find(Boolean), says: u.says, time: trainTime(player, line), pop: u.pop }, noTrain(state, p, b, line)));
-    }
+    for (const line of BUILDINGS[b.type].trains || []) out.push(offer(state, p, 'unit', line, { time: trainTime(player, line) }, noTrain(state, p, b, line)));
     for (const id in TECHS) {
         const tech = TECHS[id];
         if (tech.at !== b.type || player.techs[id] || tech.age > player.age + 1 || (tech.needs && !player.techs[tech.needs])) continue;
-        out.push(offer(state, p, 'study', id, { name: tech.name, says: tech.says, time: tech.time, busy: underWay(state, p, 'study', id) }, noStudy(state, p, b, id)));
+        out.push(offer(state, p, 'study', id, { busy: underWay(state, p, 'study', id) }, noStudy(state, p, b, id)));
     }
-    if (b.type === 'hearth' && player.age < AGES.length - 1) { const next = AGES[player.age + 1]; out.push(offer(state, p, 'age', player.age + 1, { name: next.name, says: next.line, time: next.time, busy: underWay(state, p, 'age') }, noAge(state, p, b))); }
+    if (b.type === 'hearth' && player.age < AGES.length - 1) out.push(offer(state, p, 'age', player.age + 1, { busy: underWay(state, p, 'age') }, noAge(state, p, b)));
     if (b.type === 'market') for (const give of RES) for (const get of RES) if (give !== get) {
         const gain = Math.floor(swapGain(player, get)), cost = { [give]: SWAP.give }, why = lacks(player, cost);
-        out.push({ kind: 'swap', id: give + '-' + get, give, get, gain, name: `${RES_NAMES[give]} for ${RES_NAMES[get].toLowerCase()}`, says: `Give ${SWAP.give} ${RES_NAMES[give].toLowerCase()}, get ${gain} ${RES_NAMES[get].toLowerCase()}.`, cost, ok: !why, why, busy: false });
+        out.push({ kind: 'swap', id: give + '-' + get, gain, cost, ok: !why, why, busy: false });
     }
     return out;
 }
 export const buildable = (state, p) => Object.keys(BUILDINGS).map(type => {
-    const def = BUILDINGS[type], { age } = state.players[p], locked = age < def.age ? `Opens in the ${AGES[def.age].name}.` : def.unique && state.buildings.some(b => b.p === p && b.type === type) ? 'There can only be one.' : '';
-    const { cost, ok, why } = offer(state, p, 'building', type, null, locked);
-    return { type, name: buildingName(type, age), says: def.says, cost, ok, why, age: def.age, time: buildingStats(state, p, type).time };
+    const { cost, ok, why } = offer(state, p, 'building', type, null, notYet(state, p, type));
+    return { type, cost, ok, why };
 });
 
 // ---- Giving orders
@@ -312,7 +309,7 @@ function drive(state, p, { id, on }) {
     if (!on) { if (u.drive) release(state, u); return yes(); }
     for (const v of state.units) if (v !== u && v.p === p && v.drive) release(state, v);
     if (u.drive) return yes();
-    u.task = null; u.queue = []; u.goal = null; u.target = 0; u.job = null;
+    forgetOrders(u); u.job = null;
     u.drive = true; u.want = { dx: 0, dz: 0, face: u.face, hit: null };
     return yes();
 }
@@ -334,7 +331,7 @@ function hit(state, p, { id, target, x, z }) {
 }
 
 const each = act => (state, p, cmd) => { const units = mineOf(state, p, cmd.ids); if (!units.length) return no('Nobody is selected.'); for (const u of units) act(state, u, cmd); return yes({ n: units.length }); };
-const stop = each((state, u) => { u.task = null; u.queue = []; u.goal = null; u.target = 0; u.post = null; u.job = null; if (u.anim !== 'attack') setAnim(state, u, 'idle'); });
+const stop = each((state, u) => { forgetOrders(u); u.post = null; u.job = null; if (u.anim !== 'attack') setAnim(state, u, 'idle'); });
 const stance = each((state, u, cmd) => { u.stance = cmd.stance === 'hold' ? 'hold' : 'free'; });
 const quit = (state, p) => { fall(state, p, 'quit'); return yes(); };
 
@@ -374,7 +371,7 @@ function emerge(state, L, b, line) {
     if (air) spot = { x, z };
     else for (let j = b.z - 1; j <= b.z + b.size; j++) for (let i = b.x - 1; i <= b.x + b.size; i++) {
         if (i < 0 || j < 0 || i >= state.size || j >= state.size || (i >= b.x && i < b.x + b.size && j >= b.z && j < b.z + b.size) || !map[j * state.size + i]) continue;
-        const sx = clamp(i + .5, x - r, x + r), sz = clamp(j + .5, z - r, z + r), d = hypot(sx - to.x, sz - to.z) + around(state, L, sx, sz, .5, crowdAt).length * 1.5 + (small(state, map, map[j * state.size + i]) ? 50 : 0);
+        const sx = clamp(i + .5, x - r, x + r), sz = clamp(j + .5, z - r, z + r), d = hypot(sx - to.x, sz - to.z) + around(state, L, sx, sz, .5, crowdAt).length * 1.5 + (small(map, map[j * state.size + i]) ? 50 : 0);
         if (d < least) { least = d; spot = { x: sx, z: sz }; }
     }
     spot ||= openNear(state, x, z) || { x, z };
@@ -384,7 +381,7 @@ function emerge(state, L, b, line) {
     if (b.rally) heed(state, L, u, b.rally);
 }
 // Is this part of the ground only a pocket between buildings?
-const small = (state, map, part) => { let n = 0; for (let c = 0; c < map.length; c++) if (map[c] === part && ++n > 60) return false; return true; };
+const small = (map, part) => { let n = 0; for (let c = 0; c < map.length; c++) if (map[c] === part && ++n > 60) return false; return true; };
 function heed(state, L, u, to) {
     const o = to.id ? L.byId.get(to.id) : null, worker = u.line === 'worker';
     if (worker && o && isNode(o) && o.kind !== 'ruin') return begin(state, u, gatherTask(state, nextNode(state, u, [o.kind], o.x + .5, o.z + .5, 8) || o));

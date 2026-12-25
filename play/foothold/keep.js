@@ -10,14 +10,17 @@ export function keep(state, more) {
     const thin = p => ({ ...p, history: p.history.filter((_, i, all) => i % 8 === 0 || i === all.length - 1) });
     return put(state) || put({ ...state, players: state.players.map(thin) });
 }
-// {t, more, state}, or null. What can't be read is thrown away.
-export function kept() {
+// {t}, or null: is there a war to go back to, and how far along is it? Without unpacking all of it. What can't be read is thrown away.
+export function waiting() { return read(({ t }) => ({ t })); }
+// {t, more, state}, or null.
+export function kept() { return read(({ t, more }, war) => ({ t, more, state: load(war()) })); }
+function read(use) {
     try {
         const text = localStorage.getItem(KEY);
         if (!text) return null;
-        const cut = text.indexOf('\n'), { v, t, more } = JSON.parse(text.slice(0, cut));
-        if (v !== VERSION) throw new Error('An older war.');
-        return { t, more, state: load(text.slice(cut + 1)) };
+        const cut = text.indexOf('\n'), head = JSON.parse(text.slice(0, cut));
+        if (head.v !== VERSION) throw new Error('An older war.');
+        return use(head, () => text.slice(cut + 1));
     } catch { forget(); return null; }
 }
 export function forget() { try { localStorage.removeItem(KEY); } catch { /* nothing was kept */ } }

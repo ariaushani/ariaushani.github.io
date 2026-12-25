@@ -15,11 +15,15 @@ export const AGES = [
 ];
 export const AGE_NEEDS = 2;                    // kinds of building opened by the present age that must stand before the next (Hearth and House don't count)
 
+// Kinds of ground. Nobody builds from SHALLOW up, and nobody walks from DEEP up.
+export const GRASS = 0, DIRT = 1, SAND = 2, ROCK = 3, SHALLOW = 4, DEEP = 5, CLIFF = 6;
+
 // How workers gather, per second, before any improvement. `node` is what stands on the map, `building` what they work in.
 export const GATHER = {
     berry: { res: 'food', rate: .95 }, tree: { res: 'wood', rate: .8 }, ore: { res: 'metal', rate: .7 }, crystal: { res: 'insight', rate: .7 },
     farm: { res: 'food', rate: .72 }, library: { res: 'insight', rate: .5 }
 };
+export const NODE_OF = { food: 'berry', wood: 'tree', metal: 'ore', insight: 'crystal' }, PLACE_OF = { food: 'farm', insight: 'library' };       // the other way round
 export const CARRY = 10;
 export const NODES = {
     tree: { name: 'Tree', left: 100 }, berry: { name: 'Berries', left: 160 }, ore: { name: 'Ore', left: 600 }, crystal: { name: 'Crystal', left: 300 },
@@ -30,43 +34,43 @@ export const NODES = {
 // hp, hit (damage), armor (taken off each hit), range in tiles (0 is hand to hand), cool (seconds between hits), speed in tiles a second.
 export const UNITS = {
     worker: {
-        names: ['Forager', 'Builder', 'Craftsman', 'Mechanic', 'Fabricator'], from: 'hearth', pop: 1, time: 11, sight: 6, body: .28, class: 'worker',
+        names: ['Forager', 'Builder', 'Craftsman', 'Mechanic', 'Fabricator'], pop: 1, time: 11, sight: 6, body: .28, class: 'worker',
         cost: [{ food: 50 }, { food: 50 }, { food: 50 }, { food: 50 }, { food: 50 }],
         hp: [40, 48, 56, 66, 80], hit: [3, 4, 5, 6, 8], armor: [0, 0, 0, 1, 1], range: [0, 0, 0, 0, 0], cool: 1.2, speed: [2.3, 2.35, 2.4, 2.5, 2.7],
         says: 'Gathers, builds and repairs.'
     },
     foot: {
-        names: ['Clubman', 'Spearman', 'Musketeer', 'Rifleman', 'Sentinel'], from: 'barracks', pop: 1, time: 14, sight: 7, body: .3, class: 'foot',
+        names: ['Clubman', 'Spearman', 'Musketeer', 'Rifleman', 'Sentinel'], pop: 1, time: 14, sight: 7, body: .3, class: 'foot',
         cost: [{ food: 55, wood: 15 }, { food: 60, wood: 25 }, { food: 65, metal: 25 }, { food: 75, metal: 35 }, { food: 90, metal: 50 }],
         hp: [60, 90, 110, 145, 200], hit: [7, 10, 15, 13, 20], armor: [0, 1, 1, 2, 4], range: [0, 0, 3.5, 4.5, 5], cool: [1, 1, 1.5, .9, .8], speed: [2.3, 2.3, 2.3, 2.4, 2.5],
         says: 'Holds the line. Strong against riders.'
     },
     bow: {
-        names: ['Slinger', 'Archer', 'Grenadier', 'Machine gunner', 'Railgunner'], from: 'barracks', pop: 1, time: 15, sight: 8, body: .28, class: 'bow',
+        names: ['Slinger', 'Archer', 'Grenadier', 'Machine gunner', 'Railgunner'], pop: 1, time: 15, sight: 8, body: .28, class: 'bow',
         cost: [{ food: 35, wood: 35 }, { food: 40, wood: 45 }, { food: 50, metal: 40 }, { food: 60, metal: 55 }, { food: 70, metal: 80 }],
         hp: [38, 52, 70, 90, 120], hit: [6, 9, 17, 6, 38], armor: [0, 0, 0, 1, 2], range: [4.5, 5.5, 5, 6.5, 8], cool: [1.5, 1.4, 1.9, .3, 1.8], speed: [2.3, 2.3, 2.3, 2.2, 2.3],
         splash: [0, 0, 1, 0, 0], says: 'Strikes from afar, even at the sky. Strong against foot soldiers.'
     },
     fast: {
-        names: [null, 'Horseman', 'Dragoon', 'Armoured car', 'Hover lancer'], from: 'yard', pop: 2, time: 18, sight: 9, body: .45, class: 'fast',
+        names: [null, 'Horseman', 'Dragoon', 'Armoured car', 'Hover lancer'], pop: 2, time: 18, sight: 9, body: .45, class: 'fast',
         cost: [null, { food: 90, wood: 30 }, { food: 100, metal: 40 }, { food: 90, metal: 90 }, { food: 100, metal: 130 }],
         hp: [0, 125, 155, 215, 280], hit: [0, 12, 17, 15, 24], armor: [0, 1, 2, 4, 5], range: [0, 0, 0, 4, 4.5], cool: [1, 1.1, 1.1, .8, .9], speed: [0, 4, 4.2, 4.4, 5],
         says: 'Runs down archers, workers and guns.'
     },
     siege: {
-        names: [null, 'Ram', 'Cannon', 'Tank', 'Walker'], from: 'foundry', pop: 3, time: 28, sight: 7, body: .6, class: 'siege',
+        names: [null, 'Ram', 'Cannon', 'Tank', 'Walker'], pop: 3, time: 28, sight: 7, body: .6, class: 'siege',
         cost: [null, { wood: 160, metal: 40 }, { wood: 100, metal: 150 }, { food: 60, metal: 230 }, { food: 80, metal: 300 }],
         hp: [0, 240, 200, 420, 620], hit: [0, 34, 48, 52, 70], armor: [0, 3, 1, 7, 9], range: [0, 0, 8, 6.5, 7.5], cool: [1, 2, 3.4, 2.6, 2.4], speed: [0, 1.5, 1.4, 2, 1.9],
         splash: [0, 0, 1.1, 1, 1.3], says: 'Breaks buildings. Guard it well.'
     },
     air: {
-        names: [null, null, null, 'Biplane', 'Drone wing'], from: 'airfield', pop: 2, time: 24, sight: 11, body: .5, class: 'air', fly: 3.2,
+        names: [null, null, null, 'Biplane', 'Drone wing'], pop: 2, time: 24, sight: 11, body: .5, class: 'air', fly: 3.2,
         cost: [null, null, null, { food: 80, metal: 150 }, { food: 60, metal: 200 }],
         hp: [0, 0, 0, 130, 170], hit: [0, 0, 0, 30, 42], armor: [0, 0, 0, 1, 2], range: [0, 0, 0, 3, 4], cool: [1, 1, 1, 1.7, 1.5], speed: [0, 0, 0, 6, 6.6],
         splash: [0, 0, 0, .8, .8], says: 'Crosses water and cliffs. Only ranged units and towers can reach it.'
     },
     commander: {
-        names: ['Chieftain', 'Warlord', 'Marshal', 'General', 'Overseer'], from: 'hearth', pop: 0, time: 40, sight: 10, body: .34, class: 'foot', unique: true,
+        names: ['Chieftain', 'Warlord', 'Marshal', 'General', 'Overseer'], pop: 0, time: 40, sight: 10, body: .34, class: 'foot', unique: true,
         cost: [{ food: 150 }, { food: 200 }, { food: 250 }, { food: 300 }, { food: 350 }],
         hp: [260, 340, 430, 540, 700], hit: [14, 19, 26, 30, 44], armor: [1, 2, 3, 4, 6], range: [0, 0, 4.5, 5.5, 6.5], cool: [.9, .9, 1.1, .8, .8], speed: [2.8, 2.8, 2.9, 3, 3.2],
         says: 'Your best fighter. Troops nearby hit 10% harder, and Rally makes them faster for a while.'

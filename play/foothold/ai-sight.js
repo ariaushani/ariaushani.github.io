@@ -1,7 +1,8 @@
 // What a rival knows: its own people, what they can see now, and what it remembers. It never looks at anything a player in its place couldn't see.
 import { BUILDINGS, DIFFICULTY, LINES, TICK, UNITS, at } from './data.js';
 import { hypot } from './util.js';
-import { command, seen } from './sim.js';
+import { command, find, hostile, midOf as mid, seen, tileAt } from './sim.js';
+import { reachTo } from './sim-world.js';
 import { crowd } from './ai-odds.js';
 
 // How clever each level is, beyond what data.js says of it.
@@ -36,12 +37,10 @@ export const TEMPERS = {
     marshal: { first: 1, wave: 1.1, workers: 1, patience: 5, study: 1, towers: .8, hearths: 0, beacon: 2, raids: false, lines: { foot: 1.4, bow: 1, fast: .8, siege: 1.4, air: .8 } }
 };
 export const minutes = t => t / TICK / 60;
-export const mid = o => ({ x: o.x + (o.size || 0) / 2, z: o.z + (o.size || 0) / 2 });
 export const far = (a, x, z) => hypot(a.x - x, a.z - z);
-export const nearTo = (b, x, z) => hypot(Math.max(b.x - x, 0, x - b.x - b.size), Math.max(b.z - z, 0, z - b.z - b.size));
-const tile = (state, x, z) => Math.min(state.size - 1, Math.max(0, Math.floor(z))) * state.size + Math.min(state.size - 1, Math.max(0, Math.floor(x)));
+export const centre = units => { let x = 0, z = 0; for (const u of units) { x += u.x; z += u.z; } return { x: x / units.length, z: z / units.length }; };
+export const nearTo = (b, x, z) => reachTo(x, z, b);
 
-export const SHALLOW = 4;                      // the first kind of ground nobody can build on or stand about in
 const MEMORY = 150 * TICK;                     // how long it counts on somebody it can no longer see
 const TOWN = 8;                                // tiles from one of its buildings that it calls home
 
@@ -51,10 +50,10 @@ export function survey(state, brain) {
     let leader = null;
     for (const u of state.units) {
         if (u.p === p) { if (u.line === 'worker') workers.push(u); else { army.push(u); if (u.line === 'commander') leader = u; } }
-        else if (sight[tile(state, u.x, u.z)] === 2 && state.players[u.p].alive) foes.push(u);
+        else if (sight[tileAt(state, u.x, u.z)] === 2 && state.players[u.p].alive && hostile(state, p, u.p)) foes.push(u);
     }
     for (const type in BUILDINGS) by[type] = [];
-    for (const b of state.buildings) if (b.p === p) { mine.push(b); by[b.type].push(b); } else if (state.players[b.p].alive && seen(state, p, b)) theirs.push(b);
+    for (const b of state.buildings) if (b.p === p) { mine.push(b); by[b.type].push(b); } else if (state.players[b.p].alive && hostile(state, p, b.p) && seen(state, p, b)) theirs.push(b);
     const level = DIFFICULTY[brain.level];
     return {
         state, brain, p, me, t: state.t, level, skill: SKILL[brain.level], mood: TEMPERS[brain.temper], leader, workers, army, foes, mine, theirs, by, home: brain.home,
@@ -68,10 +67,10 @@ export function look(W) {
     const { state, brain, t, foes, theirs, me } = W, kept = new Map(brain.met.map(m => [m.id, m]));
     for (const u of foes) if (u.line !== 'worker') kept.set(u.id, { id: u.id, p: u.p, line: u.line, x: Math.round(u.x), z: Math.round(u.z), t, lost: false });
     const here = new Set(foes.map(u => u.id));
-    for (const m of kept.values()) if (t - m.t > MEMORY || !state.players[m.p].alive) kept.delete(m.id); else if (!here.has(m.id) && me.sight[tile(state, m.x, m.z)] === 2) m.lost = true;
+    for (const m of kept.values()) if (t - m.t > MEMORY || !state.players[m.p].alive) kept.delete(m.id); else if (!here.has(m.id) && me.sight[tileAt(state, m.x, m.z)] === 2) m.lost = true;
     brain.met = [...kept.values()];
     // Whose Hearth is in which corner is only known once something of theirs has been seen there.
-    for (const s of brain.spots) if (s.p >= 0 && !state.players[s.p].alive) s.p = -2; else if (s.p === -1 && me.sight[tile(state, s.x, s.z)] && !theirs.some(b => far(mid(b), s.x, s.z) < 12)) s.p = -2;
+    for (const s of brain.spots) if (s.p >= 0 && !state.players[s.p].alive) s.p = -2; else if (s.p === -1 && me.sight[tileAt(state, s.x, s.z)] && !theirs.some(b => far(mid(b), s.x, s.z) < 12)) s.p = -2;
     for (const b of theirs) {
         if (b.type !== 'hearth' || brain.spots.some(s => s.p === b.p)) continue;
         const c = mid(b), s = brain.spots.filter(o => o.p < 0).sort((u, v) => far(u, c.x, c.z) - far(v, c.x, c.z))[0];
@@ -95,13 +94,13 @@ function watch(W) {
 export function heed(state, brain) {
     const { sight } = state.players[brain.p];
     for (const e of state.events) {
-        if (e.type === 'death' && (e.p === brain.p || sight[tile(state, e.x, e.z)] === 2)) {
+        if (e.type === 'death' && (e.p === brain.p || sight[tileAt(state, e.x, e.z)] === 2)) {
             // How the fighting goes: up when they fall, down when we do. It fades as time passes.
             if (e.line !== 'worker' && e.by) brain.tide += (UNITS[e.line].pop || 3) * (e.p === brain.p ? -1 : 1);
             const i = brain.met.findIndex(m => m.id === e.id);
             if (i >= 0) brain.met.splice(i, 1);
         }
-        else if (e.type === 'attacked' && e.p === brain.p) { const by = state.units.find(u => u.id === e.by); if (by) brain.grudge[by.p] = Math.min(12, brain.grudge[by.p] + 1); }
+        else if (e.type === 'attacked' && e.p === brain.p) { const by = find(state, e.by); if (by?.line) brain.grudge[by.p] = Math.min(12, brain.grudge[by.p] + 1); }
     }
 }
 

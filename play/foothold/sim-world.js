@@ -1,5 +1,5 @@
 // The ground everyone shares: who stands where, what blocks the way, whose land it is and who can see it.
-import { BUILDINGS, MAX_POP, UNITS } from './data.js';
+import { BUILDINGS, DEEP, MAX_POP, UNITS } from './data.js';
 import { clamp, hypot } from './util.js';
 import { heightAt } from './map.js';
 import { Paths } from './path.js';
@@ -25,7 +25,7 @@ export function live(state) {
     return L;
 }
 const solid = (state, L, i) => {
-    if (state.map.ground[i] > 4) return 1;
+    if (state.map.ground[i] >= DEEP) return 1;
     const id = state.taken[i], o = id && L.byId.get(id);
     return o && !(isBuilding(o) && BUILDINGS[o.type].flat) ? 1 : 0;
 };
@@ -38,10 +38,11 @@ export const tileAt = (state, x, z) => clamp(Math.floor(z), 0, state.size - 1) *
 const mid = o => isBuilding(o) ? o.size / 2 : isUnit(o) ? 0 : .5;               // from a thing's x and z to its middle
 export const midX = o => o.x + mid(o);
 export const midZ = o => o.z + mid(o);
+export const midOf = o => ({ x: midX(o), z: midZ(o) });
 export const body = o => isUnit(o) ? UNITS[o.line].body : 0;
 
 // How far a point is from a square thing's edge, or from a unit's middle.
-function reachTo(x, z, o) {
+export function reachTo(x, z, o) {
     if (isUnit(o)) return hypot(o.x - x, o.z - z);
     const w = o.size || 1, dx = Math.max(o.x - x, 0, x - o.x - w), dz = Math.max(o.z - z, 0, z - o.z - w);
     return hypot(dx, dz);
@@ -58,8 +59,9 @@ export function setTaken(state, o, on) {
 // Ground that hangs together on foot shares a number; 0 is blocked. Lets an order to an island or a walled-in spot be turned into one that can be kept.
 export function regions(state, L = live(state)) { L.paths.fresh(); return L.paths.part; }
 const EDGE = .3;                               // nobody is sent closer than this to the edge of the map
+export const onMap = (state, v) => clamp(v, EDGE, state.size - EDGE);
 // The closest spot to (x, z) that can be stood on, in one region if `region` is given.
-export const openNear = (state, x, z, region = 0) => live(state).paths.nearest(clamp(x, EDGE, state.size - EDGE), clamp(z, EDGE, state.size - EDGE), region);
+export const openNear = (state, x, z, region = 0) => live(state).paths.nearest(onMap(state, x), onMap(state, z), region);
 export function regionOf(state, u) {
     const map = regions(state), r = map[tileAt(state, u.x, u.z)];
     if (r) return r;
@@ -68,7 +70,7 @@ export function regionOf(state, u) {
 }
 // Where this unit should stand to be as near (x, z) as it can get.
 export function spotFor(state, u, x, z) {
-    if (flies(u)) return { x: clamp(x, EDGE, state.size - EDGE), z: clamp(z, EDGE, state.size - EDGE) };
+    if (flies(u)) return { x: onMap(state, x), z: onMap(state, z) };
     return openNear(state, x, z, regionOf(state, u)) || { x: u.x, z: u.z };
 }
 
@@ -144,7 +146,7 @@ export function claim(state) {
     }
     const tiles = new Array(state.players.length).fill(0);
     let all = 0;
-    for (let c = 0; c < owner.length; c++) { if (map.ground[c] > 4) continue; all++; if (owner[c] >= 0) tiles[owner[c]]++; }
+    for (let c = 0; c < owner.length; c++) { if (map.ground[c] >= DEEP) continue; all++; if (owner[c] >= 0) tiles[owner[c]]++; }
     for (const p of state.players) p.stats.land = tiles[p.i] / (all || 1);
     state.landOld = false;
 }

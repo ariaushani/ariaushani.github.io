@@ -1,8 +1,8 @@
 // Getting about: finding the way, keeping apart, sliding along what blocks, and lining up a group round the place it was sent to.
-import { RALLY, TICK } from './data.js';
+import { RALLY, SHALLOW, TICK } from './data.js';
 import { angle, clamp, dist, hypot, lerp, random, turn } from './util.js';
 import { flies, unitStats } from './sim-rules.js';
-import { around, body, gap, inside, live, midX, midZ, openNear, regionOf, regions, tileAt } from './sim-world.js';
+import { around, body, gap, inside, live, midX, midZ, onMap, openNear, regionOf, regions, tileAt } from './sim-world.js';
 
 export const GOING = 0, THERE = 1, JAM = 2, LOST = 3;
 const WADE = .6;                               // speed left in shallow water
@@ -10,10 +10,14 @@ const JAM_STEPS = 24, JAM_REACH = .45;         // not getting this far in this m
 const SIGHTLINE = 20;                          // tiles within which a unit looks for a straight way to its own spot
 const ROOM = .22;                              // tiles kept between a unit's middle and what blocks (never more than its body)
 
-const wading = (state, u) => !flies(u) && state.map.ground[tileAt(state, u.x, u.z)] === 4;
+const wading = (state, u) => !flies(u) && state.map.ground[tileAt(state, u.x, u.z)] === SHALLOW;
 export const pace = (state, u) => unitStats(state, u.p, u.line).speed / TICK * (u.rally > state.t ? RALLY.speed : 1) * (wading(state, u) ? WADE : 1);
 export const setAnim = (state, u, name) => { if (u.anim !== name) { u.anim = name; u.animAt = state.t; } };
 export const rested = (state, u) => { u.jx = u.x; u.jz = u.z; u.jt = state.t; u.jams = 0; };
+// Find the way again from here.
+export const rethink = (state, u) => { u.goal = null; rested(state, u); };
+// Forget every order.
+export const forgetOrders = u => { u.task = null; u.queue = []; u.goal = null; u.target = 0; };
 export const face = (u, x, z) => { u.face = turn(u.face, angle(x - u.x, z - u.z), TURN[u.line] ?? TURN.other); };
 const TURN = { siege: .14, fast: .32, air: .22, other: .5 };       // radians a step
 const EASE = { siege: .16, fast: .22, air: .12, other: .45 };      // how quickly a unit takes up a new speed
@@ -25,7 +29,7 @@ export function travel(state, L, u, i, x, z, stop = .1, slow = 1, viaX = x, viaZ
     if (d <= stop) return THERE;
     let dx = (x - u.x) / d, dz = (z - u.z) / d;
     if (!flies(u)) {
-        const direct = (viaX === x && viaZ === z) || d < 3 || (d < SIGHTLINE && L.paths.clear(u.x, u.z, x, z)), way = L.paths.toward(u, direct ? x : viaX, direct ? z : viaZ, 0, L.way);
+        const direct = (viaX === x && viaZ === z) || d < 3 || (d < SIGHTLINE && L.paths.clear(u.x, u.z, x, z)), way = L.paths.toward(u, direct ? x : viaX, direct ? z : viaZ, L.way);
         if (way.stuck) return LOST;
         if (!way.there) { dx = way.dx; dz = way.dz; }
     }
@@ -105,7 +109,7 @@ function slide(state, L, u, x, z, r) {
         const dx = x - i - a, dz = z - j - b, d = hypot(dx, dz);
         if (d < r && d > 1e-6) { x = i + a + dx / d * r; z = j + b + dz / d * r; }
     }
-    spot.x = clamp(x, .3, size - .3); spot.z = clamp(z, .3, size - .3);
+    spot.x = onMap(state, x); spot.z = onMap(state, z);
     return spot;
 }
 const CORNERS = [[0, 0, -1, -1], [1, 0, 1, -1], [0, 1, -1, 1], [1, 1, 1, 1]];
@@ -127,7 +131,7 @@ export function moveAll(state, L) {
         if (!wants && u.vx * u.vx + u.vz * u.vz < 1e-6) u.vx = u.vz = 0;
         const force = hypot(L.sx[i], L.sz[i]), most = force > .14 ? .14 / force : 1;
         let x = u.x + u.vx + L.sx[i] * most, z = u.z + u.vz + L.sz[i] * most;
-        if (flies(u)) { x = clamp(x, .3, state.size - .3); z = clamp(z, .3, state.size - .3); }
+        if (flies(u)) { x = onMap(state, x); z = onMap(state, z); }
         else if (inside(state, u)) {
             const out = openNear(state, u.x, u.z), d = out ? dist(out, u) : 0, k = d ? Math.min(1, DASH / d) : 0;
             if (out) { x = u.x + (out.x - u.x) * k; z = u.z + (out.z - u.z) * k; }
@@ -180,7 +184,7 @@ export function approach(state, L, u, i, o, reach = .55) {
 // A place for each of these units round (x, z): rows across the way they are heading, the ones who fight by hand in front, siege and workers behind.
 const RANK = { fast: 0, foot: 1, commander: 2, bow: 3, worker: 4, siege: 5, air: 6 };
 export function spots(state, units, x, z) {
-    const n = units.length, L = live(state), walker = units.find(u => !flies(u)), home = walker ? regionOf(state, walker) : 0, aim = home ? openNear(state, x, z, home) : { x: clamp(x, .3, state.size - .3), z: clamp(z, .3, state.size - .3) };
+    const n = units.length, L = live(state), walker = units.find(u => !flies(u)), home = walker ? regionOf(state, walker) : 0, aim = home ? openNear(state, x, z, home) : { x: onMap(state, x), z: onMap(state, z) };
     if (!aim) return units.map(u => ({ x: u.x, z: u.z }));
     if (n === 1) return [aim];
     let mx = 0, mz = 0;
@@ -205,7 +209,7 @@ export function spots(state, units, x, z) {
             const w = body(o.u) * 2 + .3, a = side + w / 2;
             side += w;
             const px = aim.x + fz * a + fx * line, pz = aim.z - fx * a + fz * line;
-            if (r.air) { out[o.k] = { x: clamp(x + px - aim.x, .3, state.size - .3), z: clamp(z + pz - aim.z, .3, state.size - .3) }; continue; }       // the sky has no walls: it goes where it was told
+            if (r.air) { out[o.k] = { x: onMap(state, x + px - aim.x), z: onMap(state, z + pz - aim.z) }; continue; }       // the sky has no walls: it goes where it was told
             const free = (qx, qz) => qx > .3 && qz > .3 && qx < state.size - .3 && qz < state.size - .3 && map[tileAt(state, qx, qz)] === home && close.has(tileAt(state, qx, qz)) && used.every(q => (q.x - qx) ** 2 + (q.z - qz) ** 2 >= ((q.b + body(o.u)) * .98) ** 2);
             let s = free(px, pz) ? { x: px, z: pz } : null;
             for (let ring = 1; !s && ring < 40; ring++) for (let k = 0, m = ring * 6; k < m && !s; k++) { const w2 = k / m * 6.2832, qx = px + Math.sin(w2) * ring * .4, qz = pz + Math.cos(w2) * ring * .4; if (free(qx, qz)) s = { x: qx, z: qz }; }

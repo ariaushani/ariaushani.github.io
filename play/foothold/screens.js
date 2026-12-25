@@ -34,6 +34,8 @@ const HOW = [
     ])]]
 ];
 
+// A small square in somebody's colour.
+const dot = p => { const i = make('i'); i.style.background = SIDES[p.i].css; return i; };
 export function createScreens({ ui, act }) {
     const stage = $('stage'), how = $('how');
     let shown = '', state = null, keyed = false;
@@ -113,7 +115,7 @@ export function createScreens({ ui, act }) {
     const pause = () => {
         for (const c of calm) c();
         unsaved = false; $('away').textContent = 'Save and leave';
-        $('standing').replaceChildren(...state.players.map(p => { const dot = make('i'); dot.style.background = SIDES[p.i].css; return make('li', '', dot, make('b', '', p.name), make('span', 'muted', p.alive ? AGES[p.age].name : 'Out')); }), make('li', '', make('i', 'none'), make('b', '', 'Time'), make('span', 'muted', time(state.t))));
+        $('standing').replaceChildren(...state.players.map(p => { return make('li', '', dot(p), make('b', '', p.name), make('span', 'muted', p.alive ? AGES[p.age].name : 'Out')); }), make('li', '', make('i', 'none'), make('b', '', 'Time'), make('span', 'muted', time(state.t))));
     };
 
     /* ---------- how to play ---------- */
@@ -188,7 +190,7 @@ export function createScreens({ ui, act }) {
         x.putImageData(clean, 0, 0); x.fillStyle = 'rgb(242 245 247 / .5)'; for (let y = frame.top; y < frame.base; y += 2) x.fillRect(px, y, 1, 1);
         const all = state.players.map(p => ({ p, v: at(p, t)[what] })).sort((a, b) => b.v - a.v);
         for (const { p, v } of all) { x.fillStyle = SIDES[p.i].css; x.fillRect(px - 1, Math.round(frame.Y(v)) - 1, 3, 3); }
-        pointer.replaceChildren(make('p', 'muted', time(t)), ...all.map(({ p, v }) => { const dot = make('i'); dot.style.background = SIDES[p.i].css; return make('p', '', dot, make('b', '', say(v)), ` ${p.name}`); }));
+        pointer.replaceChildren(make('p', 'muted', time(t)), ...all.map(({ p, v }) => { return make('p', '', dot(p), make('b', '', say(v)), ` ${p.name}`); }));
         pointer.hidden = false; const half = px * UNIT > field.clientWidth / 2; pointer.style.left = half ? 'auto' : `${px * UNIT + 12}px`; pointer.style.right = half ? `${field.clientWidth - px * UNIT + 12}px` : 'auto';
     });
     field.addEventListener('pointerleave', () => { pointer.hidden = true; if (clean) plot.getContext('2d').putImageData(clean, 0, 0); });
@@ -200,7 +202,7 @@ export function createScreens({ ui, act }) {
             : why === 'beacon' ? `${them.name} kept the Beacon lit for ${BEACON_HOLD / 60} minutes.` : why === 'quit' ? `You left the field to ${them.name}.` : why === 'forsaken' ? 'Nobody was left, and there was no food to raise anybody new.' : 'Your last Hearth has fallen.';
         const sum = o => RES.reduce((s, r) => s + o[r], 0), cols = [['Age', p => AGES[p.age].name.split(' ')[0]], ['Gathered', p => Math.round(sum(p.stats.gathered)).toLocaleString('en')], ['Trained', p => p.stats.trained], ['Beaten', p => p.stats.killed], ['Lost', p => p.stats.lost], ['Built', p => p.stats.built], ['Razed', p => p.stats.razed], ['Land', p => `${Math.round(p.stats.land * 100)}%`]];
         const head = make('tr', '', make('th', '', time(state.t)), ...cols.map(([name]) => make('th', '', name)));
-        $('sums').replaceChildren(make('thead', '', head), make('tbody', '', ...state.players.map(p => { const dot = make('i'); dot.style.background = SIDES[p.i].css; const who = make('th', '', dot, p.name); who.scope = 'row'; return make('tr', '', who, ...cols.map(([, get]) => make('td', '', `${get(p)}`))); })));
+        $('sums').replaceChildren(make('thead', '', head), make('tbody', '', ...state.players.map(p => { const who = make('th', '', dot(p), p.name); who.scope = 'row'; return make('tr', '', who, ...cols.map(([, get]) => make('td', '', `${get(p)}`))); })));
         way = WAYS[0]; chart();
     };
     $('again').onclick = () => { pick.seed = anySeed(); seedIn.value = pick.seed; ui.mode = 'setup'; };

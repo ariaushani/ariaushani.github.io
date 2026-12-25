@@ -8,6 +8,7 @@
     --lamp: #FFC46B;
     --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
     --foot: max(10px, env(safe-area-inset-bottom));
+    --head: max(10px, env(safe-area-inset-top));
     --cell: 4px;                  /* one square of health; one pixel of space follows */
 }
 #world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -41,7 +42,7 @@ body:has(#stage:is([data-mode='play'], [data-mode='pause'])) > header { opacity:
 :is(#stage, .columns) .muted, #deck .doing { color: var(--soft); }
 #deck, #sums, .plot { font-variant-numeric: tabular-nums; }
 
-#top { position: absolute; inset: max(10px, env(safe-area-inset-top)) var(--edge) auto; display: flex; justify-content: space-between; align-items: flex-start; gap: .6em; }
+#top { position: absolute; inset: var(--head) var(--edge) auto; display: flex; justify-content: space-between; align-items: flex-start; gap: .6em; }
 #top > div { display: flex; align-items: stretch; height: 2.72em; }
 #status { margin-inline: auto; }
 .store { display: grid; grid-template-columns: auto minmax(2.9em, auto) minmax(1.5em, auto); align-items: center; column-gap: .45em; padding: 0 .5em 0 .7em !important; }
@@ -73,16 +74,16 @@ body:has(#stage:is([data-mode='play'], [data-mode='pause'])) > header { opacity:
 
 /* ---------- calls for attention ---------- */
 
-#beacons { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 3.3em); left: 50%; transform: translateX(-50%); display: grid; gap: .4em; }
+#beacons { position: absolute; top: calc(var(--head) + 3.3em); left: 50%; transform: translateX(-50%); display: grid; gap: .4em; }
 #beacons button { display: flex; gap: .8em; align-items: center; padding: .5em 1em !important; white-space: nowrap; }
 #beacons button { box-shadow: inset 3px 0 var(--side); } #beacons span { font-weight: 600; font-size: 1.15em; }
 #beacons i { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--side); }
-#alerts { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 3.6em); right: var(--edge); display: grid; justify-items: end; gap: .35em; max-width: 21em; }
+#alerts { position: absolute; top: calc(var(--head) + 3.6em); right: var(--edge); display: grid; justify-items: end; gap: .35em; max-width: 21em; }
 #alerts button { display: flex; align-items: center; gap: .6em; padding: .48em .8em .48em .65em !important; animation: arrive .22s ease-out; }
 #alerts .attack button { border-color: rgb(255 104 56 / .6); }
 #alerts .attack .icon { animation: beat .5s steps(2, jump-none) 6 alternate; }
 @keyframes arrive { from { opacity: 0; transform: translateX(.8em); } }
-#guide { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 3.6em); left: var(--edge); width: 19.5em; padding: .8em 1em .9em; display: grid; gap: .4em; }
+#guide { position: absolute; top: calc(var(--head) + 3.6em); left: var(--edge); width: 19.5em; padding: .8em 1em .9em; display: grid; gap: .4em; }
 /* Only its button can be pressed: whoever stands under the hint can still be reached. */
 #deck #guide { pointer-events: none; }
 #guide .head { display: flex; justify-content: space-between; align-items: center; }
@@ -334,12 +335,12 @@ fieldset.row { display: flex; flex-wrap: wrap; gap: 0; margin: 0 !important; col
     #top { flex-wrap: wrap; gap: 6px; }
     #stores { flex: 1 0 100%; } .store { flex: 1; }
     #status { margin: 0; }
-    #corner { top: calc(max(10px, env(safe-area-inset-top)) + 5.44em + 14px); bottom: auto; align-items: flex-start; }
+    #corner { top: calc(var(--head) + 5.44em + 14px); bottom: auto; align-items: flex-start; }
     #mapbox { width: 104px; height: 104px; }
     #finders button { width: 44px; height: 44px; font-size: inherit; }
-    #alerts { top: calc(max(10px, env(safe-area-inset-top)) + 5.44em + 14px); max-width: calc(100% - 2 * var(--edge) - 170px); }
-    #guide { top: calc(max(10px, env(safe-area-inset-top)) + 5.44em + 164px); width: min(19.5em, 100% - 2 * var(--edge)); }
-    #beacons { top: calc(max(10px, env(safe-area-inset-top)) + 5.44em + 12px); }
+    #alerts { top: calc(var(--head) + 5.44em + 14px); max-width: calc(100% - 2 * var(--edge) - 170px); }
+    #guide { top: calc(var(--head) + 5.44em + 164px); width: min(19.5em, 100% - 2 * var(--edge)); }
+    #beacons { top: calc(var(--head) + 5.44em + 12px); }
     #deck:has(#beacons li) :is(#corner, #alerts, #guide) { margin-top: 44px; } #deck:has(#beacons li + li) :is(#corner, #alerts, #guide) { margin-top: 86px; }
     /* The card comes apart: its orders stand beside whoever is chosen, and what can be made fills the row below. */
     #bottom { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } #middle { grid-column: 1; }
@@ -367,9 +368,9 @@ fieldset.row { display: flex; flex-wrap: wrap; gap: 0; margin: 0 !important; col
     #pop, #ageing { padding: 0 9px !important; }
     /* The buttons lie down beside the map and the alerts go under them, so the top of the screen stays one shallow band. */
     #finders { display: flex; gap: 4px; align-self: flex-start; }
-    #alerts { top: calc(max(10px, env(safe-area-inset-top)) + 5.44em + 63px); max-width: calc(100% - 2 * var(--edge) - 110px); gap: 4px; } #alerts button { padding: .36em .6em .36em .5em !important; }
-    [data-view='eyes'] #alerts { top: calc(max(10px, env(safe-area-inset-top)) + 5.44em + 14px); }
-    #guide { top: calc(max(10px, env(safe-area-inset-top)) + 5.44em + 126px); }
+    #alerts { top: calc(var(--head) + 5.44em + 63px); max-width: calc(100% - 2 * var(--edge) - 110px); gap: 4px; } #alerts button { padding: .36em .6em .36em .5em !important; }
+    [data-view='eyes'] #alerts { top: calc(var(--head) + 5.44em + 14px); }
+    #guide { top: calc(var(--head) + 5.44em + 126px); }
     #status { flex: 1; } #ageing { flex: 1; }
     #system #mute, .slot:nth-child(n + 2) { display: none !important; }
     .cards, .cards.three { grid-template-columns: 1fr; gap: 8px; }

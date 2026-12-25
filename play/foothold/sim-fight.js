@@ -2,8 +2,8 @@
 import { AURA, BUILDINGS, RALLY, TICK, UNITS } from './data.js';
 import { angle, hypot, lerp, wrap } from './util.js';
 import { floorAt } from './map.js';
-import { bonus, buildingStats, canHit, damage, flies, isBuilding, isUnit, steps, unitStats } from './sim-rules.js';
-import { around, body, gap, live, midX, midZ, seen, setTaken, tell, tileAt } from './sim-world.js';
+import { bonus, buildingStats, canHit, damage, flies, hostile, isBuilding, isUnit, steps, unitStats } from './sim-rules.js';
+import { around, body, gap, live, midX, midZ, reachTo, seen, setTaken, tell, tileAt } from './sim-world.js';
 import { JAM, LOST, beside, circle, face, rested, setAnim, travel, winged } from './sim-move.js';
 
 export const REACH = .32;                      // bare space across which a hand-to-hand blow lands
@@ -27,13 +27,14 @@ function shoot(state, from, x, z, foe, tx, tz, hit, s, line, age) {
     state.shots.push({ id: state.next++, p: from.p, line, age, x, y: sy, z, sx: x, sy, sz: z, tx, ty, tz, t: 0, need, by: from.id, target: foe && !s.splash ? foe.id : 0, hit, splash: s.splash || 0, high: !!foe && flies(foe), bend: far * bend });
     tell(state, 'shot', x, z, { line, age, p: from.p, id: from.id, y: sy });
 }
+// Where a shot is when it is `k` of the way there.
+export const shotAt = (s, k) => ({ x: lerp(s.sx, s.tx, k), y: lerp(s.sy, s.ty, k) + s.bend * 4 * k * (1 - k), z: lerp(s.sz, s.tz, k) });
 export function flyShots(state, L) {
     let kept = 0;
     for (const s of state.shots) {
         const foe = s.target ? L.byId.get(s.target) : null;
         if (foe && isUnit(foe)) { s.tx = foe.x; s.tz = foe.z; s.ty = ground(state, foe.x, foe.z) + (flies(foe) ? UNITS[foe.line].fly : CHEST); }
-        const k = Math.min(1, ++s.t / s.need);
-        s.x = lerp(s.sx, s.tx, k); s.z = lerp(s.sz, s.tz, k); s.y = lerp(s.sy, s.ty, k) + s.bend * 4 * k * (1 - k);
+        Object.assign(s, shotAt(s, Math.min(1, ++s.t / s.need)));
         if (s.t < s.need) { state.shots[kept++] = s; continue; }
         const struck = s.splash ? null : foe || nearby(state, L, s);
         tell(state, 'land', s.tx, s.tz, { y: s.ty, line: s.line, age: s.age, p: s.p, splash: s.splash, target: struck ? struck.id : 0 });
@@ -45,19 +46,19 @@ const crowdNow = [];
 // A shot aimed at bare ground by hand still hits whoever is standing there.
 function nearby(state, L, s) {
     let best = null, least = .3;
-    for (const u of around(state, L, s.tx, s.tz, 1.2, crowdNow)) { const d = hypot(u.x - s.tx, u.z - s.tz) - body(u); if (u.p !== s.p && flies(u) === s.high && d < least) { least = d; best = u; } }
+    for (const u of around(state, L, s.tx, s.tz, 1.2, crowdNow)) { const d = hypot(u.x - s.tx, u.z - s.tz) - body(u); if (hostile(state, s.p, u.p) && flies(u) === s.high && d < least) { least = d; best = u; } }
     if (best) return best;
     const o = L.byId.get(state.taken[tileAt(state, s.tx, s.tz)]);
-    return o && isBuilding(o) && o.p !== s.p ? o : null;
+    return o && isBuilding(o) && hostile(state, s.p, o.p) ? o : null;
 }
 // Full strength in the middle, half at the edge. A shell on the ground doesn't reach what flies.
 function burst(state, L, s) {
-    const hits = around(state, L, s.tx, s.tz, s.splash + 1, []).filter(u => u.p !== s.p && flies(u) === s.high);
+    const hits = around(state, L, s.tx, s.tz, s.splash + 1, []).filter(u => hostile(state, s.p, u.p) && flies(u) === s.high);
     for (const u of hits) { const d = Math.max(0, hypot(u.x - s.tx, u.z - s.tz) - body(u)); if (d <= s.splash) wound(state, u, s.line, s.hit * (1 - .5 * d / s.splash), s.by, s.p); }
     if (s.high) return;
     for (const b of state.buildings) {
-        if (b.p === s.p || b.hp <= 0) continue;
-        const d = hypot(Math.max(b.x - s.tx, 0, s.tx - b.x - b.size), Math.max(b.z - s.tz, 0, s.tz - b.z - b.size));
+        if (!hostile(state, s.p, b.p) || b.hp <= 0) continue;
+        const d = reachTo(s.tx, s.tz, b);
         if (d <= s.splash) wound(state, b, s.line, s.hit * (1 - .5 * d / s.splash), s.by, s.p);
     }
 }
@@ -100,7 +101,7 @@ export function pick(state, L, u, s, r, { cx = u.x, cz = u.z, far = Infinity, ra
     const { sight } = state.players[u.p], cls = UNITS[u.line].class;
     let best = null, least = Infinity;
     for (const v of around(state, L, u.x, u.z, r + 1, near)) {
-        if (v.p === u.p || !state.players[v.p].alive || !canHit(u.line, s.range, v) || sight[tileAt(state, v.x, v.z)] !== 2 || hypot(v.x - cx, v.z - cz) > far) continue;
+        if (!hostile(state, u.p, v.p) || !state.players[v.p].alive || !canHit(u.line, s.range, v) || sight[tileAt(state, v.x, v.z)] !== 2 || hypot(v.x - cx, v.z - cz) > far) continue;
         const d = gap(u, v);
         if (d > r) continue;
         let score = Math.max(0, d) - (bonus(u.line, v) - 1) * 1.5 + (armed(v) || v.target ? 0 : 3.5) + (siege ? 2 : 0);
@@ -110,8 +111,9 @@ export function pick(state, L, u, s, r, { cx = u.x, cz = u.z, far = Infinity, ra
         if (score < least) { least = score; best = v; }
     }
     if (cls === 'air' && best) return best;
-    for (const b of state.buildings) {
-        if (b.p === u.p || b.hp <= 0 || !state.players[b.p].alive) continue;
+    // Only siege and raiders go for buildings of their own accord; the rest answer the one that hurt them.
+    if (siege || raid || u.hurtBy) for (const b of state.buildings) {
+        if (!hostile(state, u.p, b.p) || !(siege || raid || u.hurtBy === b.id) || b.hp <= 0 || !state.players[b.p].alive) continue;
         const d = gap(u, b);
         if (d > r || hypot(midX(b) - cx, midZ(b) - cz) - b.size / 2 > far) continue;
         const shoots = b.done >= 1 && BUILDINGS[b.type].hit !== undefined;
@@ -124,12 +126,12 @@ export function pick(state, L, u, s, r, { cx = u.x, cz = u.z, far = Infinity, ra
 }
 
 // ---- Striking
-const leads = (state, L, u) => { const c = L.leaders[u.p]; return c && c !== u && c.hp > 0 && armed(u) && hypot(c.x - u.x, c.z - u.z) <= AURA.reach; };
+const leads = (L, u) => { const c = L.leaders[u.p]; return c && c !== u && c.hp > 0 && armed(u) && hypot(c.x - u.x, c.z - u.z) <= AURA.reach; };
 export function swing(state, L, u, s, foe, aim = 1, x = 0, z = 0) {
     const { t } = state;
     u.cool = Math.max(2, Math.round(steps(s.cool) * (u.rally > t ? RALLY.cool : 1)));
     u.last = t; u.anim = 'attack'; u.animAt = t;
-    u.blow = { id: foe ? foe.id : 0, at: t + WINDUP, hit: s.hit * aim * (leads(state, L, u) ? AURA.hit : 1), byHand: aim !== 1, x, z };
+    u.blow = { id: foe ? foe.id : 0, at: t + WINDUP, hit: s.hit * aim * (leads(L, u) ? AURA.hit : 1), byHand: aim !== 1, x, z };
 }
 // The stroke that was begun a moment ago lands.
 export function land(state, L, u, s) {
@@ -187,7 +189,7 @@ export function engage(state, L, u, i, s, foe, chase) {
     } else {
         let x = foe.x, z = foe.z;
         if (big) { x = midX(foe); z = midZ(foe); }
-        else if (!s.range && d < 2.2) { const p = place(state, L, u, foe); if (p) { x = p.x; z = p.z; } else if (d < .9) return waitBehind(state, L, u, foe); }
+        else if (!s.range && d < 2.2) { const p = place(state, L, u, foe); if (p) { x = p.x; z = p.z; } else if (d < .9) return waitBehind(state, u, foe); }
         else if (d > 5) {
             // Far off, follow a remembered place and only look again when it is out of date, so the way there isn't worked out afresh each step.
             if (!u.goal || u.goal.id !== foe.id || hypot(u.goal.x - foe.x, u.goal.z - foe.z) > 1 + d * .15) u.goal = { id: foe.id, x: foe.x, z: foe.z };
@@ -198,21 +200,21 @@ export function engage(state, L, u, i, s, foe, chase) {
     return how === LOST ? CANT : u.jams > 5 ? CANT : CHASING;
 }
 // No room round the target: stand ready.
-function waitBehind(state, L, u, foe) { face(u, foe.x, foe.z); if (u.anim !== 'attack') setAnim(state, u, 'idle'); return CHASING; }
+function waitBehind(state, u, foe) { face(u, foe.x, foe.z); if (u.anim !== 'attack') setAnim(state, u, 'idle'); return CHASING; }
 
 // ---- Buildings that shoot
 export function guard(state, L, b) {
     const s = buildingStats(state, b.p, b.type);
     if (b.cool > 0) b.cool--;
     if (!s.hit || b.done < 1) return;
-    const x = midX(b), z = midZ(b), { sight } = state.players[b.p], reach = u => hypot(Math.max(b.x - u.x, 0, u.x - b.x - b.size), Math.max(b.z - u.z, 0, u.z - b.z - b.size)) - body(u);
+    const x = midX(b), z = midZ(b), { sight } = state.players[b.p];
     let foe = b.target ? L.byId.get(b.target) : null;
-    if (foe && (reach(foe) > s.range || sight[tileAt(state, foe.x, foe.z)] !== 2)) foe = null;
+    if (foe && (gap(foe, b) > s.range || sight[tileAt(state, foe.x, foe.z)] !== 2)) foe = null;
     if (!foe && (state.t + b.id) % 5 === 0) {
         let least = Infinity;
         for (const u of around(state, L, x, z, s.range + b.size, near)) {
-            if (u.p === b.p || !state.players[u.p].alive || sight[tileAt(state, u.x, u.z)] !== 2) continue;
-            const d = reach(u), score = d - (bonus(b.type, u) - 1) * 3 + (armed(u) ? 0 : 3) - (u.target === b.id ? 2 : 0);
+            if (!hostile(state, b.p, u.p) || !state.players[u.p].alive || sight[tileAt(state, u.x, u.z)] !== 2) continue;
+            const d = gap(u, b), score = d - (bonus(b.type, u) - 1) * 3 + (armed(u) ? 0 : 3) - (u.target === b.id ? 2 : 0);
             if (d <= s.range && score < least) { least = score; foe = u; }
         }
     }

@@ -1,13 +1,12 @@
 // The home front: who gathers what, and what the savings go to.
-import { AGES, BUILDINGS, GATHER, LINES, MAX_POP, RES, SWAP, TECHS, TICK, UNITS, at } from './data.js';
+import { AGES, BUILDINGS, GATHER, LINES, MAX_POP, NODE_OF, PLACE_OF, RES, SWAP, TECHS, TICK, UNITS, at } from './data.js';
 import { clamp, lerp } from './util.js';
-import { ageReady, priceOf } from './sim.js';
+import { ageReady, midOf as mid, priceOf } from './sim.js';
 import { gatherRate } from './sim-rules.js';
-import { LINE, beaconOf, far, front, guns, mid, minutes, nearTo } from './ai-sight.js';
+import { LINE, beaconOf, centre, far, front, guns, minutes, nearTo } from './ai-sight.js';
 import { build, findSpot, place, raiseAt } from './ai-build.js';
 import { crowd, match, odds } from './ai-odds.js';
 
-const FROM = { food: 'berry', wood: 'tree', metal: 'ore', insight: 'crystal' }, SHOP = { food: 'farm', insight: 'library' }, YIELDS = Object.fromEntries(Object.entries(FROM).map(([r, k]) => [k, r]));
 const CROWD = { tree: 2, berry: 4, ore: 4, crystal: 4 };      // workers one node keeps busy without queueing
 const CLOSE = 6.5;                             // tiles between a node and a depot, beyond which the walk eats the work
 const WALK = .82;                              // share of its time a worker with a depot close by spends gathering
@@ -23,7 +22,7 @@ function fields(W) {
     for (const r of RES) F[r] = { nodes: [], room: 0, left: 0, shops: [] };
     const scary = W.brain.alarm || W.brain.fear.length || W.theirs.some(b => BUILDINGS[b.type].hit);
     for (const o of state.nodes) {
-        const res = YIELDS[o.kind];
+        const res = GATHER[o.kind]?.res;
         if (!res || !me.sight[o.z * state.size + o.x]) continue;
         let d = 99, ready = false;
         for (const b of drops) { const e = nearTo(b, o.x + .5, o.z + .5); if (e < d) { d = e; ready = b.done >= 1; } }
@@ -32,7 +31,7 @@ function fields(W) {
         F[res].nodes.push({ o, d: ready ? d : d + 4 });
         if (d < CLOSE) F[res].room += CROWD[o.kind] * Math.min(1, o.left / 60);
     }
-    for (const r in SHOP) for (const b of W.by[SHOP[r]]) { if (scary && unsafe(W, b.x + 1.5, b.z + 1.5)) continue; F[r].room += BUILDINGS[b.type].slots; if (b.done >= 1) F[r].shops.push(b); }
+    for (const r in PLACE_OF) for (const b of W.by[PLACE_OF[r]]) { if (scary && unsafe(W, b.x + 1.5, b.z + 1.5)) continue; F[r].room += BUILDINGS[b.type].slots; if (b.done >= 1) F[r].shops.push(b); }
     return F;
 }
 
@@ -98,7 +97,7 @@ export function flee(W) {
     for (const u of workers) if (t - u.hurtAt < 2 * TICK && !brain.fear.some(f => far(f, u.x, u.z) < 5)) brain.fear.push({ x: Math.round(u.x), z: Math.round(u.z), t });
     const foes = W.foes.filter(u => (u.line !== 'worker' || t - u.last < 2 * TICK) && W.mine.some(b => nearTo(b, u.x, u.z) < 12)), near = foes.length ? workers.filter(u => !u.drive && foes.some(v => far(u, v.x, v.z) < 7)) : [];
     if (!near.length) return;
-    const by = foes.filter(v => near.some(u => far(u, v.x, v.z) < 9)), c = { x: by.reduce((s, u) => s + u.x, 0) / by.length, z: by.reduce((s, u) => s + u.z, 0) / by.length };
+    const by = foes.filter(v => near.some(u => far(u, v.x, v.z) < 9)), c = centre(by);
     const theirs = crowd(by), age = state.players[by[0].p].age, chance = who => odds(crowd(who), me.age, theirs, age);
     const friends = army.filter(u => far(c, u.x, u.z) < 11 && u.id !== brain.scout?.id);
     if (chance(friends) > 1.3) return;
@@ -306,7 +305,7 @@ const PULL = { ore: 1.3, crystal: 1, berry: .8 };        // what a new town is f
 function patches(W, res, least) {
     const { state, me, home } = W, drops = W.mine.filter(b => BUILDINGS[b.type].takes), all = new Map();
     for (const o of state.nodes) {
-        if (YIELDS[o.kind] !== res && !(res === null && o.kind !== 'ruin' && o.kind !== 'tree')) continue;
+        if (GATHER[o.kind]?.res !== res && !(res === null && o.kind !== 'ruin' && o.kind !== 'tree')) continue;
         if (!me.sight[o.z * state.size + o.x] || drops.some(b => nearTo(b, o.x + .5, o.z + .5) < least) || unsafe(W, o.x, o.z)) continue;
         const key = (o.z >> 2) * 64 + (o.x >> 2), c = all.get(key) || { x: 0, z: 0, n: 0, left: 0, key };
         c.x += o.x + .5; c.z += o.z + .5; c.n++; c.left += o.left * (res ? 1 : PULL[o.kind]); all.set(key, c);
@@ -356,7 +355,7 @@ export function spend(W) {
     // How many hands each thing needs to have it all in time.
     let sum = 0;
     const share = {};
-    for (const r of RES) { const each = gatherRate(me, SHOP[r] || FROM[r]) * (SHOP[r] ? 1 : WALK); share[r] = Math.max(0, need[r] - me.res[r]) / each + 2; sum += share[r]; }
+    for (const r of RES) { const each = gatherRate(me, PLACE_OF[r] || NODE_OF[r]) * (PLACE_OF[r] ? 1 : WALK); share[r] = Math.max(0, need[r] - me.res[r]) / each + 2; sum += share[r]; }
     const least = r => me.age || r === 'food' || r === 'wood' ? FLOOR[r] : 0;
     let all = 0;
     for (const r of RES) { share[r] = Math.max(least(r), me.age || r === 'food' || r === 'wood' || need[r] > me.res[r] ? share[r] / sum : 0); all += share[r]; }

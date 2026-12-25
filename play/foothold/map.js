@@ -1,11 +1,10 @@
 // Makes the land: its heights, its ground, where everybody starts and all there is to gather. The same random state always gives the same map.
 // The land itself is never mirrored. What is fair is what lies on it: every find for one player has its twin, turned about the middle, for each of the others.
-import { NODES } from './data.js';
+import { CLIFF, DEEP, DIRT, GRASS, NODES, ROCK, SAND, SHALLOW } from './data.js';
 import { FAR, Field } from './path.js';
 import { clamp, fractal, hash, hypot, lerp, random, smooth } from './util.js';
 
 const TAU = Math.PI * 2;
-const GRASS = 0, DIRT = 1, SAND = 2, ROCK = 3, SHALLOW = 4, DEEP = 5, CLIFF = 6;     // ground kinds; the last two can't be walked on
 const PLAIN = 8.5;                             // tiles round each start that are level
 const HEART = 4;                               // and round the middle of the map, where the roads meet
 const EDGE = 17;                               // no start is nearer than this to the edge of the map
@@ -170,7 +169,7 @@ class Shape {
     }
     // A cliff of a tile or two is only a bump: smooth it away.
     tidy() {
-        const { size, w, height: h, ground, steep } = this;
+        const { size, w, height: h, steep } = this;
         this.lay();
         for (let go = 0, rough = true; rough && go < 4; go++) {
             rough = false;
@@ -497,23 +496,4 @@ export function makeMap(holder, size, land, players) {
     const { nodes } = new Furnish(roll, shape), { height, ground, starts } = shape;
     for (let k = 0; k < height.length; k++) height[k] = Math.round(height[k] * 256) / 256;       // short numbers, and the same on every machine
     return { map: { height, ground, starts }, nodes };
-}
-
-// How even a map is. For each start: `mid`, the walk to the middle; `to`, the walk to each other start (-1 if there is none); and for each kind of find the walk to
-// the nearest one and how many lie within 16 and 32 tiles. `lost` counts finds nobody can walk up to. All walks are in tiles, round trees and everything else that blocks.
-export function fair(map, size, nodes) {
-    const cost = Uint8Array.from(map.ground, FOOT);
-    for (const o of nodes) cost[o.z * size + o.x] = 0;
-    const walks = map.starts.map(s => new Field(size).start(cost, [s.z * size + s.x]).all().dist), reach = (dist, o) => {
-        let d = Infinity;
-        for (const [a, b] of WAYS) { const i = o.x + a, j = o.z + b; if (i >= 0 && j >= 0 && i < size && j < size && dist[j * size + i] < FAR) d = Math.min(d, dist[j * size + i] / 10); }
-        return d;
-    };
-    const starts = walks.map(dist => {
-        const kinds = {};
-        for (const o of nodes) { const k = kinds[o.kind] ||= { first: Infinity, near: 0, wide: 0 }, d = reach(dist, o); k.first = Math.min(k.first, d); if (d <= 16) k.near++; if (d <= 32) k.wide++; }
-        const m = Math.floor(size / 2);
-        return { mid: reach(dist, { x: m, z: m }), to: map.starts.map(s => { const d = dist[s.z * size + s.x]; return d === FAR ? -1 : d / 10; }), kinds };
-    });
-    return { starts, lost: nodes.filter(o => !Number.isFinite(reach(walks[0], o))).length };
 }

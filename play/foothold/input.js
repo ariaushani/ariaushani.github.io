@@ -8,7 +8,7 @@
 import { BUILDINGS, RALLY, UNITS } from './data.js';
 import { clamp, hypot, lerp } from './util.js';
 import { floorAt } from './map.js';
-import { canPlace, find, seen, unitStats } from './sim.js';
+import { canPlace, find, hostile, midOf as middle, seen, unitStats } from './sim.js';
 import { buildingModel } from './builds3d.js';
 import { eyeHeight, strike } from './camera.js';
 import { $, make } from './dom.js';
@@ -27,7 +27,6 @@ const placeOf = (state, u, k) => {
     const x = lerp(u.px, u.x, k), z = lerp(u.pz, u.z, k), land = floorAt(state.map, state.size, x, z), fly = UNITS[u.line].fly;
     return { x, z, y: fly ? Math.max(land, 0) + fly : land, tall: fly ? .5 : eyeHeight(u.line, state.players[u.p].age) + .15 };
 };
-export const middle = o => { const d = o.type ? o.size / 2 : o.left !== undefined ? .5 : 0; return { x: o.x + d, z: o.z + d }; };
 // How far a point is from a line between two others.
 const away = (px, py, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? clamp(((px - a.x) * dx + (py - a.y) * dy) / l, 0, 1) : 0; return hypot(px - a.x - dx * t, py - a.y - dy * t); };
 const tallOf = b => { const h = buildingModel(b.type, b.age, b.id).height * .92; return BUILDINGS[b.type].flat ? Math.min(h, .45) : b.done < 1 ? h * Math.max(.3, b.done) : h; };
@@ -83,7 +82,7 @@ export const alike = (state, me, cam, o) => (o.line ? state.units.filter(u => u.
     .filter(v => { const c = middle(v); return v === o || cam.screen(c.x, floorAt(state.map, state.size, c.x, c.z) + .4, c.z).seen; }).map(v => v.id);
 // Is there something for these units to do with that thing? If not, they had better just walk there.
 export function useful(state, me, units, o, loads = true) {
-    if (o.p !== undefined && o.p !== me) return state.players[o.p].alive;
+    if (hostile(state, me, o.p)) return state.players[o.p].alive;
     if (o.line) return !units.includes(o);
     const workers = units.filter(u => u.line === 'worker'), def = BUILDINGS[o.type];
     if (o.left !== undefined) return o.kind === 'ruin' || workers.length > 0;
@@ -208,7 +207,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
         if (!units.length) { rally(halls, thing, spot); return true; }
         if (thing && useful(s, ui.me, units, thing)) {
             const c = middle(thing);
-            if (act.order({ do: 'use', ids: ids(units), id: thing.id, more })?.ok !== false) mark(c.x, c.z, thing.p !== undefined && thing.p !== ui.me ? 'attack' : 'move');
+            if (act.order({ do: 'use', ids: ids(units), id: thing.id, more })?.ok !== false) mark(c.x, c.z, hostile(s, ui.me, thing.p) ? 'attack' : 'move');
         } else if (spot) {
             const c = thing && !thing.line ? middle(thing) : on(spot.x, spot.z);
             if (act.order({ do: 'move', ids: ids(units), ...c, more })?.ok !== false) mark(c.x, c.z, 'move');
@@ -226,7 +225,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
     const point = (x, y, more, slack) => {
         const s = state(), what = ui.order, units = men(), spot = cam.spot(x, y), thing = pick(s, ui.me, cam, x, y, { slack, foes: true });
         if (what === 'rally') rally(chosen().filter(o => o.type && BUILDINGS[o.type].trains), thing, spot);
-        else if (what === 'charge' && thing && thing.p !== undefined && thing.p !== ui.me) { const c = middle(thing); if (act.order({ do: 'use', ids: ids(units), id: thing.id, more })?.ok !== false) mark(c.x, c.z, 'attack'); }
+        else if (what === 'charge' && thing && hostile(s, ui.me, thing.p)) { const c = middle(thing); if (act.order({ do: 'use', ids: ids(units), id: thing.id, more })?.ok !== false) mark(c.x, c.z, 'attack'); }
         else if (spot) { const c = on(spot.x, spot.z); if (act.order({ do: what, ids: ids(units), ...c, more })?.ok !== false) mark(c.x, c.z, what === 'charge' ? 'attack' : 'move'); }
         if (!more || what === 'rally') ui.order = null;
     };
@@ -250,7 +249,6 @@ export function createInput({ canvas, ui, cam, act, state }) {
         const found = boxed(state(), ui.me, cam, x0, y0, x1, y1), first = chosen()[0], same = first && found.length && !!first.line === !!find(state(), found[0]).line;
         if (found.length) act.select(found, shift && !!same); else if (!shift && ui.sel.size) act.select([]);
     };
-    const putAway = () => { if (!ui.placing && !ui.order) return false; ui.placing = null; ui.order = null; return true; };
 
     /* ---------- mouse and pen ---------- */
 
@@ -267,7 +265,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
             return;
         }
         if (e.button === 1 || (e.button === 0 && e.altKey)) { press = null; dragging = { turn: e.altKey || e.shiftKey, x, y }; if (!dragging.turn) cam.grab(x, y); }
-        else if (right) { if (press) press = null; else if (!putAway()) send(x, y, e.shiftKey); }
+        else if (right) { if (press) press = null; else if (!act.putAway()) send(x, y, e.shiftKey); }
         else if (e.button === 0) {
             if (ui.placing) { track(true); build(e.shiftKey); } else if (ui.order) point(x, y, e.shiftKey); else press = { x, y, spot: cam.spot(x, y), box: false, shift: e.shiftKey, all: e.ctrlKey || e.metaKey };
         }
@@ -362,7 +360,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
             return;
         }
         const did = hand; hand = '';
-        if (did === 'pan') { if (two && !two.moved && e.timeStamp - two.at < 300 && !putAway() && ui.sel.size) act.select([]); cam.release(); two = null; return; }
+        if (did === 'pan') { if (two && !two.moved && e.timeStamp - two.at < 300 && !act.putAway() && ui.sel.size) act.select([]); cam.release(); two = null; return; }
         if (did === 'box') { const p = press; press = null; if (lost) return; if (f.moved) { const from = corner(p); surround(from.x, from.y, f.x, f.y, false); } else hold(f.x, f.y); return; }
         if (lost) return;
         if (did === 'plan') build(false); else if (did === 'tap') tap(f.x, f.y);
@@ -382,7 +380,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
 
     // Through a unit's eyes: a stick for the left thumb, the view under the right one.
     const lean = (x, y) => { const l = Math.max(1, hypot(x, y)); pace.x = x / l; pace.y = y / l; if (stick) { stick.style.setProperty('--x', pace.x.toFixed(2)); stick.style.setProperty('--y', pace.y.toFixed(2)); } };
-    const swing = (dx, dy) => { const foe = ui.hover && find(state(), ui.hover), s = SWIPE / cam.proj[5] / .7265 * (foe && foe.p !== undefined && foe.p !== ui.me ? .6 : 1); cam.head(-dx * s, -dy * s); };
+    const swing = (dx, dy) => { const foe = ui.hover && find(state(), ui.hover), s = SWIPE / cam.proj[5] / .7265 * (foe && hostile(state(), ui.me, foe.p) ? .6 : 1); cam.head(-dx * s, -dy * s); };
     const pad = (b, down, move, up) => {
         let id = null, x = 0, y = 0;
         b?.addEventListener('pointerdown', e => { if (!playing()) return; e.preventDefault(); id = e.pointerId; x = e.clientX; y = e.clientY; try { b.setPointerCapture(id); } catch { /* already gone */ } down(e); });
@@ -423,13 +421,13 @@ export function createInput({ canvas, ui, cam, act, state }) {
         if (key === '.' || key === '>') { act.idle(); return true; }
         if (key === ',' || key === '<') { act.army(); return true; }
         if (code === 'Home') { act.home(); return true; }
-        const units = men(), order = what => { ui.placing = null; ui.order = ui.order === what ? null : what; };
+        const units = men();
         if (code === 'KeyF') { act.eyes(true); if (!above()) lock(); return true; }
         if (!units.length) return false;
-        if (code === 'KeyA') order('charge');
-        else if (code === 'KeyP') order('patrol');
-        else if (code === 'KeyS') { putAway(); act.order({ do: 'stop', ids: ids(units) }); }
-        else if (code === 'KeyH') act.order({ do: 'stance', ids: ids(units), stance: units.every(u => u.stance === 'hold') ? 'free' : 'hold' });
+        if (code === 'KeyA') act.arm('charge');
+        else if (code === 'KeyP') act.arm('patrol');
+        else if (code === 'KeyS') { act.putAway(); act.order({ do: 'stop', ids: ids(units) }); }
+        else if (code === 'KeyH') act.hold(units);
         else return false;
         return true;
     };
@@ -467,7 +465,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
         const near = s.units.filter(o => o.p === ui.me && o !== u && o.line !== 'worker' && (hypot(o.x - u.x, o.z - u.z) <= RALLY.reach || (o.task?.kind === 'follow' && o.task.id === u.id)));
         if (!near.length) { act.say('No troops are near enough to hear you.'); return; }
         if (!away) { if (act.order({ do: 'use', ids: ids(near), id: u.id })?.ok !== false) mark(u.x, u.z, 'move'); return; }
-        const { o, x, z } = sights(s, u), foe = o && o.p !== undefined && o.p !== ui.me, c = foe ? middle(o) : on(x, z);
+        const { o, x, z } = sights(s, u), foe = !!o && hostile(s, ui.me, o.p), c = foe ? middle(o) : on(x, z);
         if (act.order(foe ? { do: 'use', ids: ids(near), id: o.id } : { do: 'charge', ids: ids(near), ...c })?.ok !== false) mark(c.x, c.z, 'attack');
     };
     const lock = () => {
@@ -509,7 +507,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
         if (!o || press) return 'arrow';
         const units = men();
         if (!units.length || !useful(s, ui.me, units, o)) return o.p === ui.me ? 'point' : 'arrow';
-        return o.p === undefined ? 'work' : o.p !== ui.me ? 'attack' : o.line ? 'point' : 'build';
+        return o.p === undefined ? 'work' : hostile(s, ui.me, o.p) ? 'attack' : o.line ? 'point' : 'build';
     };
     const fromAbove = (dt, s) => {
         let right = 0, down = 0;
@@ -532,7 +530,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
 
         const o = over && !ui.touch && !dragging && !ui.placing && !press?.box ? pick(s, ui.me, cam, px, py, { foes: men().length > 0 }) : null;
         ui.hover = o ? o.id : 0;
-        frame.hidden = !press?.box;
+        if (frame.hidden === !!press?.box) frame.hidden = !press?.box;
         if (press?.box) {
             const a = corner(press), x0 = Math.min(a.x, px), y0 = Math.min(a.y, py);
             frame.style.transform = `translate(${Math.round(x0)}px, ${Math.round(y0)}px)`; frame.style.width = `${Math.max(4, Math.round(Math.abs(a.x - px)))}px`; frame.style.height = `${Math.max(4, Math.round(Math.abs(a.y - py)))}px`;
@@ -550,7 +548,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
         if (!locked && here && !ui.touch) { const w = innerWidth, x = left + px, rim = w * .07; turn += x < rim ? 1 - x / rim : x > w - rim ? (w - rim - x) / rim : 0; }
         if (turn) cam.head(turn * 2.1 * dt, 0);
         if (cam.flying) { ui.hover = 0; struck = false; return; }
-        const aim = sights(s, u), foe = aim.o && aim.o.p !== undefined && aim.o.p !== ui.me;
+        const aim = sights(s, u), foe = !!aim.o && hostile(s, ui.me, aim.o.p);
         ui.hover = aim.id;
         const fresh = s.t !== tick;
         if (fresh) {
@@ -577,7 +575,7 @@ export function createInput({ canvas, ui, cam, act, state }) {
                 if (busy) { busy = false; drop(); unlock(); ui.hover = 0; ghost = null; cursor(''); }
                 return;
             }
-            if (!busy || view !== ui.view) { if (view !== ui.view) putAway(); busy = true; view = ui.view; drop(); sent = ''; ghost = null; ui.hover = 0; if (above()) unlock(); else lock(); }
+            if (!busy || view !== ui.view) { if (view !== ui.view) act.putAway(); busy = true; view = ui.view; drop(); sent = ''; ghost = null; ui.hover = 0; if (above()) unlock(); else lock(); }
             if (above()) fromAbove(dt, s); else fromInside(dt, s);
             if (s.t !== tick) { tick = s.t; for (const id of ui.sel) { const o = find(s, id); if (!o || (o.line && o.p !== ui.me && !seen(s, ui.me, o))) ui.sel.delete(id); } }
         }

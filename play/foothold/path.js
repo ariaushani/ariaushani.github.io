@@ -1,9 +1,8 @@
 // Finds the way. Everybody going to the same place shares one field: the cost of walking there from any tile, worked out only as far as somebody asks.
 // The answer depends on nothing but where things stand now, never on what was asked before, so a loaded game goes on exactly as the saved one would have.
-import { BUILDINGS, UNITS } from './data.js';
+import { BUILDINGS, DEEP, SHALLOW, UNITS } from './data.js';
 import { clamp, hypot } from './util.js';
 
-const SHALLOW = 4, DEEP = 5;                   // ground kinds: from DEEP up, nobody walks
 export const FAR = 65535;                      // not reached
 const RING = 512;                              // more than the dearest single step (255, slanting)
 const BIG = .4;                                // bodies wider than this look for room
@@ -238,9 +237,9 @@ export class Paths {
     }
 
     // Which way should this body walk to reach (x, z)? `dx, dz` has length 1, or 0 once `there`. If something stands on the spot, `there` means close enough to touch it.
-    // `stuck` means it can't be reached at all: the way given leads to the closest place that can. Fields are shared by place, so `key` changes nothing.
-    toward(body, x, z, key, out = {}) {
-        const kind = UNITS[body.line], r = body.body ?? kind?.body ?? .3, { size } = this;
+    // `stuck` means it can't be reached at all: the way given leads to the closest place that can.
+    toward(body, x, z, out = {}) {
+        const kind = UNITS[body.line], r = kind?.body ?? .3, { size } = this;
         out.stuck = out.there = false;
         if (kind?.fly) return this.go(out, x - body.x, z - body.z, NEAR * 1.5);
         this.fresh();

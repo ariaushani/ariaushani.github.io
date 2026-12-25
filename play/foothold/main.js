@@ -5,7 +5,7 @@
 import { DOCTRINES, TICK } from './data.js';
 import { hypot } from './util.js';
 import { floorAt } from './map.js';
-import { command, find, newGame, step } from './sim.js';
+import { command, find, midOf, newGame, step } from './sim.js';
 import { makeBrain, think } from './ai.js';
 import { createRenderer } from './render.js';
 import { createCamera } from './camera.js';
@@ -17,7 +17,7 @@ import { createInput } from './input.js';
 import { createGuide } from './guide.js';
 import { createScene } from './scene.js';
 import { warmIcons } from './icons.js';
-import { forget, keep, kept } from './keep.js';
+import { forget, keep, kept, waiting } from './keep.js';
 import { $ } from './dom.js';
 
 const MOST = 8, SPARE = 30;                    // steps in one picture, and milliseconds for them; a slow machine plays slower instead of falling ever further behind
@@ -42,8 +42,7 @@ let cam, renderer, input, map;
 const mine = test => state.units.filter(u => u.p === ui.me && test(u)), fighter = u => u.line !== 'worker', idle = u => u.line === 'worker' && !u.task && !u.drive;
 const pressed = {};
 const again = what => { const now = performance.now(), yes = now - (pressed[what] || -1e9) < TWICE; pressed[what] = now; return yes; };
-const middle = all => { const n = all.length || 1; return [all.reduce((s, o) => s + o.x + (o.size || 0) / 2, 0) / n, all.reduce((s, o) => s + o.z + (o.size || 0) / 2, 0) / n]; };
-const putAway = () => { ui.placing = ui.order = null; };
+const middle = all => { const spots = all.map(midOf), n = all.length || 1; return [spots.reduce((s, o) => s + o.x, 0) / n, spots.reduce((s, o) => s + o.z, 0) / n]; };
 
 const act = {
     order(cmd) {
@@ -52,17 +51,22 @@ const act = {
         if (!res.ok) hud.say(res.why);
         return res;
     },
+    // What the pointer is about to do, put away. True if there was anything.
+    putAway() { const had = !!(ui.placing || ui.order); ui.placing = ui.order = null; return had; },
+    // The next click says where to do this; asked for twice, never mind.
+    arm(what) { ui.placing = null; ui.order = ui.order === what ? null : what; },
+    hold(units) { return act.order({ do: 'stance', ids: units.map(u => u.id), stance: units.every(u => u.stance === 'hold') ? 'free' : 'hold' }); },
     say: words => hud.say(words),
     select(ids, add) {
         if (!add) ui.sel.clear();
         for (const id of ids) ui.sel.add(id);
-        putAway();
+        act.putAway();
         if (ids.length) audio.select(state, [...ui.sel]);
     },
     place(type) { ui.order = null; ui.placing = { type }; audio.ui('tick'); },
     // Esc takes back one thing at a time, the innermost first.
     cancel() {
-        if (ui.placing || ui.order) putAway();
+        if (ui.placing || ui.order) act.putAway();
         else if (hud.back()) return;
         else if (ui.view === 'eyes') act.eyes(false);
         else if (ui.sel.size) act.select([]);
@@ -85,7 +89,7 @@ const act = {
         if (!who) { hud.say('There is nobody to step into.'); return; }
         if (who === now || !act.order({ do: 'drive', id: who.id, on: true }).ok) return;
         if (ui.view !== 'eyes') eyesFrom = [...ui.sel];
-        putAway(); ui.sel.clear(); ui.sel.add(who.id); ui.view = 'eyes';
+        act.putAway(); ui.sel.clear(); ui.sel.add(who.id); ui.view = 'eyes';
         cam.dive(who, ui.still, state.players[ui.me].age, (x, z) => { const i = Math.floor(x), j = Math.floor(z), n = state.size; return i >= 0 && j >= 0 && i < n && j < n && !state.taken[j * n + i]; });
     },
     speed(n) { ui.speed = n; audio.ui('tick'); },
@@ -155,17 +159,17 @@ function save() {
 const breath = (ms = 0) => new Promise(done => setTimeout(done, ms));
 async function ready(next) {
     state = next; owed = ended = 0; eyesFrom = [];
-    ui.sel.clear(); putAway(); ui.hover = 0; ui.view = 'sky'; ui.groups = {}; ui.speed = 1; ui.pings.length = 0; ui.alertAt = null;
+    ui.sel.clear(); act.putAway(); ui.hover = 0; ui.view = 'sky'; ui.groups = {}; ui.speed = 1; ui.pings.length = 0; ui.alertAt = null;
     fx.clear(); cam.orbit = 0;
     renderer.setWorld(state);
     await renderer.warm(share => hud.loading(share));
     last = savedAt = performance.now();
 }
 // Whatever is made ready happens behind the bar, after it has been drawn.
-async function curtain(words) { guide.end(false); ui.mode = 'loading'; hud.loading(0, words); hud.update(state); await breath(30); }
+async function curtain() { guide.end(false); ui.mode = 'loading'; hud.loading(0, 'Raising the land'); hud.update(state); await breath(30); }
 
 async function open(make) {
-    await curtain('Raising the land');
+    await curtain();
     const war = make();
     if (!war) { ui.saved = null; await toTitle(); return; }
     scene = null;
@@ -182,7 +186,7 @@ async function open(make) {
     guide.begin();
 }
 async function toTitle() {
-    if (ui.mode !== 'loading') await curtain('Raising the land');
+    if (ui.mode !== 'loading') await curtain();
     scene = createScene(1 + Math.floor(Math.random() * 99999)); brains = [];
     cam.world(scene.state.size, scene.home.x, scene.home.z);
     await ready(scene.state);
@@ -196,18 +200,17 @@ async function toTitle() {
 
 // One step of whatever is on the stage, and everybody hears of it.
 function play() {
-    const now = performance.now() / 1000;
     step(state);
-    if (scene) { scene.direct(); fx.see(state, ui.me, now); return; }
+    if (scene) { scene.direct(); fx.see(state, ui.me); return; }
     for (const brain of brains) think(state, brain);
-    fx.see(state, ui.me, now); cam.see(state, ui.me); audio.see(state, ui.me, cam.ear);
+    fx.see(state, ui.me); cam.see(state, ui.me); audio.see(state, ui.me, cam.ear);
     if (!ended) hud.see(state);
     if (state.over) finale();
 }
 // It is decided. The view goes to where it happened, turns slowly, and then the page about it opens.
 function finale() {
     if (!ended) {
-        ended = state.t; ui.speed = 1; putAway(); guide.end(true); forget(); ui.saved = null;
+        ended = state.t; ui.speed = 1; act.putAway(); guide.end(true); forget(); ui.saved = null;
         const fell = state.events.findLast(e => e.type === 'razed' && e.kind === 'hearth') || state.events.findLast(e => e.type === 'fallen'), beacon = state.over.why === 'beacon' && state.buildings.find(b => b.type === 'beacon' && b.p === state.over.winner), place = beacon ? middle([beacon]) : fell && [fell.x, fell.z];
         if (ui.view === 'eyes') act.eyes(false);
         ui.sel.clear();
@@ -242,7 +245,7 @@ function draw(now, dt) {
     cam.update(dt, (x, z) => floorAt(state.map, state.size, x, z), owed);
     const reveal = !!scene || !!state.over;
     Object.assign(view, { state, me: ui.me, k: owed, now, dt, cam, hover: ui.hover, ghost: input.ghost, marks: input.marks, quality: ui.quality === 'auto' ? 'auto' : +ui.quality, still: ui.still, reveal, hidden: cam.hidden });
-    fx.before(state, owed, { cam, reveal, still: ui.still, quality: renderer.stats.quality });
+    fx.before({ cam, reveal, still: ui.still, quality: renderer.stats.quality });
     if (dt) fx.step(dt);
     renderer.frame(view);
 }
@@ -257,7 +260,7 @@ async function begin() {
     try { renderer = createRenderer(canvas); } catch { hud.fail(); return; }
     input = createInput({ canvas, ui, cam, act, state: () => state }); map = createMinimap($('minimap'), { act, ui });
     fit(); addEventListener('resize', fit);
-    const war = kept(); ui.saved = war && { t: war.t };
+    ui.saved = waiting();
     await Promise.race([Promise.all(['600 16px Geist', '800 64px "Saira Expanded"'].map(f => document.fonts.load(f))), breath(1500)]).catch(() => { /* the page has other letters to fall back on */ });
     // Out of sight, the war waits, and is safe if the page never comes back.
     document.addEventListener('visibilitychange', () => { if (document.hidden) act.pause(true); });

@@ -9,9 +9,12 @@
 //   audio.music(mood)               'auto' listens to the fighting, 'calm' and 'tense' don't, 'off' is silence
 //   audio.pause(bool)  audio.on(bool)
 // Nothing is made before the first click, tap or key, nor while the site's sound setting is off.
-import { BUILDINGS, TICK, UNITS } from './data.js';
+import { TICK, UNITS } from './data.js';
 import { clamp, hypot, lerp } from './util.js';
 import { find } from './sim.js';
+
+// Is this spot in sight now?
+const watched = (s, sight, x, z) => sight[(z | 0) * s.size + (x | 0)] === 2;
 
 const RATE = 32000;                            // enough for anything here, and a third less to keep in memory than the usual
 const MOST = 26;                               // sounds of the world at one time
@@ -309,7 +312,7 @@ function take(name) {
     if (!got) {
         const [first, ...words] = name.split(' '), sound = SOUNDS[first], loop = LOOPS[first]; got = []; kept.set(name, got);
         const all = Array.from({ length: loop ? 1 : sound.n }, (_, v) => draw(loop || sound, words, v, !!loop).then(b => { got.push(b); }, () => { /* it stays silent */ }));
-        got.first = Promise.race(all); got.ready = Promise.all(all);
+        got.first = Promise.race(all);
     }
     return got;
 }
@@ -479,7 +482,7 @@ export function createAudio() {
             if ((u.line === 'fast' || u.line === 'siege') && !beast && !giant) continue;
             const every = beast ? 1.7 : giant ? 1.15 : .8, w = (walked.get(u.id) ?? Math.random() * every) + gone;
             walked.set(u.id, w % every);
-            if (w < every || left <= 0 || sight[(u.z | 0) * s.size + (u.x | 0)] !== 2) continue;
+            if (w < every || left <= 0 || !watched(s, sight, u.x, u.z)) continue;
             const mine = self && self.id === u.id; if (!mine && Math.abs(u.x - ear.x) + Math.abs(u.z - ear.z) > (beast || giant ? 60 : 14)) continue;
             left--; at(beast ? 'gallop' : giant ? 'stride' : `step ${s.map.ground[(u.z | 0) * s.size + (u.x | 0)]}`, u.x, u.z, { vol: mine ? .9 : .7, spread: mine ? 0 : .05 });
         }
@@ -488,10 +491,10 @@ export function createAudio() {
     // Engines and fires: one bed of each kind, as loud as all of that kind together.
     const hum = (s, sight) => {
         const sums = {}, add = (kind, x, z, k) => { const w = from(x, z, LOOPS[kind].reach); if (w) { const o = sums[kind] ||= { v: 0, pan: 0, far: 0, k: 0 }; const p = w.vol * w.vol; o.v += p; o.pan += w.pan * p; o.far += w.far * p; o.k += k * p; } };
-        for (const u of s.units) { const kind = BED[u.line]?.[s.players[u.p].age]; if (kind && sight[(u.z | 0) * s.size + (u.x | 0)] === 2) add(kind, u.x, u.z, u.line === 'air' ? 1.05 : .84 + Math.min(.3, hypot(u.x - u.px, u.z - u.pz) * 1.4)); }
+        for (const u of s.units) { const kind = BED[u.line]?.[s.players[u.p].age]; if (kind && watched(s, sight, u.x, u.z)) add(kind, u.x, u.z, u.line === 'air' ? 1.05 : .84 + Math.min(.3, hypot(u.x - u.px, u.z - u.pz) * 1.4)); }
         for (const b of s.buildings) {
             const x = b.x + b.size / 2, z = b.z + b.size / 2;
-            if (sight[(z | 0) * s.size + (x | 0)] !== 2) continue;
+            if (!watched(s, sight, x, z)) continue;
             if (b.type === 'beacon' && b.done >= 1) add('beacon', x, z, 1); else if (b.done >= 1 && b.hp < b.max * FIRE) add('fire', x, z, 1); else if (b.type === 'hearth' && b.age === 0) add('fire', x, z, .8);
         }
         const quiet = 1 - heat * .7, high = clamp(ear.far / 46, 0, 1); sums.wind = { v: (.45 + high * .55) ** 2, pan: 0, far: 0, k: 1 }; sums.night = { v: ((1 - high) * quiet) ** 2, pan: 0, far: 0, k: 1 };
@@ -529,14 +532,14 @@ export function createAudio() {
             const sight = s.players[me].sight, self = s.units.find(u => u.p === me && u.drive), ready = c && c.state === 'running' && wanted && !held;
             heat = Math.max(0, heat - 1 / TICK / 14);
             for (const e of s.events) {
-                if (e.type === 'hurt' && (e.p === me || sight[(e.z | 0) * s.size + (e.x | 0)] === 2)) heat = Math.min(1, heat + .045);
-                if (!ready || !HEAR[e.type] || !(e.p === me || LOUD.has(e.type) || sight[(e.z | 0) * s.size + (e.x | 0)] === 2)) continue;
+                if (e.type === 'hurt' && (e.p === me || watched(s, sight, e.x, e.z))) heat = Math.min(1, heat + .045);
+                if (!ready || !HEAR[e.type] || !(e.p === me || LOUD.has(e.type) || watched(s, sight, e.x, e.z))) continue;
                 HEAR[e.type](e, s, me, self);
             }
             if (tense ? heat < .1 : heat > .4) tense = !tense;
             if (!ready) return;
             if (self) { if (self.blow && self.blow !== blow) at('swing', self.x, self.z, { spread: 0 }); blow = self.blow; }
-            for (const b of s.buildings) if (b.done < 1 && b.crew > 0 && (s.t + b.id * 7) % Math.max(5, Math.round(13 / Math.sqrt(b.crew))) === 0 && sight[(b.z | 0) * s.size + (b.x | 0)] === 2) at(`hammer ${s.players[b.p].age}`, b.x + b.size / 2, b.z + b.size / 2);
+            for (const b of s.buildings) if (b.done < 1 && b.crew > 0 && (s.t + b.id * 7) % Math.max(5, Math.round(13 / Math.sqrt(b.crew))) === 0 && watched(s, sight, b.x, b.z)) at(`hammer ${s.players[b.p].age}`, b.x + b.size / 2, b.z + b.size / 2);
             feet(s, sight, self);
             if (s.t % 4 === 0) hum(s, sight);
         },

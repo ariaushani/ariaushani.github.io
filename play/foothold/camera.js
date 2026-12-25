@@ -45,6 +45,7 @@ export function follow(s, to, time, dt) {
     s.d = (s.d - w * pull) * e; s.v = to + (off + pull) * e;
     return s.v;
 }
+// One tile long. From the point looked at towards the eye, or the way somebody looks.
 const facing = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
 const bend = (a, b, c, d, t) => { const u = 1 - t; return [0, 1, 2].map(i => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]); };
 
@@ -163,8 +164,6 @@ export function createCamera(size) {
 
     /* ---------- from above ---------- */
 
-    // From the point looked at to the eye, one tile long.
-    const back = (y, p) => [Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)];
     // The way from the eye through a point of the canvas, for a view that isn't shown yet.
     const through = (px, py, y = yaw.v, p = pitchAt(Math.exp(dist.v))) => {
         const t = Math.tan(skyLens(cam.aspect) / 2), a = (px / w * 2 - 1) * t * cam.aspect, b = (1 - py / h * 2) * t, s = Math.sin(y), c = Math.cos(y), u = Math.sin(p), v = Math.cos(p);
@@ -173,7 +172,7 @@ export function createCamera(size) {
     // Where the middle of the view may go: some room beyond the edge of the world, so its corners can be worked in, but never a screen full of nothing. More at
     // the foot of the screen, where the orders lie over the land.
     const bounds = () => {
-        const d = Math.exp(dist.v), b = back(yaw.v, pitchAt(d)), out = [Infinity, Infinity, -Infinity, -Infinity];
+        const d = Math.exp(dist.v), b = facing(yaw.v, pitchAt(d)), out = [Infinity, Infinity, -Infinity, -Infinity];
         for (const [px, py] of [[.2, .16], [.8, .16], [.22, .76], [.78, .76]]) {
             const r = through(px * w, py * h), t = b[1] * d / -r[1], x = b[0] * d + r[0] * t, z = b[2] * d + r[2] * t;
             out[0] = Math.min(out[0], x); out[1] = Math.min(out[1], z); out[2] = Math.max(out[2], x); out[3] = Math.max(out[3], z);
@@ -188,7 +187,7 @@ export function createCamera(size) {
         if (Math.abs(follow(dist, distTo, .16, dt) - distTo) < .0006 && Math.abs(dist.d) < .01) { dist.v = distTo; dist.d = 0; if (held && !held.drag) held = null; }
         if (cam.orbit) { yaw.v += cam.orbit * dt; yawTo = yaw.v; }
         if (Math.abs(follow(yaw, yawTo, .24, dt) - yawTo) < .0006 && Math.abs(yaw.d) < .01) { yaw.v = yawTo; yaw.d = 0; if (Math.abs(yaw.v) > 7) yaw.v = yawTo = wrap(yaw.v); }
-        const d = Math.exp(dist.v), p = pitchAt(d), s = Math.sin(yaw.v), c = Math.cos(yaw.v), b = back(yaw.v, p);
+        const d = Math.exp(dist.v), p = pitchAt(d), s = Math.sin(yaw.v), c = Math.cos(yaw.v), b = facing(yaw.v, p);
 
         // Pan: keys and edges ask for a speed, and it is taken up and let go of softly. The further off, the faster.
         const l = Math.max(1, Math.hypot(pushX, pushZ)), speed = d * .95, wx = (pushX * c + pushZ * s) / l * speed, wz = (-pushX * s + pushZ * c) / l * speed, ease = 1 - Math.exp(-dt * (loose ? 3.6 : pushX || pushZ ? 11 : 14));
@@ -223,7 +222,7 @@ export function createCamera(size) {
         if (cam.mode === 'sky') { cam.yaw = wrap(yaw.v); cam.pitch = p; }
     }
     const above = () => {
-        const d = Math.exp(dist.v), p = pitchAt(d), b = back(yaw.v, p), eye = [at.sx + b[0] * d, at.y + b[1] * d, at.sz + b[2] * d];
+        const d = Math.exp(dist.v), p = pitchAt(d), b = facing(yaw.v, p), eye = [at.sx + b[0] * d, at.y + b[1] * d, at.sz + b[2] * d];
         eye[1] = Math.max(eye[1], cam.floor(eye[0], eye[2]) + 1.5);
         return { eye, yaw: wrap(yaw.v + Math.PI), pitch: -p, fov: skyLens(cam.aspect), near: d * .14, far: d * 3 + 60, roll: 0, jolt: d * .006 };
     };

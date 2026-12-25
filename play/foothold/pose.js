@@ -139,7 +139,7 @@ let hewn, felled;                                                               
 
 // ——— Work ———
 // Each job runs round once in STROKE seconds (some take several). The tool lands on whole seconds, when the chips should fly.
-export const STROKE = 1;
+const STROKE = 1;
 const JOBS = {};
 {
     const wide = row({ left: [16, 5, 0], right: [-16, -6, 0], shift: [0, -.8, 0] }, stand);

@@ -3,6 +3,7 @@ import { BEACON_HOLD, RES, SWAP, TICK, UNITS } from './data.js';
 import { hash } from './util.js';
 import { midX, midZ, sweep, tell } from './sim-world.js';
 import { end } from './sim-fight.js';
+import { forgetOrders } from './sim-move.js';
 
 const FORSAKEN = 60;                           // seconds a people lasts with nobody left and no way to feed anybody new
 const CRUMBLE = [3, 5];                        // seconds in which a fallen people's units, and their buildings, are all gone
@@ -16,7 +17,7 @@ export function fall(state, p, why) {
     if (!player.alive) return;
     player.alive = false; player.fallen = state.t; state.landOld = true;
     if (player.beacon) { player.beacon = 0; tell(state, 'beacon', midX(home), midZ(home), { p, on: false }); }
-    for (const u of state.units) if (u.p === p) { u.task = null; u.queue = []; u.target = 0; u.goal = null; u.drive = false; u.want = null; }
+    for (const u of state.units) if (u.p === p) { forgetOrders(u); u.drive = false; u.want = null; }
     for (const b of state.buildings) if (b.p === p) { b.queue = []; b.target = 0; }
     tell(state, 'fallen', midX(home), midZ(home), { p });
     settle(state, why);

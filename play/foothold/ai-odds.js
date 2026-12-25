@@ -1,5 +1,6 @@
 // Who beats whom, worked out from data.js, so a rival trains and dares by the game's real numbers, whatever they are changed to.
-import { BONUS, BUILDINGS, HITS_AIR, LINES, UNITS, at } from './data.js';
+import { BUILDINGS, LINES, UNITS, at } from './data.js';
+import { canHit, damage } from './sim-rules.js';
 import { clamp } from './util.js';
 
 const AGES = [0, 1, 2, 3, 4], WORTH = { food: 1, wood: 1, metal: 1.15, insight: 1.5 };
@@ -11,19 +12,17 @@ const table = make => LINES.map(i => AGES.map(a => make(UNITS[i], i, a)));
 
 const price = table((u, i, a) => (u.names[a] ? Object.entries(at(u.cost, a) || {}).reduce((s, [res, n]) => s + n * WORTH[res], 0) + u.pop * ROOM : 0));
 const health = table((u, i, a) => (u.names[a] ? at(u.hp, a) : 0));
-const strikes = (who, range, target) => !UNITS[target]?.fly || (HITS_AIR.includes(who) && range > 0);
 // Damage a second from one of line i in age a on one of line j in age b.
 const hurt = (i, a, j, b) => {
-    const u = UNITS[LINES[i]], v = UNITS[LINES[j]], range = at(u.range, a);
-    if (!u.names[a] || !v.names[b] || !strikes(LINES[i], range, LINES[j])) return 0;
-    const once = Math.max(1, at(u.hit, a) * (BONUS[u.class]?.[v.class] ?? 1) - at(v.armor, b));
-    return once / at(u.cool, a) * (1 + BURST * (u.splash ? at(u.splash, a) : 0)) * (range ? 1 : HANDS) * (u.class === 'siege' ? SLOW : 1);
+    const u = UNITS[LINES[i]], v = UNITS[LINES[j]], range = at(u.range, a), foe = { line: LINES[j] };
+    if (!u.names[a] || !v.names[b] || !canHit(LINES[i], range, foe)) return 0;
+    return damage(LINES[i], at(u.hit, a), at(v.armor, b), foe) / at(u.cool, a) * (1 + BURST * (u.splash ? at(u.splash, a) : 0)) * (range ? 1 : HANDS) * (u.class === 'siege' ? SLOW : 1);
 };
 const HURT = LINES.map((_, i) => AGES.map(a => LINES.map((__, j) => AGES.map(b => hurt(i, a, j, b)))));
 // What a Tower or a Hearth does a second to one of line j.
 const gunOn = (type, a, j, b) => {
-    const d = BUILDINGS[type], v = UNITS[LINES[j]];
-    return at(d.hit, a) ? Math.max(1, at(d.hit, a) * (BONUS[type]?.[v.class] ?? 1) - at(v.armor, b)) / at(d.cool, a) : 0;
+    const d = BUILDINGS[type], line = LINES[j];
+    return at(d.hit, a) ? damage(type, at(d.hit, a), at(UNITS[line].armor, b), { line }) / at(d.cool, a) : 0;
 };
 
 // How well one line does against another at the same price: above 1 it comes out ahead.
@@ -54,4 +53,4 @@ export function odds(mine, a, theirs, b, guns = null) {
     return outB ? clamp(Math.sqrt(hpA * outA / (hpB * outB)), 0, 99) : 99;
 }
 // Damage a second on a building.
-const onStone = (i, a) => { const u = UNITS[LINES[i]]; return u.names[a] ? Math.max(1, at(u.hit, a) * (BONUS[u.class]?.building ?? 1) - 3) / at(u.cool, a) : 0; };
+const onStone = (i, a) => { const u = UNITS[LINES[i]]; return u.names[a] ? damage(LINES[i], at(u.hit, a), 3, { type: 'house' }) / at(u.cool, a) : 0; };
