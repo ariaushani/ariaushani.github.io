@@ -11,8 +11,9 @@ export const held = s => s.ways ||= {}, most = id => WAYS[id].most || 3;
 const kinCount = (s, kin) => Object.keys(held(s)).reduce((n, id) => n + (WAYS[id]?.kin === kin ? held(s)[id] : 0), 0);
 export const partners = id => PAIRS.filter(p => p[0] === id || p[1] === id).map(([a, b, name, does]) => ({ with: a === id ? b : a, name, does }));
 // In later ages the shares fade: other things have become more important.
-const FADE = [1, 1, .6, .45, .35, .3, .25, .25], effects = kept(s => {
-    const out = [], fade = FADE[s.age - 1], soft = by => Math.abs(by) < 1 ? by * fade : by; for (const id in held(s)) if (WAYS[id]) for (const [key, by] of WAYS[id].does) out.push({ key, by: soft(by) * s.ways[id], why: WAYS[id].name });
+const FADE = [1, 1, .6, .45, .35, .3, .25, .25]; export const fading = (s, by) => Math.abs(by) < 1 ? by * FADE[s.age - 1] : by;
+const effects = kept(s => {
+    const out = [], soft = by => fading(s, by); for (const id in held(s)) if (WAYS[id]) for (const [key, by] of WAYS[id].does) out.push({ key, by: soft(by) * s.ways[id], why: WAYS[id].name });
     for (const k in KINS) { const n = kinCount(s, k); for (const at in KINS[k].at) if (n >= at) for (const [key, by] of KINS[k].at[at]) out.push({ key, by: soft(by), why: `${KINS[k].name}, ${at} ways` }); }
     for (const [a, b, name, does] of PAIRS) if (held(s)[a] && held(s)[b]) for (const [key, by] of does) out.push({ key, by: soft(by), why: name }); return out;
 }); source(effects);

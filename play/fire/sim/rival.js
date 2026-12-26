@@ -50,5 +50,5 @@ turning.push(s => { if (s.rival) { s.rival.race = null; s.rival.next = s.t + 100
 
 real('trustof', (s, id) => Math.round(personOf(s, id)?.opinion || 0));
 const angry = (s, p) => p.opinion < 8 && !safeWith(p) && s.t - s.story.turned[2] > 700;
-function threatenArmy(s, p) { const worst = [...p.memory].filter(m => m.by < 0).sort((a, b) => a.by - b.by)[0], size = clamp(.7 + p.character.might * .06, .7, .95), power = Math.max(Math.round(safety(s).now * 1.1 + 4), Math.round(norm(s) * size)); return threaten(s, 'army', { name: p.name, ruler: p.ruler.name, power, size, why: worst ? `"${worst.why}": that is what they shout.` : 'They want what is in your stores.' }); }
+function threatenArmy(s, p) { const worst = [...p.memory].filter(m => m.by < 0).sort((a, b) => a.by - b.by)[0], size = clamp(.7 + p.character.might * .06, .7, .95), power = Math.max(Math.round(safety(s).now * 1.1 + 4), Math.round(norm(s) * size)); return threaten(s, 'army', { by: p.id, name: p.name, ruler: p.ruler.name, power, size, why: worst ? `"${worst.why}": that is what they shout.` : 'They want what is in your stores.' }); }
 endings.army = (s, d, n) => { const p = rival(s); if (!p) return; happen(s, n >= ENOUGH ? 'r2_away' : 'r2_gate', { ...d, k: n ? 1 : 2, size: d.size * (n ? .95 : 1.1) }); };

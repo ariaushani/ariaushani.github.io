@@ -115,7 +115,7 @@ export const DANGERS = {
     // The rival's army: only when they have a reason. See data/rival.js for what happens at the gate.
     army: {
         age: 2, icon: 'army', name: 'Their army', lead: 200, chapter: [2, 4], only: true, enough: (s, q, d) => q.safety() >= d.power * 1.15, title: (s, d) => `The ${d.name} are coming`, text: (s, d) => `Shepherds have seen them: a long line of men, and dust as high as a hill. ${d.ruler} has not forgotten. ${d.why}`,
-        needs: [{ text: n => `Raise your safety to ${n}`, have: (s, q) => q.safety(), want: (s, q, d) => d.power, show: { tab: 'army' } }, { text: n => `Have ${n} coin, in case they can be paid`, good: 'coin', want: (s, q) => Math.min(60 + s.story.chapter * 20, Math.floor(q.room('coin') * .8)) }, { text: (n, d) => `Be on better terms with the ${d.name}`, have: (s, q, d) => q.trustof(d.id), want: (s, q, d) => q.trustof(d.id) + 12, show: { tab: 'peoples' } }]
+        needs: [{ text: n => `Raise your safety to ${n}`, have: (s, q) => q.safety(), want: (s, q, d) => d.power, show: { tab: 'army' } }, { text: n => `Have ${n} coin, in case they can be paid`, good: 'coin', want: (s, q) => Math.min(60 + s.story.chapter * 20, Math.floor(q.room('coin') * .8)) }, { text: (n, d) => `Be on better terms with the ${d.name}`, have: (s, q, d) => q.trustof(d.by), want: (s, q, d) => q.trustof(d.by) + 12, show: { tab: 'peoples' } }]
     }
 };
 // Half of the goods that were wanted, and were there.

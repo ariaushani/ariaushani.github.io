@@ -45,7 +45,7 @@ export const opened = kept(openThings);
 everySecond(40, s => {
     if (s.t % 2) return; const c = chapter(s); if (!c) return;
     for (const g of c.goals) { if (s.story.goals[g.id] || !counts(s, g)) continue; const [have, want] = g.is(s, ask(s)); if (have >= want) { s.story.goals[g.id] = s.t; apply(s, g.pay); news(s, { type: 'goal', goal: g.id, text: g.text, pay: tell(s, g.pay) }); touch(s); } }
-    if (c.starts && !s.story.seen[c.starts] && !s.story.event) return happen(s, c.starts);
+    if (c.starts && !s.story.seen[c.starts] && !s.story.event && (EVENTS[c.starts]?.when?.(s, ask(s)) ?? true)) return happen(s, c.starts);
     if (c.goals.every(g => g.extra || s.story.goals[g.id] || !counts(s, g) && !g.after)) { apply(s, c.pay); if (c.done) remember(s, typeof c.done === 'function' ? c.done(s) : c.done, 'chapter'); news(s, { type: 'chapter', chapter: c.id, name: c.name, pay: tell(s, c.pay) }); s.story.chapter++; const n = chapter(s); if (n) news(s, { type: 'nextchapter', chapter: n.id, name: n.name }); touch(s); }
 });
 

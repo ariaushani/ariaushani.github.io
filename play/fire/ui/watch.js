@@ -2,10 +2,10 @@
 import { TECHS } from '../data/index.js';
 import { DANGERS } from '../data/dangers.js';
 import { KINS, WAYS } from '../data/ways.js';
-import { answers } from '../sim/story.js';
+import { answers, inTrial } from '../sim/story.js';
 import { ENOUGH, needs, readyFor } from '../sim/dangers.js';
 import { standings } from '../sim/rival.js';
-import { brings, held, nextFire, partners } from '../sim/ways.js';
+import { brings, fading, held, nextFire, partners } from '../sim/ways.js';
 import { mood, reasons as remembered } from '../sim/peoples.js';
 import { build, buildTime, sites } from '../sim/town.js';
 import { compass, saveFor } from '../sim/advice.js';
@@ -55,7 +55,7 @@ panel('rival', {
 
 const pips = (n, at) => make('span', 'pips', ...Array.from({ length: at }, (_, i) => make('i', i < n ? 'on' : ''))), effects = (does, age) => signs(does.map(([k, by]) => plain(k, by, age)), age);
 // All that they have agreed on, for the page of goals.
-export function waysBlock(app) { const when = make('p', 'muted'), ul = make('ul', 'opens ways'), el = block('What you are', when, ul); return { el, refresh(s) { const all = Object.entries(held(s)).filter(([id]) => WAYS[id]), next = nextFire(s); show(el, all.length); text(when, next ? `The next spring fire is ${soon(next - s.t)}. Three ways of one kind make each other stronger, and so do six.` : 'What was agreed round the first fires still holds.'); refill(ul, JSON.stringify([all, s.age]), () => all.sort((a, b) => WAYS[a[0]].kin < WAYS[b[0]].kin ? -1 : 1).map(([id, n]) => make('li', '', icon(KINS[WAYS[id].kin].icon), make('span', 'words', make('b', '', WAYS[id].name, n > 1 ? ` ×${n}` : ''), effects(WAYS[id].does.map(([k, by]) => [k, by * n]), s.age))))); } }; }
+export function waysBlock(app) { const when = make('p', 'muted'), ul = make('ul', 'opens ways'), el = block('What you are', when, ul); return { el, refresh(s) { const all = Object.entries(held(s)).filter(([id]) => WAYS[id]), next = nextFire(s); show(el, all.length); text(when, next ? `${inTrial(s) ? 'No spring fire is lit until this trial is over.' : `The next spring fire is ${soon(next - s.t)}.`} Three ways of one kind make each other stronger, and so do six.` : 'What was agreed round the first fires still holds.'); refill(ul, JSON.stringify([all, s.age]), () => all.sort((a, b) => WAYS[a[0]].kin < WAYS[b[0]].kin ? -1 : 1).map(([id, n]) => make('li', '', icon(KINS[WAYS[id].kin].icon), make('span', 'words', make('b', '', WAYS[id].name, n > 1 ? ` ×${n}` : ''), effects(WAYS[id].does.map(([k, by]) => [k, fading(s, by) * n]), s.age))))); } }; }
 function card(s, id, press) {
     const W = WAYS[id], K = KINS[W.kin], b = brings(s, id), n = held(s)[id] || 0, now = b.pairs.filter(p => p.now), later = partners(id).filter(p => !held(s)[p.with]).slice(0, 1), at = b.next || (b.set ? b.n : 6);
     return button('answer way', [make('span', 'kin', icon(K.icon), make('small', '', K.name), pips(b.n, at)), make('b', '', W.name, n ? make('span', 'again', ' again') : null), make('small', '', W.says), effects(W.does, s.age),
@@ -64,7 +64,7 @@ function card(s, id, press) {
 
 /* ---------- scenes: each gets (app, stage, e, act) and builds its own page ---------- */
 
-// By the name that an event gives as its scene.
+// By the name that an event gives as its scene. later(back) puts it aside until it is asked for, or with `back` until the page that was opened is closed.
 export const SCENES = {
     night(app, stage, e, act) {
         const s = app.s; stage('age night', e.title, (d, h, close) => {
@@ -73,7 +73,7 @@ export const SCENES = {
         });
     },
     council(app, stage, e, act, later) {
-        const s = app.s; stage('event fire', e.title, (d, h, close) => add(d, make('div', 'head', make('span', 'big-sign', icon('fire')), h), make('p', 'says', e.text), make('ul', 'answers cards', ...e.data.ways.map((id, i) => make('li', '', card(s, id, () => { close(); act(i); })))), button('link', 'Look round the town first', () => { close(); later(); })), { esc: close => { close(); later(); }, aside: later });
+        const s = app.s; stage('event fire', e.title, (d, h, close) => add(d, make('div', 'head', make('span', 'big-sign', icon('fire')), h), make('p', 'says', e.text), make('ul', 'answers cards', ...e.data.ways.map((id, i) => make('li', '', card(s, id, () => { close(); act(i); })))), button('link', 'Look round the town first', () => { close(); later(); })), { esc: close => { close(); later(); }, aside: () => later(true) });
     },
     danger(app, stage, e, act) {
         const s = app.s, d = s.danger; if (!d) return act(0); stage('event', e.title, (box, h, close) => { const go = () => { close(); act(0); }, help = helps({ go: w => { go(); app.go(w); } }); help.set(s); add(box, make('div', 'head', make('span', 'big-sign', icon(e.icon)), h), make('p', 'says', e.text), make('p', '', make('b', '', `${upper(DANGERS[d.id].name)} will be here in ${span(d.at - s.t)}. `), 'Any two of these are enough:'), help.list, make('div', 'keys', button('btn', 'We will be ready', go))); });
