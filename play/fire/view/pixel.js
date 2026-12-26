@@ -55,6 +55,7 @@ void main() {
     else if (part == 13) { float a = t * .35 * pivot.y + seed * 6.28; p.xz = spin(p.xz - pivot.xz, a) + pivot.xz; n.xz = spin(n.xz, a); } /* round an upright axis; the height of the pivot is the speed */
     else if (part == 14) p += pivot * (.5 - .5 * cos(t * .2 + seed * 6.28)); /* to and fro along the pivot */
     else if (part == 15) { vec2 q = spin(p.xy - pivot.xy, sin(t * 1.3 + seed * 6.28) * .26); p.xy = q + pivot.xy; } /* the beam of a pump */
+    else if (part == 16) { float a = t * .16 + seed * 6.28; p.xy = spin(p.xy - pivot.xy, a) + pivot.xy; n.xy = spin(n.xy, a); } /* a great wheel, once round in forty seconds */
     else if (part == 10) { float k = p.y - pivot.y, f = floor(uTime * 9.), far = k > 0. ? k : k * -.35; p.x += (hash11(f + seed * 9. + floor(p.y * 7.)) - .5) * .22 * far; p.z += (hash11(f * 1.7 + seed * 5. + floor(p.y * 7.)) - .5) * .22 * far; /* flames point up, and those of a rocket down */ p.y = pivot.y + k * (.75 + .5 * hash11(f + 3. + seed)); }
     if (L.w > 0. && part != 2) p.y += abs(walk) * .03;
     p *= L.x; vOwn = p; p.xz = spin(p.xz, A.w); n.xz = spin(n.xz, A.w); p += A.xyz;
@@ -161,13 +162,13 @@ export function createPixels(canvas, { quality = 2 } = {}) {
             const key = X * 7.3 + Y * 131.7 + reach * 17.9 + S.x * 911 + S.y * 377, moved = key !== shadeKey; shadeKey = key; return moved;
         },
         render(scene) {
-            const t0 = performance.now(), info = renderer.info; info.reset(); renderer.sortObjects = scene.userData.sort ?? true; px.aim(); const moved = px.light(), every = quality > 1 ? 1 : quality ? 2 : 5;
+            const t0 = performance.now(), info = renderer.info; info.reset(); renderer.sortObjects = scene.userData.sort ?? true; ink.uniforms.uSize.value.set(on.W, on.H); px.aim(); const moved = px.light(), every = quality > 1 ? 1 : quality ? 2 : 5;
             if (moved || ++shadeAge >= every || on !== screen) {
                 shadeAge = on === screen ? 0 : 99; casts.length = own.length = rest.length = 0; scene.traverseVisible(sort); for (const o of casts) o.material = o.material.userData.shade; for (const o of rest) o.visible = false;
                 renderer.setRenderTarget(shade); renderer.clear(true, true, false); renderer.render(scene, eye); for (const o of rest) o.visible = true; for (let i = 0; i < casts.length; i++) casts[i].material = own[i];
             }
             renderer.setRenderTarget(on.main); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false); renderer.render(scene, eye); const { W, H } = on;
-            ink.uniforms.uColor.value = on.main.textures[0]; ink.uniforms.uEdge.value = on.main.textures[1]; ink.uniforms.uDepth.value = on.main.depthTexture; ink.uniforms.uSize.value.set(W, H); show.uniforms.uBig.value = on.big; show.uniforms.uColor.value = on.inked.texture; show.uniforms.uGlow.value = on.glow2.texture;
+            ink.uniforms.uColor.value = on.main.textures[0]; ink.uniforms.uEdge.value = on.main.textures[1]; ink.uniforms.uDepth.value = on.main.depthTexture; show.uniforms.uBig.value = on.big; show.uniforms.uColor.value = on.inked.texture; show.uniforms.uGlow.value = on.glow2.texture;
             pass(ink, on.inked); blur.uniforms.uColor.value = on.inked.texture; blur.uniforms.uFirst.value = 1; blur.uniforms.uStep.value.set(2 / W, 0); pass(blur, on.glow1); blur.uniforms.uColor.value = on.glow1.texture; blur.uniforms.uFirst.value = 0; blur.uniforms.uStep.value.set(0, 2 / H); pass(blur, on.glow2); pass(show, on.out);
             if (on !== screen) return; const now = performance.now(), gap = now - last, st = px.stats; last = now; st.calls = info.render.calls; st.triangles = info.render.triangles; st.cpu += (now - t0 - st.cpu) * .1; if (gap < 250) { st.ms += (gap - st.ms) * .1; if (px.auto) judge(gap); }
         },

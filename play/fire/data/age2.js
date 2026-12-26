@@ -85,7 +85,7 @@ export const chapters = [
     { id: 'daughters', name: 'Words on clay', text: 'What is written down cannot be forgotten, and cannot be denied.', opens: ['treaties', 'provinces'], goals: [
         { id: 'scribes1', text: "Learn Writing, and open a scribes' house", why: 'Scribes give far more ideas than storytellers.', is: (s, q) => [q.count('scribes'), 1], show: { build: 'scribes' } },
         { id: 'treaty1', text: 'Learn Envoys, and make a treaty', why: 'A trade treaty makes every route with that people better.', is: (s, q) => [q.treaties(), 1], show: { tab: 'peoples' }, steps: [{ tech: 'envoys' }, { tab: 'peoples', text: 'Offer a treaty to a people who trust you' }] },
-        { id: 'settle1', text: 'Learn Daughter cities, and settle another land', why: 'It sends home what it has, every season. Choose one with something you are missing.', is: (s, q) => [q.provinces(), 2], show: { tab: 'world' }, steps: [{ tech: 'settling' }, { tab: 'world', text: 'Choose a free land, and send settlers' }] },
+        { id: 'settle1', text: 'Learn Daughter cities, and settle another land', why: 'It sends home what it has, every season. Choose one with something you are missing.', is: (s, q) => [q.provinces(), 2], show: { tab: 'world', page: 'settle' }, steps: [{ tech: 'settling' }, { tab: 'world', page: 'settle', text: 'Choose a free land, and send settlers' }] },
         { id: 'pop45', text: 'Grow to 44 workers', why: 'Then there are hands for the next chapter.', is: (s, q) => [q.people(), 44], show: { line: 'home' } }
     ], pay: [{ ideas: 45 }], done: 'There were now two cities with one fire between them.' },
     { id: 'wallsnames', name: 'Walls and names', text: 'Rich towns are talked about. Not everyone who listens is a friend.', opens: ['army'], goals: [
@@ -105,7 +105,7 @@ export const chapters = [
     { id: 'blackmetal', name: 'Black metal', text: 'Among what the ships left behind there is a knife. It is ugly, dark and rusty, and it cuts bronze.', goals: [
         { id: 'bm_fire', text: 'Learn Hotter fires', why: 'The black metal does not melt in the fires you have. A hotter one makes more bronze, too.', is: (s, q) => [q.has('whitefire'), 1], show: { tech: 'whitefire' } },
         { id: 'pop52', text: 'Grow to 50 workers', why: 'The next age needs smiths, builders and soldiers.', is: (s, q) => [q.people(), 50], show: { line: 'home' } },
-        { id: 'prov3', text: 'Hold 3 lands', why: 'Yours, and two daughters. That is the beginning of a kingdom.', is: (s, q) => [q.provinces(), 3], show: { tab: 'world' } }
+        { id: 'prov3', text: 'Hold 3 lands', why: 'Yours, and two daughters. That is the beginning of a kingdom.', is: (s, q) => [q.provinces(), 3], show: { tab: 'world', page: 'settle' } }
     ], done: 'The smiths looked at the black knife for a long time.' }
 ];
 

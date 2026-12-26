@@ -42,7 +42,7 @@ const app = {
     async leave() { await app.keep(); app.playing = false; app.picture = 'town'; app.views.town?.front?.(true); app.shell.end(); await app.title.open(); }
 };
 // The maps of the globe take a moment. They are fetched quietly once a game has settled down; whoever is quicker is told what the wait is for.
-let early = 0; const fetchMaps = () => { if (!early++ && px) import('./view/globe-map.js').then(m => m.loadMap({ quality: px.quality })).catch(() => { early = 0; }); };
+let early = 0; const fetchMaps = () => { if (!early++ && px) import('./view/globe-map.js').then(m => m.loadMap({ quality: px.quality, early: true })).catch(() => { early = 0; }); };
 function drawn(v) { let ok = false; v.ready?.then(() => { ok = true; }).catch(() => {}); setTimeout(() => { if (!ok && app.picture === 'world') app.shell.tell('Drawing the map of the world …', { icon: 'world' }); }, 500); }
 function apply() { document.body.dataset.words = settings.words; document.body.classList.toggle('still', app.still); app.sound?.set(settings.sound); }
 

@@ -17,7 +17,7 @@ import { SEASON, YEAR, can, clamp, command, everySecond, kept, lasting, list, ne
 import { build, cap, home, homes, join, lack, leadsTo, leastPeople, leave, open, working, worth } from './town.js';
 import { KEYNAMES, acts, goals, happen, turning } from './story.js';
 import { questions } from './ask.js';
-import { advisers, clashes } from './advice.js';
+import { advisers, clashes, guides } from './advice.js';
 import { habits } from './bot.js';
 import { room as lawRoom } from './laws.js';
 import { hash } from './rng.js';
@@ -240,6 +240,13 @@ export function settleable(s, n = 3) {
 }
 
 /* ---------- questions, acts, advice, and what the newcomer does ---------- */
+
+// A goal that asks for more land: what it waits for now.
+guides.push((s, g) => {
+    if (g.show?.page !== 'settle') return; const go = s.world.going[0], r = room(s); if (go) return { text: `Settlers are on their way to ${LAND[go.to].name}.`, wait: go.left, show: { land: go.to } };
+    if (r.have >= r.most) { const m = r.more.find(x => x.ok) || r.more[0]; return m?.show?.tech && !s.tech.done[m.show.tech] ? { text: `You can look after ${r.most} for now. ${m.text}, for one more.`, wait: 600, show: m.show, learn: m.show.tech } : { text: `You can look after ${plural(r.most, 'land')} for now.${m ? ` ${m.text}, for one more.` : ''}`, wait: 600, show: m?.show || g.show }; }
+    const b = settleable(s, 1)[0]; if (!b) return { text: 'No free land in reach. Explore more, or go farther.', wait: 500, show: { tab: 'world' } }; return b.ok ? { text: 'Choose a free land, and send settlers.', wait: 0, show: g.show } : { text: b.no[0].text, wait: b.no[0].wait ?? 400, show: b.no[0].show || g.show, why: b.no };
+});
 
 const hasFind = (s, find) => myLands(s).filter(id => LAND[id].finds.includes(find)).length;
 Object.assign(questions, {
