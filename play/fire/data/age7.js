@@ -1,5 +1,5 @@
 // The seventh age: rockets, satellites, people in orbit, a base on the Moon, and one sky over everybody. See SPEC.md for what every field means. No imports here: `s` is the state and `q` answers questions about it.
-export const age = { name: 'Space', era: 'The Age of Rockets', ideas: 24, keys: ['orbits', 'closedloops', 'dusthouses', 'redmaps'], gap: 140, idea: 6, price: 6, start: { alloys: 120, fuel: 120 }, dawn: 'Somebody else had put a small shining ball into the sky, and for a week nobody looked where they were walking. Under the old fire, people began to draw rockets.' };
+export const age = { name: 'Space', era: 'The Age of Rockets', ideas: 24, keys: ['orbits', 'closedloops', 'dusthouses', 'redmaps'], gap: 140, idea: 6, price: 8, start: { alloys: 120, fuel: 120 }, dawn: 'Somebody else had put a small shining ball into the sky, and for a week nobody looked where they were walking. Under the old fire, people began to draw rockets.' };
 
 const stands = (s, kind, town = s.towns[0]) => town ? town.places.filter(p => p.built >= 1 && p.kind === kind).length : 0;
 // The peoples we know, the best friend first.

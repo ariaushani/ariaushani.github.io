@@ -1,5 +1,5 @@
 // The eighth age: Mars, ships like clockwork, the belt, worlds that want a say, and seven ways for the story to end. See SPEC.md for what every field means. No imports here: `s` is the state and `q` answers questions about it.
-export const age = { name: 'Many planets', era: 'The Age of Worlds', ideas: 22, keys: ['aerobraking', 'beltmining', 'selfrule', 'fusiondrive'], gap: 150, idea: 8, price: 8, start: { helium: 10, ice: 40 }, dawn: 'A child on the Moon was asked to draw home. She drew a round window, two grey hills, and very small, in one corner, a blue ball. "That is where grandmother lives," she said.' };
+export const age = { name: 'Many planets', era: 'The Age of Worlds', ideas: 22, keys: ['aerobraking', 'beltmining', 'selfrule', 'fusiondrive'], gap: 150, idea: 8, price: 11, start: { helium: 10, ice: 40 }, dawn: 'A child on the Moon was asked to draw home. She drew a round window, two grey hills, and very small, in one corner, a blue ball. "That is where grandmother lives," she said.' };
 
 const stands = (s, kind) => s.towns[0].places.filter(p => p.built >= 1 && p.kind === kind).length;
 const known = s => s.peoples.filter(p => p.met && p.alive !== false).sort((a, b) => b.opinion - a.opinion);
