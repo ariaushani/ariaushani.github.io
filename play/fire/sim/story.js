@@ -1,0 +1,75 @@
+// The thread through the game: chapters with goals, things that happen, the great trial of each age, and the turn to the next.
+import { AGES, BUILDS, CHAPTERS, EVENTS, GOODS, LEANINGS, TECHS, TRADITIONS, goodsOf, inAge } from '../data/index.js';
+import { SEASON, YEAR, can, clamp, command, everySecond, kept, lasting, news, remember, source, sum, touch } from './core.js';
+import { assign, build, cap, home, join, leave } from './town.js';
+import { cost, learn } from './research.js';
+import { roll, weighted } from './rng.js';
+import { ask } from './ask.js';
+
+/* ---------- what an answer or a reward does, as data, so that it can also be told ---------- */
+// { good, add } · { people } · { ideas } · { tech } · { key, by, for, why } (for: seconds; none: for good) · { flag, not } · { lean, by } · { trust: 'met' | id, by } · { say } · { call: name, … } (see `acts`)
+export const acts = {};         // other parts of the rules add what they can do: acts.raid = { do: (s, e) => …, says: (s, e) => 'text' }
+export function apply(s, effects) {
+    const T = home(s); for (const e of effects || []) {
+        if (e.good) T.goods[e.good] = clamp((T.goods[e.good] || 0) + e.add, 0, Math.max(cap(s, T, e.good), T.goods[e.good] || 0)); else if (e.people) e.people > 0 ? join(s, T, e.people, e.why) : leave(s, T, -e.people, e.why || 'Lost'); else if (e.ideas) s.tech.spare = (s.tech.spare || 0) + e.ideas; else if (e.tech) learn(s, e.tech, e.why); else if (e.key) e.for ? lasting(s, e.key, e.by, e.for, e.why) : s.lasting.push({ key: e.key, by: e.by, why: e.why });
+        else if (e.flag) s.flags[e.flag] = !e.not; else if (e.lean) s.lean[e.lean] = (s.lean[e.lean] || 0) + e.by; else if (e.trust) for (const p of s.peoples) if (p.met && (e.trust === 'met' || p.id === e.trust)) p.memory.push({ by: e.by, why: e.why || 'What you did', t: s.t }); if (e.say) remember(s, e.say, e.icon); if (e.call) acts[e.call]?.do(s, e);
+    } touch(s);
+}
+source(s => s.lasting);
+const NAMES = { spirits: 'spirits', grow: 'growth', ideas: 'ideas', store: 'storage', cost: 'building costs', buildtime: 'building time', strength: 'strength', carriers: 'traders', trust: 'trust', eat: 'food eaten', cold: 'winter fires', winterfood: 'winter food', guard: 'safety', health: 'health', crews: 'building crews' }, POINTS = new Set(['spirits', 'guard', 'health', 'carriers', 'crews', 'trust', 'reach', 'ships', 'homes', 'laws', 'envoys', 'scouts']);
+export const keyName = key => { const [a, b] = key.split(/[.@]/); if (b && BUILDS[b]) return key.startsWith('slots') ? `room to work: ${BUILDS[b].name}` : `${BUILDS[b].name}`; if (b && GOODS[b]) return key.startsWith('store') ? `room for ${GOODS[b].name.toLowerCase()}` : GOODS[b].name.toLowerCase(); return NAMES[key] || KEYNAMES[key] || key; };
+export const KEYNAMES = {};     // other parts add names for their own keys
+export const amount = (key, by) => POINTS.has(key) || /^(slots|limit|homes)/.test(key) ? `${by > 0 ? '+' : '−'}${Math.abs(by)}` : `${by > 0 ? '+' : '−'}${Math.round(Math.abs(by) * 100)}%`;
+// Every effect in plain words: [{ text, good: true | false | null }].
+export const tell = (s, effects) => (effects || []).map(e => {
+    if (e.good) return { text: `${e.add > 0 ? '+' : '−'}${Math.abs(Math.round(e.add))} ${GOODS[e.good].name.toLowerCase()}`, good: e.add > 0 }; if (e.people) return { text: `${e.people > 0 ? '+' : '−'}${Math.abs(e.people)} ${Math.abs(e.people) === 1 ? 'person' : 'people'}`, good: e.people > 0 }; if (e.ideas) return { text: `+${e.ideas} ideas`, good: true }; if (e.tech) return { text: `Learn ${TECHS[e.tech].name}`, good: true };
+    if (e.key) { const bad = /^(cost|buildtime|eat|cold|use|upkeep|risk|unrest)/.test(e.key) ? e.by > 0 : e.by < 0; return { text: `${amount(e.key, e.by)} ${keyName(e.key)}${e.for ? ` for ${e.for >= YEAR ? `${Math.round(e.for / YEAR * 2) / 2} ${e.for >= YEAR * 1.5 ? 'years' : 'year'}` : 'a season or so'}` : ''}`, good: !bad }; } if (e.trust) return { text: `${e.by > 0 ? '+' : '−'}${Math.abs(e.by)} trust ${e.trust === 'met' ? 'with everyone you know' : `with ${s.peoples.find(p => p.id === e.trust)?.name || 'them'}`}`, good: e.by > 0 }; if (e.call) { const t = acts[e.call]?.says?.(s, e); return t ? { text: t, good: e.nice ?? null } : null; } return null;
+}).filter(Boolean);
+
+/* ---------- chapters and goals ---------- */
+
+export const chapters = s => CHAPTERS[s.age], chapter = s => chapters(s)[s.story.chapter] || null;
+export const goalState = (s, g) => { const [have, want] = g.is(s, ask(s)); return { ...g, have: Math.min(have, want), want, done: !!s.story.goals[g.id] || have >= want }; };
+// Every goal of the chapter we are in, and which of them count right now (some wait for another).
+const counts = (s, g) => (!g.after || s.story.goals[g.after]) && (!g.if || g.if(s, ask(s)));
+export const goals = s => (chapter(s)?.goals || []).filter(g => counts(s, g)).map(g => goalState(s, g));
+export const openThings = s => { const c = chapters(s), out = new Set(); for (let a = 1; a < s.age; a++) for (const ch of CHAPTERS[a]) for (const x of ch.opens || []) out.add(x); for (let i = 0; i <= Math.min(s.story.chapter, c.length - 1); i++) for (const x of c[i].opens || []) out.add(x); return out; };
+export const opened = kept(openThings);
+everySecond(40, s => {
+    if (s.t % 2) return; const c = chapter(s); if (!c) return;
+    for (const g of c.goals) { if (s.story.goals[g.id] || !counts(s, g)) continue; const [have, want] = g.is(s, ask(s)); if (have >= want) { s.story.goals[g.id] = s.t; apply(s, g.pay); news(s, { type: 'goal', goal: g.id, text: g.text, pay: tell(s, g.pay) }); touch(s); } }
+    if (c.starts && !s.story.seen[c.starts] && !s.story.event) return happen(s, c.starts);
+    if (c.goals.every(g => g.extra || s.story.goals[g.id] || !counts(s, g) && !g.after)) { apply(s, c.pay); if (c.done) remember(s, typeof c.done === 'function' ? c.done(s) : c.done, 'chapter'); news(s, { type: 'chapter', chapter: c.id, name: c.name, pay: tell(s, c.pay) }); s.story.chapter++; const n = chapter(s); if (n) news(s, { type: 'nextchapter', chapter: n.id, name: n.name }); touch(s); }
+});
+
+/* ---------- things that happen ---------- */
+
+const fits = (s, e) => (!e.once || !s.story.seen[e.id]) && (!s.story.seen[e.id] || s.t - s.story.seen[e.id] > (e.again || YEAR * 6)) && (!e.chapter || (s.story.chapter >= e.chapter[0] && s.story.chapter <= (e.chapter[1] ?? 99))) && (!e.when || e.when(s, ask(s)));
+export const showing = s => s.story.event ? { ...EVENTS[s.story.event.id], ...s.story.event } : null;
+export function happen(s, id, data = {}) { if (s.story.event) { s.story.line.push({ id, data }); return; } s.story.event = { id, data, t: s.t }; s.story.seen[id] = s.t; news(s, { type: 'event', event: id }); touch(s); }
+export const answers = s => { const e = showing(s); return e ? e.picks.map((p, i) => { const data = e.data || {}, does = typeof p.does === 'function' ? p.does(s, data, ask(s)) : p.does || [], short = does.filter(x => x.good && x.add < 0 && (home(s).goods[x.good] || 0) < -x.add).map(x => ({ text: `You need ${-x.add} ${GOODS[x.good].name.toLowerCase()}, and have ${Math.floor(home(s).goods[x.good] || 0)}.` })), why = [...short, ...(p.can?.(s, data, ask(s)) || [])]; return { i, label: typeof p.label === 'function' ? p.label(s, data, ask(s)) : p.label, note: typeof p.note === 'function' ? p.note(s, data, ask(s)) : p.note, tells: tell(s, does), chance: p.chance, why, ok: !why.length }; }) : []; };
+command('answer', {
+    can: (s, c) => { const a = answers(s)[c.pick]; return a ? a.why : [{ text: 'Nothing is being asked.' }]; },
+    act: (s, c) => { const e = showing(s), p = e.picks[c.pick], data = e.data || {}; apply(s, typeof p.does === 'function' ? p.does(s, data, ask(s)) : p.does); for (const k in p.lean || {}) s.lean[k] = (s.lean[k] || 0) + p.lean[k]; let then = p.then; if (p.chance) { const won = roll(s) < (typeof p.chance === 'function' ? p.chance(s, data) : p.chance); then = won ? p.win : p.lose; } if (then?.does) apply(s, typeof then.does === 'function' ? then.does(s, data) : then.does); if (p.later) s.story.later.push({ at: s.t + p.later.after, id: p.later.event, data: { ...data, ...p.later.data } }); if (p.do) p.do(s, data); const text = typeof then === 'string' ? then : typeof then?.text === 'function' ? then.text(s, data) : then?.text; if (text) news(s, { type: 'after', text, tells: then?.does ? tell(s, typeof then.does === 'function' ? then.does(s, data) : then.does) : [] }); s.story.event = null; s.story.next = s.t + gap(s); const n = s.story.line.shift(); if (n) happen(s, n.id, n.data); return text; }
+});
+const gap = s => (AGES[s.age - 1].gap || 95) * (.75 + roll(s) * .5);
+everySecond(50, s => {
+    if (s.story.event || s.trial?.on && s.trial.quiet) return; const due = s.story.later.findIndex(l => l.at <= s.t); if (due >= 0) { const [l] = s.story.later.splice(due, 1); if (EVENTS[l.id]) return happen(s, l.id, l.data); }
+    if (s.t < s.story.next || s.over) return; const list = Object.values(EVENTS).filter(e => !e.only && (e.ages ? e.ages[0] <= s.age && s.age <= e.ages[1] : e.age === s.age) && fits(s, e)); if (!list.length) { s.story.next = s.t + 40; return; } const e = weighted(s, list, x => (typeof x.weight === 'function' ? x.weight(s, ask(s)) : x.weight ?? 1) * (s.story.seen[x.id] ? .3 : 1)); happen(s, e.id, e.data?.(s, ask(s)) || {});
+});
+
+/* ---------- the turn to the next age ---------- */
+
+export const learnedIn = (s, age) => Object.keys(s.tech.done).filter(id => TECHS[id].age === age).length;
+// What still stands between the people and the next age: a list of { text, have, want, done, show }.
+export const turnNeeds = s => { const A = AGES[s.age - 1], n = learnedIn(s, s.age), k = Math.min(s.story.chapter, CHAPTERS[s.age].length); return [{ text: 'Finish the chapters of this age', have: k, want: CHAPTERS[s.age].length, done: k >= CHAPTERS[s.age].length, show: { tab: 'story' } }, { text: 'Ideas learned in this age', have: Math.min(n, A.ideas), want: A.ideas, done: n >= A.ideas, show: { tab: 'research' } }, ...A.keys.map(id => ({ text: TECHS[id].name, have: +!!s.tech.done[id], want: 1, done: !!s.tech.done[id], show: { tech: id } }))]; };
+export const traditions = s => { const order = Object.keys(LEANINGS).sort((a, b) => (s.lean[b] || 0) - (s.lean[a] || 0)); return order.slice(0, 3).flatMap(l => TRADITIONS.filter(t => t.age === s.age && t.lean === l && !s.traditions.includes(t.id)).slice(0, 1)); };
+command('turn', {
+    can: (s, c) => [...turnNeeds(s).filter(n => !n.done).map(n => ({ text: n.want > 1 ? `${n.text}: ${n.have} of ${n.want}.` : `You still need ${n.text}.`, show: n.show })), s.age >= 8 ? { text: 'This is the last age.' } : null, c.tradition || !traditions(s).length ? null : { text: 'Choose what your people are known for.' }],
+    act: (s, c) => { const from = s.age, T = home(s); if (c.tradition) { s.traditions.push(c.tradition); remember(s, TRADITIONS.find(t => t.id === c.tradition).story, 'tradition'); } s.age++; s.story.chapter = 0; s.story.turned[s.age] = s.t; const old = { ...T.goods };
+        for (const g in GOODS) if (GOODS[g].ages[1] === from) { const [to, k] = GOODS[g].into || []; if (to) for (const t of s.towns) t.goods[to] = (t.goods[to] || 0) + (t.goods[g] || 0) * k; for (const t of s.towns) t.goods[g] = 0; }
+        for (const p of T.places) if (p.hidden && p.hidden <= s.age) p.hidden = 0; for (const g of goodsOf(s.age)) { T.goods[g] = Math.max(T.goods[g] || 0, AGES[s.age - 1].start?.[g] || 0); } for (const f of turning) f(s, from); touch(s); for (const g of goodsOf(s.age)) T.goods[g] = Math.min(T.goods[g], Math.max(cap(s, T, g), AGES[s.age - 1].start?.[g] || 0)); s.story.next = s.t + 70; remember(s, AGES[s.age - 1].dawn, 'age'); news(s, { type: 'age', age: s.age, old }); assign(s, T); }
+});
+export const turning = [];      // other parts of the rules that have something to do when an age turns: fn(s, from)
+source(s => s.traditions.flatMap(id => { const t = TRADITIONS.find(x => x.id === id); return t ? t.does.map(([key, by]) => ({ key, by, why: t.name })) : []; }));
+void SEASON; void can; void sum; void build; void cost; void inAge;
