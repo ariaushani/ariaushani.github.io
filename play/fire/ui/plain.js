@@ -9,7 +9,7 @@ import { attr, button, count, each, icon, listed, lower, make, num, reasons, ref
 
 const many = n => /(s|people|wheat|sheep)$/i.test(n) ? n : /(ch|sh|x)$/.test(n) ? `${n}es` : /[^aeou]y$/.test(n) ? `${n.slice(0, -1)}ies` : `${n}s`;
 // The names of what a line or a kind stands for now: 'farm' → 'gardens and wheat fields'.
-export function called(what, age = 8) { const one = b => b.unique ? `the ${lower(b.name)}` : lower(many(b.name)); if (BUILDS[what]) return one(BUILDS[what]); const all = Object.values(BUILDS).filter(b => b.line === what && b.age <= age && !b.wonder); if (what === 'wonder') return 'wonders'; const near = all.filter(b => b.age === age || b.wild), from = near.length ? near : all; return from.length ? listed([...new Set(from.map(one))].slice(0, 3)) : what; }
+export function called(what, age = 8) { const one = b => b.unique ? `the ${lower(b.name)}` : lower(many(b.name)); if (BUILDS[what]) return one(BUILDS[what]); const all = Object.values(BUILDS).filter(b => b.line === what && b.age <= age && !b.wonder); if (what === 'wonder') return 'wonders'; const near = all.filter(b => b.age === age || b.wild), from = near.length ? near : all.length ? all : Object.values(BUILDS).filter(b => b.line === what && !b.wonder).slice(0, 1); return from.length ? listed([...new Set(from.map(one))].slice(0, 3)) : what; }
 const pts = (one, more = `${one}s`) => by => `${signed(by)} ${Math.abs(by) === 1 ? one : more}`, pc = words => by => `${share(by)} ${words}`;
 // Written for the sign in front: '+15% wood', '−25% wood for winter fires'. The second value is true when less of it is better.
 const SAYS = {
