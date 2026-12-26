@@ -1,6 +1,6 @@
 // One people beside us through the first two ages: it grows as we grow, races us for the great works, and remembers. What it says and asks is in data/rival.js.
 //   s.rival   { id, people: as many as they are, in our own workers, luck: how good this year is for them, race: { from, need } while both build a great work, won: { age: 'us' | 'them' } }
-import { BUILDS, EVENTS, OPENS, PEOPLE, TECHS } from '../data/index.js';
+import { BUILDS, EVENTS, OPENS, TECHS } from '../data/index.js';
 import { RIVAL, events as TALES } from '../data/rival.js';
 import { YEAR, clamp, everySecond, news, remember, touch } from './core.js';
 import { acts, fits, happen, inTrial, turning } from './story.js';
@@ -14,8 +14,8 @@ import { roll } from './rng.js';
 
 // Who it is: the people that settled nearest to us. A saved game from before there was a rival gets one here.
 export function rival(s) { if (!s.rival) { const p = s.peoples[0]; if (!p) return null; s.rival = { id: p.id, people: Math.max(7, home(s).people * .95), luck: 1, race: null, won: {} }; } const p = personOf(s, s.rival.id); return p?.alive ? p : null; }
-// What the page shows: who, how many, and how far the great works are. Null before anyone has seen their smoke, and after the second age.
-export function standings(s) { const r = s.rival, p = r && RIVAL[s.age] ? rival(s) : null; if (!p || !s.story.seen.r_smoke && !p.met) return null; const k = PEOPLE[s.age - 1]; return { p, theirs: Math.round(r.people) * k, ours: home(s).people * k, race: r.race ? { theirs: clamp((s.t - r.race.from) / r.race.need, 0, .99), ours: ourWork(s) } : null, won: r.won[s.age] || r.won[s.age - 1] }; }
+// What the page shows: who, how many (counted as our own are at the top of the page), and how far the great works are. Null before anyone has seen their smoke, and after the second age.
+export function standings(s) { const r = s.rival, p = r && RIVAL[s.age] ? rival(s) : null; if (!p || !s.story.seen.r_smoke && !p.met) return null; return { p, theirs: Math.round(r.people), ours: home(s).people, race: r.race ? { theirs: clamp((s.t - r.race.from) / r.race.need, 0, .99), ours: ourWork(s) } : null, won: r.won[s.age] || r.won[s.age - 1] }; }
 const greats = s => Object.keys(BUILDS).filter(id => BUILDS[id].line === 'wonder' && BUILDS[id].age === s.age);
 // How far our own great work is: knowing how, having what it takes, building it.
 function ourWork(s) {
@@ -31,7 +31,7 @@ acts.race = { do: (s, e) => { if (!s.rival) return; s.rival.race = { from: s.t, 
 
 /* ---------- how they grow ---------- */
 
-aftermath.push((s, D, ready) => { const r = s.rival, p = r && rival(s); if (!p || !standings(s) || roll(s) < .35) return; const n = 1 + (roll(s) < .4 ? 1 : 0); r.people = Math.max(4, r.people - n); if (ready) news(s, { type: 'tale', icon: 'peoples', text: `${D.name[0].toUpperCase()}${D.name.slice(1)} did not spare the ${p.name} either: ${n * PEOPLE[s.age - 1]} fewer.`, long: true }); });
+aftermath.push((s, D, ready) => { const r = s.rival, p = r && rival(s); if (!p || !standings(s) || roll(s) < .35) return; const n = 1 + (roll(s) < .4 ? 1 : 0); r.people = Math.max(4, r.people - n); if (ready) news(s, { type: 'tale', icon: 'peoples', text: `${D.name[0].toUpperCase()}${D.name.slice(1)} did not spare the ${p.name} either: ${n} fewer.`, long: true }); });
 // Something they know and we could learn next.
 questions.lesson = s => { const id = choices(s).filter(id => TECHS[id].age === s.age && !TECHS[id].not && s.tech.now !== id).sort((a, b) => TECHS[a].cost - TECHS[b].cost)[1]; return id ? { tech: id, name: TECHS[id].name } : null; };
 everySecond(47, s => {

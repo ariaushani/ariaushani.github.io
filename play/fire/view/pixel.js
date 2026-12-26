@@ -95,7 +95,7 @@ void main() {
     else if (r > .965) k -= .07;
     if (part == 10.) { float f = hash(vec2(cell.x, cell.y - floor(uTime * 11.))); if (f < vUv.y * 1.5 - .42) discard; k = f > .78 ? .35 : f < .25 ? -.25 : 0.; c = mix(c, c * vec3(1.1, .55, .4), clamp(vUv.y * 1.3 - .25, 0., 1.)); } // flames tear apart as they rise
     k = floor(k * 9. + .5) / 9.; c *= 1. + k; if (part == 0. && vLit > -1.5 && n.y < .5 && m != 11 && m != 12 && glow < .1) { float low = vOwn.y + (noise(vec2(vOwn.x + vOwn.z, vOwn.y) * 6. + vSeed) - .5) * .22; if (low < .16) c = mix(c, vec3(.20, .14, .08), low < .07 ? .42 : .24); } // earth splashes up on whatever stands on it
-    if (uSnow > 0. && part != 10. && face.y > .35 && glow < .1 && vLit > -1.5) { float s = smoothstep(.0, .5, uSnow + (noise(vAt.xz * 3.1) - .5) * .5 + (r - .5) * (m == 11 ? .05 : .12) - (1. - face.y) * .4); c = mix(c, vec3(.80, .86, .95), step(.5, s)); }
+    if (uSnow > 0. && part != 10. && face.y > .35 && glow < .1 && vLit > -1.5) { float s = smoothstep(.0, .5, uSnow + (noise(vAt.xz * 3.1) - .5) * .5 + (r - .5) * (m == 11 ? .05 : .12) - (1. - face.y) * (m == 11 ? .5 : 1.9)); c = mix(c, vec3(.80, .86, .95), step(.5, s)); }
     // A thing being built rises out of its scaffold, with a bright line where the work is.
     if (vBuilt != 1.) { float top = vBuilt < 0. ? -vBuilt : vBuilt < 1. ? vBuilt * 2.6 : vBuilt - 1., over = vOwn.y - top - (hash(floor(vOwn.xz * 6.)) - .5) * .25; if (vBuilt > 1. ? over < 0. : over > 0.) discard; if (abs(vOwn.y - top) < .12) c = mix(c, vec3(.9, .6, .25), .5); }
     vec3 o = lit(c, vAt, n, glow, m == 11 ? 1.4 : bend > .004 ? .55 : 0.); if (uGhost > 0.) { if (bayer(gl_FragCoord.xy) > (uGhost > 1.5 ? .0 : .34)) discard; o = mix(o, uGhostColor, uGhost > 1.5 ? .7 : .42); }
