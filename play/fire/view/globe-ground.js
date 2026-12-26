@@ -111,8 +111,8 @@ void main() {
                 float wide = clamp(dotR / R * 4096. / (2. * PI) * .62, .30, 1.15); if (shape.b * 2.55 < wide + .12 && uLod < 2.4) col = snow ? vec3(.50, .64, .78) : mix(vec3(.10, .28, .38), vec3(.16, .38, .46), step(.6, w2));
                 col *= .22 + 1.06 * stair(shade, 5., .75); col = max(vec3(0.), mix(vec3(dot(col, vec3(.3, .55, .15))), col, 1.18));
             }
-            // Night, with the last light in a warm band.
-            float L = stair(light, 6., .9); vec3 dark = mix(vec3(.165, .215, .40), vec3(.21, .26, .43), uNear); col *= mix(dark, vec3(1.12, 1.07, 1.), L); col += col * vec3(.55, .16, -.12) * stair(max(0., 1. - abs(light - .42) * 3.2), 4., .9);
+            // Night, with the last light in a warm band. From close by it is a bright moon, for the map must be read at any hour.
+            float L = stair(light, 6., .9); vec3 dark = mix(vec3(.165, .215, .40), vec3(.44, .50, .72), uNear); col *= mix(dark, vec3(1.12, 1.07, 1.), L); col += col * vec3(.55, .16, -.12) * stair(max(0., 1. - abs(light - .42) * 3.2), 4., .9);
             // Borders: everybody's own colour along the inside of the edge, one solid line and a few thinner ones.
             if (uNear > -1.) {
                 float edge = 0., band = 0., seenEdge = 0.; float me = own; vec2 m2 = mx * 1.; if (land) {

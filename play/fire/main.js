@@ -32,7 +32,7 @@ const app = {
     set(name, v) { settings[name] = v; try { localStorage.setItem('first-fire-settings', JSON.stringify(settings)); } catch { /* a private window */ } if (name === 'quality' && px) { px.auto = v === 'auto'; px.setQuality?.(LEVEL()); size(); } apply(); },
     // Which picture is in front.
     // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
-    look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { app.picture = name; app.drawn = 0; app.views.town?.front?.(name === 'town'); v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
+    look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { app.picture = name; app.drawn = 0; app.views.town?.front?.(name === 'town'); v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
     get view() { return app.views[app.picture]; },
     pause(on = !app.paused) { app.paused = on; app.shell.refresh(true); }, pace(n) { app.speed = n; if (n > 1 && app.s) app.s.ui.fast = 1; app.paused = false; app.shell.refresh(true); },
     async keep() { if (!app.s || !app.slot) return false; const ok = await store.put(app.slot, app.s); app.kept = ok ? Date.now() : app.kept; app.unsafe = !ok; return ok; },
@@ -41,6 +41,9 @@ const app = {
     fresh: o => newGame(o),
     async leave() { await app.keep(); app.playing = false; app.picture = 'town'; app.views.town?.front?.(true); app.shell.end(); app.title.open(); }
 };
+// The maps of the globe take a moment. They are fetched quietly once a game has settled down; whoever is quicker is told what the wait is for.
+let early = 0; const fetchMaps = () => { if (!early++ && px) import('./view/globe-map.js').then(m => m.loadMap({ quality: px.quality })).catch(() => { early = 0; }); };
+function drawn(v) { let ok = false; v.ready?.then(() => { ok = true; }).catch(() => {}); setTimeout(() => { if (!ok && app.picture === 'world') app.shell.tell('Drawing the map of the world …', { icon: 'world' }); }, 500); }
 function apply() { document.body.dataset.words = settings.words; document.body.classList.toggle('still', app.still); app.sound?.set(settings.sound); }
 
 /* ---------- the clock ---------- */
@@ -54,7 +57,7 @@ function frame(now) {
     const v = app.view; if (v && (s || app.title.s)) try { v.frame(dt, s && app.playing ? s : app.title.s || s, { paused: !runs }); } catch (e) { if (!v.broke) { v.broke = true; console.error(e); } }
     // The pictures share one camera, so a view hears what the page covers only once it has drawn a picture of its own.
     if (v && !app.drawn) { app.drawn = 1; app.shell.measure(); }
-    if (app.playing) { app.shell.frame(dt); tick += dt; if (tick > .25) { tick = 0; app.shell.refresh(); } saved += dt; if (saved > 20) { saved = 0; app.keep(); } }
+    if (app.playing) { app.shell.frame(dt); tick += dt; if (tick > .25) { tick = 0; app.shell.refresh(); } saved += dt; if (saved > 20) { saved = 0; app.keep(); fetchMaps(); } }
 }
 
 /* ---------- the start ---------- */

@@ -46,9 +46,12 @@ const GROWS = [
 const ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 // → { shape, paint, grow, lands, coarse, … }: textures, and a small map (512 × 256) for finding ways over land and water.
-export async function loadMap({ quality = 2, tell = () => {} } = {}) {
-    const [coast, high, deep, cover, farm, green, snow, rivers] = await Promise.all(['coast', 'height', 'depth', 'cover', 'farm', 'green', 'snow', 'rivers'].map(n => unzip(`globe-${n}.gz`))); tell(.4);
-    const W = 4096, H = 2048; await untell(high, W, H); await untell(deep, 1024, 512); await untell(cover, 2048, 1024); await untell(green, 1024, 512); await untell(snow, 1024, 512); tell(.6);
+const maps = {};
+// The maps are made once for each quality. Asked for early, they are there when the globe is first opened.
+export const loadMap = ({ quality = 2 } = {}) => maps[quality] ||= make(quality).catch(e => { delete maps[quality]; throw e; });
+async function make(quality) {
+    const [coast, high, deep, cover, farm, green, snow, rivers] = await Promise.all(['coast', 'height', 'depth', 'cover', 'farm', 'green', 'snow', 'rivers'].map(n => unzip(`globe-${n}.gz`)));
+    const W = 4096, H = 2048; await untell(high, W, H); await untell(deep, 1024, 512); await untell(cover, 2048, 1024); await untell(green, 1024, 512); await untell(snow, 1024, 512);
     // Shape: how much of the dot is land, height (0–96 under water, 97–255 over it), how far to a river (0 to 2.5 dots), how much lower than what is round it.
     const w = quality > 0 ? W : W / 2, h = w / 2, step = W / w, shape = new Uint8Array(w * h * 4), wet = (x, y) => { const c = coast[y * (W / 2) + (x >> 1)]; return x & 1 ? c & 15 : c >> 4; };
     for (let y = 0; y < h; y++) {
@@ -62,7 +65,7 @@ export async function loadMap({ quality = 2, tell = () => {} } = {}) {
     }
     // Valleys darker, ridges lighter: how a dot stands against the ground a few dots away.
     const G = 3 * (w / 2048 | 0 || 1); for (let y = G; y < h - G; y++) { for (let x = G; x < w - G; x++) { const q = (y * w + x) * 4 + 1; if (shape[q] < 98) continue; const n = shape[q] * 4 - shape[q - G * 4] - shape[q + G * 4] - shape[q - G * w * 4] - shape[q + G * w * 4]; shape[q + 2] = max(0, min(255, 128 + n * 1.6)); } if ((y & 255) === 255) await breathe(); }
-    stampRivers(rivers, shape, w, h); tell(.8);
+    stampRivers(rivers, shape, w, h);
     const pw = 2048, ph = 1024, paint = new Uint8Array(pw * ph * 4), grow = new Uint8Array(pw * ph * 4);
     for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
         const q = y * pw + x, k = q * 4, s = (y >> 1) * 1024 + (x >> 1), r = min(511, (y >> 1) + (y & 1)) * 1024 + ((x >> 1) + (x & 1) & 1023), g = (green[s] + green[r]) / 30, G = GROWS[ORDER[cover[q]] ?? 0], t = max(0, min(1, g * 1.35 - .2));
@@ -73,7 +76,7 @@ export async function loadMap({ quality = 2, tell = () => {} } = {}) {
     // The small map: 0 water, 1 land, 2 both (a coast, a strait); and how hard the ground is to walk.
     const cw = 512, ch = 256, kind = new Uint8Array(cw * ch), hard = new Uint8Array(cw * ch);
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let n = 0, wetter = 0, up = 0; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const c = wet(x * 8 + i, y * 8 + j); if (c > 7) { n++; up += high[(y * 8 + j) * W + x * 8 + i]; } else wetter++; } const q = y * cw + x, c = cover[(y * 4 + 2) * pw + x * 4 + 2]; kind[q] = n > 57 ? 1 : n < 7 ? 0 : 2; const m = n ? up / n / 60 : 0; hard[q] = min(40, 4 + m * m * 60 + (c === 7 || c === 11 ? 4 : 0) + (c === 2 ? 5 : 0) + (c === 10 ? 20 : 0)); }
-    tell(1);
+   
     return {
         shape: picture(shape, w, h, THREE.RGBAFormat, { mips: true }), paint: picture(paint, pw, ph, THREE.RGBAFormat, { mips: true }), grow: picture(grow, pw, ph, THREE.RGBAFormat, { mips: true }), coarse: { w: cw, h: ch, kind, hard }, w,
         // Is there land at this place? For tapping.

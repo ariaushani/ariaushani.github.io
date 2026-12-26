@@ -6,7 +6,7 @@ import { MID } from './land.js';
 import { assign, home, newTown } from './town.js';
 import './research.js'; import './story.js'; import './laws.js'; import './world.js'; import './trade.js'; import './peoples.js'; import './war.js'; import './space.js';
 import { startWorld } from './world.js';
-introduce(TECHS, BUILDS);
+introduce(TECHS);
 export const VERSION = 1;
 // pace: 1 is the full game; .5 is a quick one.
 export function newGame({ seed = 1, name = 'Emberfall', colour = '#4fb3ff', land = 0, site, pace = 1 } = {}) {

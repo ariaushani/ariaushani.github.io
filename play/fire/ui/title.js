@@ -20,7 +20,9 @@ export function createTitle(app) {
     const root = $('title'), title = { s: null };
     // Behind the title: the camp of the last game, or a first evening by the fire.
     title.s = newGame({ seed: 4 });
-    const page = (cls, ...inside) => { root.replaceChildren(make('div', cls, ...inside)); root.scrollTop = 0; root.querySelector('h1, h2')?.focus?.({ preventScroll: true }); };
+    // The dark behind the words begins where the words begin, however the town behind them looks (snow is white).
+    const shade = () => { const f = root.querySelector('.front'); if (f) f.style.setProperty('--from', `${Math.round(f.firstElementChild.getBoundingClientRect().top - f.getBoundingClientRect().top)}px`); }; addEventListener('resize', shade); document.fonts?.ready.then(shade);
+    const page = (cls, ...inside) => { root.replaceChildren(make('div', cls, ...inside)); root.scrollTop = 0; shade(); root.querySelector('h1, h2')?.focus?.({ preventScroll: true }); };
     const head = (tag, words) => { const h = make(tag, '', words); h.tabIndex = -1; return h; };
     async function resume(slot) { const r = await app.store.get(slot).catch(() => ({ why: 'This game cannot be read.' })); if (r.s) app.start(r.s, slot, false); else problem(r.why, slot); }
     function problem(why, slot) { app.ask({ title: 'This game cannot be opened', text: `${why} You can keep it, or clear its place.`, yes: 'Keep it', no: 'Clear it' }).then(async keep => { if (!keep && slot) await app.store.drop(slot); title.open(); }); }
