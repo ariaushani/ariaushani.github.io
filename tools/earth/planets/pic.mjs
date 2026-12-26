@@ -1,0 +1,2 @@
+import { writeFileSync } from 'node:fs'; const { makePlanet } = await import('/home/user/ariaushani.github.io/play/earth/planets.js'), [id, seed] = process.argv.slice(2), { look } = await makePlanet(id, +seed, () => {}, { size: 2048 }); const d = look.day.data, c = look.coast.data, o = Buffer.alloc(2048 * 1024 * 3);
+for (let i = 0; i < 2048 * 1024; i++) { const k = (i >> 11) * 2 * 4096 + (i & 2047) * 2, wet = c[k] < 128; for (let q = 0; q < 3; q++) o[i * 3 + q] = wet ? [12, 34, 62][q] : d[i * 4 + q]; } writeFileSync('out/p.raw', o);

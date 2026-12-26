@@ -1,0 +1,2 @@
+const E = '/home/user/ariaushani.github.io/play/earth/', { makeLand } = await import(E + 'planets-land.js'), { planOf, rootOf } = await import(E + 'planets.js'), s = rootOf('islands', 1), L = await makeLand(planOf('islands', s), s, async () => {}); let n = 0;
+for (let i = 0; i < L.land.length && n < 8; i++) if (!L.land[i] && !(L.h[i] < 0)) { n++; console.log(i, L.h[i], L.F[i], 'off', L.offshore[i], 'push', L.push[i], 'rift', L.rift[i], 'basin', L.basin[i]); }

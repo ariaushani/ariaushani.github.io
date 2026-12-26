@@ -125,7 +125,7 @@ export function carve(w, land, lift, rain, h, rounds) {
         for (let i = 0; i < size; i++) if (!land[i]) { const x = i & M, r = i - x; if (land[r + (x + 1 & M)] || land[r + (x - 1 & M)] || land[i - w] || land[i + w]) rings[0].push(i); }
         for (let k = 0; k < rings.length; k++) {
             const q = rings[k]; if (!q) continue; rings[k] = null;
-            for (let e = 0; e < q.length; e++) { const c = q[e], g = cost[c]; if (floor(g / 5) !== k) continue; const x = c & M, r = c - x, y = r / w, f = max(flat[y], .05); for (let j = -1; j <= 1; j++) { if (y + j < 0 || y + j >= rows) continue; for (let i = -1; i <= 1; i++) { const o = r + j * w + (x + i & M); if (!land[o]) continue; const v = max(g, h[o]) + sqrt(i * i * f * f + j * j) * (2 + 7 * speck(o, 5)); if (v < cost[o]) { cost[o] = v; to[o] = c; const s = floor(v / 5); if (s === k) q.push(o); else (rings[s] ||= []).push(o); } } } }
+            for (let e = 0; e < q.length; e++) { const c = q[e], g = cost[c]; if (floor(g / 5) !== k) continue; const x = c & M, r = c - x, y = r / w, f = max(flat[y], .05); for (let j = -1; j <= 1; j++) { if (y + j < 0 || y + j >= rows) continue; for (let i = -1; i <= 1; i++) { const o = r + j * w + (x + i & M); if (!land[o]) continue; const v = fround(max(g, h[o]) + sqrt(i * i * f * f + j * j) * (2 + 7 * speck(o, 5))); if (v < cost[o]) { cost[o] = v; to[o] = c; const s = floor(v / 5); if (s === k) q.push(o); else (rings[s] ||= []).push(o); } } } }
         }
     }
     const last = () => {                       // from the mouths up to the springs
