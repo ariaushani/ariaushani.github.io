@@ -10,12 +10,12 @@ import * as THREE from '../lib/three.js';
 import { BUILDS } from '../data/index.js';
 import { firsts, standin } from './firsts.js';
 import { models as age1 } from './models/age1.js'; import { models as age2 } from './models/age2.js'; import { models as age3 } from './models/age3.js'; import { models as age4 } from './models/age4.js'; import { models as age5 } from './models/age5.js'; import { models as age6 } from './models/age6.js'; import { models as age7 } from './models/age7.js'; import { models as age8 } from './models/age8.js';
-import { models as space } from './models/space.js'; import { models as nature } from './models/nature.js';
+import { models as space } from './models/space.js'; import { models as rockets } from './models/rocket.js'; import { models as nature } from './models/nature.js';
 import { models as folk } from './models/folk.js'; import { models as vehicles } from './models/vehicles.js'; import { models as extra } from './models/extra.js';
 import { kit } from './kit.js';
 
 // The one table: whoever comes first has the word. A new file of models needs one import above and its name here.
-const SETS = [nature, folk, vehicles, extra, age1, age2, age3, age4, age5, age6, age7, age8, space, firsts];
+const SETS = [nature, folk, vehicles, extra, age1, age2, age3, age4, age5, age6, age7, age8, space, rockets, firsts];
 
 export const has = name => SETS.some(m => m[name]);
 const made = new Map();

@@ -54,7 +54,8 @@ function hear() { const all = take(app.s); if (!all.length) return; try { app.vi
 function frame(now) {
     requestAnimationFrame(frame); const dt = Math.min(.1, Math.max(0, (now - before) / 1000)); before = now; const s = app.s; if (document.hidden) return;
     const runs = app.playing && !app.paused && !app.shell.busy; if (runs) { owed += dt * app.speed; for (let n = 0; owed >= 1 && n < 6; n++) { owed -= 1; try { step(s); } catch (e) { if (!broken++) { console.error(e); app.shell.tell('A rule of the game went wrong. The game goes on, and your last save is safe.', { icon: 'warn' }); } } if (s.story.event) { owed = 0; break; } } if (owed > 2) owed = 0; hear(); }
-    const v = app.view; if (v && (s || app.title.s)) try { v.frame(dt, s && app.playing ? s : app.title.s || s, { paused: !runs }); } catch (e) { if (!v.broke) { v.broke = true; console.error(e); } }
+    // The town stands still while a rocket flies, but the flight does not.
+    const v = app.view; if (v && (s || app.title.s)) try { v.frame(dt, s && app.playing ? s : app.title.s || s, { paused: app.flight && app.picture === 'flight' ? false : !runs }); } catch (e) { if (!v.broke) { v.broke = true; console.error(e); } }
     // What is in the air here: wind, birds, the river, and the engine of a flight.
     if (app.sound && settings.sound) { if (app.flight && app.picture === 'flight') app.sound.engine?.(app.flight); if ((heard += dt) > 1) { heard = 0; app.sound.air?.({ s: app.playing ? s : app.title.s, town: app.playing ? app.townId : 0, view: app.playing ? app.picture : 'title', paused: app.playing && !runs, speed: app.speed, time: app.picture === 'battle' ? app.view?.time : 0 }); } }
     // The pictures share one camera, so a view hears what the page covers only once it has drawn a picture of its own.

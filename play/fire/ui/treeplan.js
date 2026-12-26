@@ -2,7 +2,7 @@
 // Ideas stand in columns (what comes first is further left) and in five bands, one for each branch. Lines run in lanes between them and never through a box.
 export const BRANCHES = [['might', 'Might'], ['craft', 'Craft'], ['land', 'Land'], ['people', 'People'], ['mind', 'Mind']];
 // Which roll of the dice gives the clearest picture of each age (found by trying many; any other works as well).
-export const SEEDS = { 1: 150, 2: 324, 3: 1141, 4: 149 };
+export const SEEDS = { 1: 150, 2: 324, 3: 1141, 4: 149, 5: 264, 6: 219, 7: 93, 8: 206 };
 export const W = 156, H = 48, DY = 66, GAP = 16, TOP = 8, GUT = 30, GUEST = [140, 28];
 const LANE = 6, BAND = Object.fromEntries(BRANCHES.map(([id], i) => [id, i]));
 

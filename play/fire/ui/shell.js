@@ -2,7 +2,7 @@
 import { plain, told } from './plain.js';
 import { AGES, BUILDS, GOODS, OPENS, TECHS, WRITTEN, goodsOf } from '../data/index.js';
 import { SEASONS, season, year } from '../sim/core.js';
-import { build, buildTime, cap, crews, growth, homes, ideas, leadsTo, newest, place, rates, sites, slots, usable, working } from '../sim/town.js';
+import { build, buildTime, cap, crews, growth, homes, ideas, leadsTo, most, newest, place, rates, sites, slots, usable, working } from '../sim/town.js';
 import { chapter, opened } from '../sim/story.js';
 import { advice, bestOf, compass, howTo } from '../sim/advice.js';
 import { $, add, attr, button, each, fresh, goodIcon, icon, lower, make, mark, meter, num, panels, per, picture, show, signed, soon, span, style, text, uid } from './dom.js';
@@ -35,7 +35,7 @@ export function createShell(app) {
     function strips(s, T) {
         text(who, T.name || s.name); text(when, `${AGES[s.age - 1].name} · ${SEASONS[season(s)]}, year ${year(s)}`); const now = Math.floor(s.t / 60) % 4, part = s.t % 60 / 60; [...years.children].forEach((e, i) => style(e, '--k', i < now ? 1 : i === now ? part.toFixed(2) : 0));
         mark(stop, 'on', app.paused); if (stop.dataset.is !== String(app.paused)) { stop.dataset.is = app.paused; stop.replaceChildren(icon(app.paused ? 'play' : 'pause')); stop.setAttribute('aria-label', app.paused ? 'Go on' : 'Pause'); } text(pace.firstChild, `${app.speed}×`); attr(pace, 'aria-label', `Speed: ${{ 1: 'normal', 2: 'twice as fast', 4: 'four times as fast' }[app.speed]}. Change`); mark(strip, 'paused', app.paused);
-        const r = rates(s, T), room = homes(s, T), all = ['people']; if (s.age > 1 || s.story.chapter > 0) all.push('spirits'); if (goal(s, 'woods2')) all.push('ideas'); all.push(...goodsOf(s.age).filter(g => chipOn(s, T, g)));
+        const r = rates(s, T), beds = homes(s, T), room = Math.max(Math.min(beds, most(s, T)), Math.min(T.people, beds)), all = ['people']; if (s.age > 1 || s.story.chapter > 0) all.push('spirits'); if (goal(s, 'woods2')) all.push('ideas'); all.push(...goodsOf(s.age).filter(g => chipOn(s, T, g)));
         each(chips, all, g => g, chip, (c, g) => {
             let n, m, says, bad = false, good = false; if (g === 'people') { n = `${T.people} of ${room}`; m = 'people'; says = `People: ${T.people}, with room for ${room}.`; bad = T.people > room; } else if (g === 'spirits') { n = T.spirits; m = mood(T.spirits); says = `Spirits: ${T.spirits} of 100, ${mood(T.spirits)}.`; bad = T.spirits < 38; if (c.sad !== bad) { c.sad = bad; c.b.firstChild.replaceWith(icon(bad ? 'sad' : 'spirits')); } } else if (g === 'ideas') { const i = ideas(s).net; n = signed(i); m = 'ideas'; says = `Ideas: ${per(i)}.`; }
             else { const q = r[g], have = T.goods[g] || 0, top = cap(s, T, g), full = have >= top * .985; n = num(Math.floor(have)); m = full && q.net > 0 ? 'full' : signed(q.net); says = `${GOODS[g].name}: ${num(Math.floor(have))} of ${num(top)}, ${full && q.net > 0 ? 'the store is full' : per(q.net)}.`; bad = have < 1 && q.use > 0 || q.net < 0 && have / -q.net * 60 < 90; good = q.net > .05 && !full; }

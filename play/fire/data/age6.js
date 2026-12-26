@@ -3,7 +3,7 @@
 // The chain, one link at a time: oil → wares and coin (refinery) or power; machines → electronics → more wares; coin → uranium → a lot of power. The oil well needs no power, and the enrichment plant is fed with coin, so every first link can always be made again.
 // Flags set here: t6_might t6_trade t6_spirit t6_reason (the way through the standoff), t6_calm or t6_scar (how it ended), t6_over; t6_promise (never to be the first); t6_box and t6_box_goat, t6_box_seeds or t6_box_letter (what lies in the box that waits for people on two worlds); t6_cured (the old sickness is gone); t6_seat; t6_birds; t6_blue.
 export const age = {
-    name: 'Modern world', era: 'The Age of Two Blocs', ideas: 24, keys: ['microchip', 'chainreaction', 'firstmoon'], gap: 235, idea: 3, price: 4.2, start: { oil: 60, electronics: 20 },
+    name: 'Modern world', era: 'The Age of Two Blocs', ideas: 24, keys: ['microchip', 'chainreaction', 'firstmoon'], gap: 235, idea: 5.5, price: 4.2, start: { oil: 60, electronics: 20 },
     dawn: 'Forty years later there was a lamp in every window and a voice in every kitchen. The old fire was the smallest light in the city now. It was still the one that people showed their children.'
 };
 

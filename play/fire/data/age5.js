@@ -3,7 +3,7 @@
 // The chain, one link at a time: coal → steel → machines → wares, and coal → power → factories. The coal mine needs no power and no steel, so the first link can always be made again.
 // Flags set here: t5_war or t5_crash (which trial it was), t5_might t5_trade t5_spirit t5_reason (the way taken), t5_over; t5_talked t5_paid t5_soldiers (the first strike); t5_gas (the old fire burns on gas) or t5_keeper or t5_lamps (every lamp was lit from the old fire); t5_kids; t5_harsh; t5_half (everybody votes); t5_photo (the first photograph, with a goat); t5_keys (the day the keys were handed over); t5_pole; t5_canal (the cut between the seas).
 export const age = {
-    name: 'Industry', era: 'The Age of Steam', ideas: 24, keys: ['rails', 'dynamo', 'atoms'], gap: 235, idea: 3, price: 3, start: { food: 400, materials: 400, coin: 300, steel: 60 },
+    name: 'Industry', era: 'The Age of Steam', ideas: 24, keys: ['rails', 'dynamo', 'atoms'], gap: 235, idea: 4.4, price: 3, start: { food: 400, materials: 400, coin: 300, steel: 60 },
     dawn: 'Sixty years later the smoke stood over the town like a second town. In the square the old fire still burned, and people coming out of the mill at night stopped to warm their hands at it.'
 };
 
