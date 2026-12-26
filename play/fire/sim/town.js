@@ -2,6 +2,7 @@
 import { AGES, BUILDS, GOODS, goodsOf, inAge, nowGoods, PEOPLE } from '../data/index.js';
 import { SEASON, SEASONS, clamp, command, everySecond, kept, list, news, remember, season, span, sum, touch, winter } from './core.js';
 import { KIND, MID, N, land } from './land.js';
+import { BESIDE } from '../data/beside.js';
 
 export const town = (s, c) => s.towns[c?.town || 0], home = s => s.towns[0];
 export const place = (T, id) => T.places.find(p => p.id === id);
@@ -31,8 +32,8 @@ export const spotsFor = (s, T, kind) => T.places.filter(p => p.kind === BUILDS[k
 export function siteFor(s, T, kind) {
     if (BUILDS[kind].ring) return { x: MID, z: MID };
     const B = BUILDS[kind]; if (B.on) { const p = spotsFor(s, T, kind)[0]; return p ? { x: p.x, z: p.z } : null; }
-    const by = B.near && T.places.filter(p => !p.hidden && (p.kind === B.near.what || build(p).line === B.near.what)), hub = by?.length ? by[0] : { x: MID, z: MID }; let best = null, least = 1e9;
-    for (const path of [1, 0]) { const tight = crowded(T, B.size, path); for (let z = 2; z < N - 4; z++) for (let x = 2; x < N - 4; x++) { if (tight[z * N + x]) continue; const d = Math.hypot(x - hub.x, z - hub.z) * (by?.length ? 1.5 : 1) + Math.hypot(x - MID, z - MID) * .6; if (d >= least || d < 1.5 || siteProblem(s, T, kind, x, z, true)) continue; best = { x, z }; least = d; } if (best) break; }
+    const pull = pulls(T, kind), [w, d] = B.size; let best = null, least = 1e9;
+    for (const path of [1, 0]) { const tight = crowded(T, B.size, path); for (let z = 2; z < N - 4; z++) for (let x = 2; x < N - 4; x++) { if (tight[z * N + x]) continue; const far = Math.hypot(x - MID, z - MID); if (far < 1) continue; const cost = far - pull(x + w / 2, z + d / 2); if (cost >= least || siteProblem(s, T, kind, x, z, true)) continue; best = { x, z }; least = cost; } if (best) break; }
     return best;
 }
 // The corners where a building of this size would touch another, or with `path` 1 not leave a path's width to it.
@@ -80,7 +81,22 @@ export function lack(s, T, g, n) {
 
 /* ---------- what a place makes ---------- */
 
-export const nearBy = (T, p, N2) => { if (!N2) return 0; const [w, d] = build(p).size, n = T.places.filter(q => q !== p && working(q) && !q.hidden && (q.kind === N2.what || build(q).line === N2.what) && Math.hypot(q.x + build(q).size[0] / 2 - p.x - w / 2, q.z + build(q).size[1] / 2 - p.z - d / 2) <= N2.range).length; return Math.min(N2.max || 1, n) * N2.by; };
+// What stands beside a place and matters to it, for a place that is there or one that is only being looked at: [{ n, by, feel, name }], see data/beside.js.
+const RULES = new Map(), rulesOf = kind => { if (!RULES.has(kind)) RULES.set(kind, [BUILDS[kind].near, ...(BESIDE[BUILDS[kind].line] || [])].filter(Boolean).map(r => ({ max: 1, by: 0, feel: 0, ...r, what: [r.what || []].flat() }))); return RULES.get(kind); };
+const middle = p => { const [w, d] = build(p).size; return [p.x + w / 2, p.z + d / 2]; }, apart = (p, q) => { const [a, b] = middle(p), [c, d] = middle(q); return Math.hypot(a - c, b - d); }, likes = (r, q) => r.what.includes(q.kind) || r.what.includes(build(q).line), stands = q => working(q) && !q.hidden;
+// The water does not move, so it is looked for once: how far every corner is from it, up to a few steps.
+const WET = new WeakMap(), wet = (T, x, z, range) => { const L = land(T); let far = WET.get(L); if (!far) { WET.set(L, far = new Float32Array(N * N).fill(99)); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (L.kind[j * N + i] === KIND.water || L.kind[j * N + i] === KIND.deep) for (let b = Math.max(0, j - 6); b <= Math.min(N - 1, j + 6); b++) for (let a = Math.max(0, i - 6); a <= Math.min(N - 1, i + 6); a++) far[b * N + a] = Math.min(far[b * N + a], Math.hypot(a - i - .5, b - j - .5)); } return far[clamp(Math.round(z), 0, N - 1) * N + clamp(Math.round(x), 0, N - 1)] <= range; };
+const beside = (T, p, r) => r.water ? +wet(T, ...middle(p), r.range) : T.places.reduce((n, q) => n + (q !== p && stands(q) && likes(r, q) && apart(p, q) <= r.range ? 1 : 0), 0);
+export const neighbours = (T, p) => rulesOf(p.kind).map(r => { const n = Math.min(r.max, beside(T, p, r)); return { n, by: n * r.by, feel: n * r.feel, name: r.name }; }).filter(x => x.n);
+// What would change for those who are here already if this stood there: [{ place, by, feel }].
+export const nextTo = (T, p) => T.places.filter(q => q !== p && stands(q)).flatMap(q => rulesOf(q.kind).filter(r => likes(r, p) && apart(p, q) <= r.range && beside(T, q, r) < r.max).map(r => ({ place: q, by: r.by, feel: r.feel })));
+// The rules of a kind, for telling: what it likes, and who likes it.
+export const besideOf = kind => ({ own: rulesOf(kind), others: Object.entries(BESIDE).flatMap(([line, all]) => all.filter(r => [r.what || []].flat().some(w => w === kind || w === BUILDS[kind].line)).map(r => ({ line, by: r.by || 0, feel: r.feel || 0 }))) });
+// How far a building may move from the fire for the sake of its neighbours: worth(x, z) of its middle, in steps.
+function pulls(T, kind) {
+    const v = r => (r.by || 0) * 130 + (r.feel || 0) * 7, own = rulesOf(kind).map(r => ({ r, v: v(r), at: r.water ? [] : T.places.filter(q => stands(q) && likes(r, q)).map(middle) })), other = T.places.filter(stands).flatMap(q => rulesOf(q.kind).filter(r => likes(r, { kind }) && beside(T, q, r) < r.max).map(r => ({ v: v(r) * .7, range: r.range, at: middle(q) })));
+    return (x, z) => { let n = 0; for (const { r, v, at } of own) if (r.water) n += wet(T, x, z, r.range) ? v : 0; else { let k = 0; for (const [a, b] of at) if (Math.hypot(a - x, b - z) <= r.range && ++k >= r.max) break; n += k * v; } for (const o of other) if (Math.hypot(o.at[0] - x, o.at[1] - z) <= o.range) n += o.v; return n; };
+}
 export const slots = (s, p) => { const B = build(p); return B.slots ? Math.max(0, B.slots + Math.round(sum(s, `slots@${p.kind}`, `slots@${B.line}`))) : 0; };
 export const usable = (s, p) => working(p) && !p.hidden && !p.closed && (!build(p).needs || !!s.tech.done[build(p).needs]);
 // How well staffed and fed a building is, 0 to 1. One without workers always is.
@@ -89,7 +105,7 @@ const spiritK = T => .75 + T.spirits / 200;
 // Everything that decides what `p` gives with `n` people in it, a season: { makes: {good}, uses: {good}, ideas, why: [{ by, why }] }.
 export function output(s, T, p, n = p.work) {
     const B = build(p), out = { makes: {}, uses: {}, ideas: 0, why: [] }; if (!usable(s, p)) return out; const now = season(s);
-    const near = nearBy(T, p, B.near), keys = [`make@${p.kind}`, `make@${B.line}`]; let k = 1; if (near) { k += near; out.why.push({ by: near, why: `Close to ${BUILDS[B.near.what]?.name.toLowerCase() || B.near.name || B.near.what}` }); }
+    const keys = [`make@${p.kind}`, `make@${B.line}`]; let k = 1; for (const { by, name } of neighbours(T, p)) if (by) { k += by; out.why.push({ by, why: `${by > 0 ? 'Close' : 'Too close'} to ${name}` }); }
     for (const key of keys) for (const e of list(s, key)) { k += e.by; out.why.push(e); }
     for (const h of T.places) { const H = build(h).helps; if (H && usable(s, h) && H.what.some(w => w === p.kind || w === B.line)) { const by = helpNow(s, h); if (by > .001) { k += by; out.why.push({ by, why: build(h).name }); } } }
     let time = 1; if (B.seasons && T.body === 'earth') { time = B.seasons[now]; if (now === 3) time = Math.min(1, time + Math.max(0, sum(s, 'winterfood')) * (B.makes?.food ? 1 : 0)); if (Math.abs(time - 1) > .01) out.why.push({ by: time - 1, why: SEASONS[now], season: true }); }
@@ -123,14 +139,15 @@ export const homes = kept((s, T) => T.places.reduce((n, p) => n + (working(p) &&
 export const most = kept((s, T) => Math.round(T.places.reduce((n, p) => Math.max(n, working(p) ? build(p).gathers || 0 : 0), 0) + sum(s, 'gathers')));
 export const total = kept((s, T, key) => T.places.reduce((n, p) => n + (usable(s, p) && build(p)[key] ? build(p)[key] * (build(p).slots ? p.work / slots(s, p) : 1) : 0), sum(s, key)));
 // Ideas a season, with where they come from.
-export const ideas = kept(s => { const parts = []; let raw = 0; for (const T of s.towns) for (const p of T.places) { const i = output(s, T, p).ideas; if (i) { const o = parts.find(q => q.why === build(p).name); o ? o.by += i : parts.push({ why: build(p).name, by: i, show: { kind: p.kind } }); raw += i; } } for (const T of s.towns) { const i = Math.min(free(T), T.people * .4) * (s.age > 2 ? .25 : .1); if (i > 0) { parts.push({ why: 'People with time to think', by: i, show: { busy: true } }); raw += i; } } let sent = 0; for (const f of s.flows) if (f.ideas) { parts.push({ why: f.why, by: f.ideas, show: f.show, sent: true }); sent += f.ideas; } const k = 1 + sum(s, 'ideas'); return { net: raw * k + sent, parts, boosts: list(s, 'ideas') }; });
+export const ideas = kept(s => { const parts = []; let raw = 0; for (const T of s.towns) for (const p of T.places) { const i = output(s, T, p).ideas; if (i) { const o = parts.find(q => q.why === build(p).name); o ? o.by += i : parts.push({ why: build(p).name, by: i, show: { kind: p.kind } }); raw += i; } } for (const T of s.towns) { const i = Math.min(free(T), T.people * .4) * (s.age > 2 ? .25 : .2); if (i > 0) { parts.push({ why: 'People with time to think', by: i, show: { busy: true } }); raw += i; } } let sent = 0; for (const f of s.flows) if (f.ideas) { parts.push({ why: f.why, by: f.ideas, show: f.show, sent: true }); sent += f.ideas; } const k = 1 + sum(s, 'ideas'); return { net: raw * k + sent, parts, boosts: list(s, 'ideas') }; });
 
 /* ---------- spirits ---------- */
 
 // How people feel, 0 to 100, and every reason for it.
-const USED = [0, 0, .4, .5, .55, .6, .64, .67];
+const USED = [.2, .5, .4, .5, .55, .6, .64, .67];
 export const feelings = kept((s, T) => {
     const why = [{ by: 50, why: 'Life goes on' }], add = (by, text) => by && why.push({ by, why: text }); for (const e of list(s, 'spirits')) add(e.by, e.why); for (const p of T.places) if (usable(s, p) && build(p).spirits) add(build(p).spirits * (build(p).slots ? p.work / slots(s, p) : 1) * (build(p).unique ? 1 : 1), build(p).name);
+    for (const p of T.places) if (stands(p)) for (const { feel, name } of neighbours(T, p)) if (feel) add(feel, `Homes ${feel > 0 ? 'close' : 'too close'} to ${name}`);
     const seen = {}; for (let i = why.length - 1; i > 0; i--) { const w = why[i]; if (seen[w.why]) { seen[w.why].by += w.by * .5; seen[w.why].n++; why.splice(i, 1); } else seen[w.why] = Object.assign(w, { n: 1 }); }
     // What was a joy once is nothing special to the grandchildren; and what everybody has, everybody wants.
     const used = USED[s.age - 1], good = why.reduce((n, w, i) => n + (i && w.by > 0 ? w.by : 0), 0); if (used) add(-good * used, 'People get used to good things'); for (const { good: g, share } of wants(s, T)) add(Math.round(14 * share - 10), share > .7 ? `${GOODS[g].name} for everyone` : `Not enough ${GOODS[g].name.toLowerCase()}`);
@@ -182,7 +199,7 @@ command('upgrade', {
     can: (s, c) => { const T = town(s, c), p = place(T, c.place), no = need(s, T, c.to); if (!p) return [{ text: 'It is gone.' }]; if (no.length) return no; if (!working(p) || p.next) return [{ text: 'Builders are at work there already.' }]; if (!leadsTo(p.kind, c.to)) return [{ text: 'That cannot be turned into this.' }]; if (BUILDS[c.to].unique && T.places.some(q => q.kind === c.to || q.next?.kind === c.to)) return [{ text: 'You have one, and one is enough.', show: { kind: c.to } }]; return missing(s, T, upgradeCost(s, p, c.to, T)); },
     act: (s, c) => { const T = town(s, c), p = place(T, c.place), cost = upgradeCost(s, p, c.to, T); for (const g in cost) T.goods[g] -= cost[g]; p.next = { kind: c.to, done: 0, paid: cost }; news(s, { type: 'start', place: p.id, town: T.id }); }
 });
-command('remove', { can: (s, c) => { const p = place(town(s, c), c.place); return !p || build(p).wild || build(p).line === 'hearth' ? [{ text: 'This stays.' }] : []; }, act: (s, c) => { const T = town(s, c), p = place(T, c.place), give = (paid, k) => { const now = nowGoods(paid || {}, s.age); for (const g in now) T.goods[g] = (T.goods[g] || 0) + Math.floor(now[g] * k); }; give(p.paid, p.built < 1 ? 1 : .5); give(p.next?.paid, 1); /* also above the room of the store: that runs down by itself */ T.places.splice(T.places.indexOf(p), 1); if (p.was) T.places.push({ id: T.nextId++, kind: p.was, x: p.x, z: p.z, turn: 0, work: 0, want: null, built: 1, fed: 1 }); assign(s, T); news(s, { type: 'gone', town: T.id }); } });
+command('remove', { can: (s, c) => { const p = place(town(s, c), c.place); return !p || build(p).wild || build(p).line === 'hearth' ? [{ text: 'This stays.' }] : []; }, act: (s, c) => { const T = town(s, c), p = place(T, c.place), give = (paid, k) => { const now = nowGoods(paid || {}, s.age); for (const g in now) T.goods[g] = (T.goods[g] || 0) + Math.floor(now[g] * k); }; give(p.paid, p.built < 1 && !p.broken ? 1 : .5); give(p.next?.paid, 1); /* also above the room of the store: that runs down by itself */ T.places.splice(T.places.indexOf(p), 1); if (p.was) T.places.push({ id: T.nextId++, kind: p.was, x: p.x, z: p.z, turn: 0, work: 0, want: null, built: 1, fed: 1 }); assign(s, T); news(s, { type: 'gone', town: T.id }); } });
 command('close', { act: (s, c) => { const T = town(s, c), p = place(T, c.place); p.closed = c.on; assign(s, T); } });
 
 /* ---------- every second ---------- */
@@ -206,7 +223,7 @@ everySecond(20, s => { for (const T of s.towns) {
     if (s.t % 5 === 0) for (const p of T.places) { const uses = build(p).uses && nowGoods(build(p).uses, s.age); if (!uses || !p.work) { p.fed = 1; continue; } let fed = 1; for (const g in uses) if ((T.goods[g] || 0) < uses[g] * p.work / SEASON * 5) fed = Math.min(fed, clamp(r[g].make / Math.max(.01, r[g].use / Math.max(.05, p.fed)), 0, 1)); fed = Math.round(fed * 20) / 20; if (Math.abs(fed - p.fed) > .04) { p.fed = fed; stir = true; } }
     const cold = burnt(s, T) > 0 && T.goods.wood <= 0; if (cold !== !!T.cold) { T.cold = cold; stir = true; if (cold) news(s, { type: 'cold', town: T.id }); }
     // Builders: so many crews, the oldest sites first.
-    let hands = crews(s), done = false; for (const p of T.places) { if (!hands) break; const job = p.next || (p.built < 1 ? p : null); if (!job) continue; hands--; const t = buildTime(s, p.next ? p.next.kind : p.kind) / helping(T); if (p.next) p.next.done = Math.min(1, p.next.done + 1 / t); else p.built = Math.min(1, p.built + 1 / t); if ((p.next ? p.next.done : p.built) >= 1 - 1e-9) { if (p.next) { p.paid = p.next.paid; p.kind = p.next.kind; delete p.next; } p.built = 1; done = true; news(s, { type: 'built', place: p.id, kind: p.kind, town: T.id }); if (!s.first[p.kind]) { s.first[p.kind] = s.t; if (build(p).unique) remember(s, `${s.name} finished the ${/^The /.test(build(p).name) ? build(p).name.slice(4) : build(p).name[0].toLowerCase() + build(p).name.slice(1)}.`, 'build'); } } }
+    let hands = crews(s), done = false; for (const p of T.places) { if (!hands) break; const job = p.next || (p.built < 1 ? p : null); if (!job) continue; hands--; const t = buildTime(s, p.next ? p.next.kind : p.kind) / helping(T); if (p.next) p.next.done = Math.min(1, p.next.done + 1 / t); else p.built = Math.min(1, p.built + 1 / t); if ((p.next ? p.next.done : p.built) >= 1 - 1e-9) { if (p.next) { p.paid = p.next.paid; p.kind = p.next.kind; delete p.next; } p.built = 1; done = true; news(s, { type: p.broken ? 'mended' : 'built', place: p.id, kind: p.kind, town: T.id }); delete p.broken; if (!s.first[p.kind]) { s.first[p.kind] = s.t; if (build(p).unique) remember(s, `${s.name} finished the ${/^The /.test(build(p).name) ? build(p).name.slice(4) : build(p).name[0].toLowerCase() + build(p).name.slice(1)}.`, 'build'); } } }
     if (done) { stir = true; assign(s, T); }
     // More people, or fewer.
     const g = growth(s, T); T.grown = (T.grown || 0) + g.rate; if (T.grown >= 1) arrive(s, T); if (T.people < leastPeople(s, T) && s.t % 25 === 0) arrive(s, T, 1, T.id ? 'A new settler has landed.' : 'A family saw your fire and has come to stay.');

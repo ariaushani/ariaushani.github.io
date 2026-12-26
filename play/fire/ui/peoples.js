@@ -3,10 +3,9 @@ import { AGES, GOODS } from '../data/index.js';
 import { known } from '../sim/research.js';
 import * as P from '../sim/peoples.js';
 import * as War from '../sim/war.js';
-import { block, button, count, deed, each, fact, facts, goodIcon, icon, listed, lower, make, mark, meter, num, panel, refill, show, signed, span, style, switcher, text, upper, whys } from './dom.js';
+import { badge, block, button, count, deed, each, fact, facts, goodIcon, icon, listed, lower, make, mark, meter, num, panel, refill, show, signed, span, style, switcher, text, upper, whys } from './dom.js';
 
 const call = (f, or, ...a) => { try { return f ? f(...a) ?? or : or; } catch (e) { console.error(e); return or; } }, nameOf = (s, id) => id === 'us' ? s.name : s.peoples.find(p => p.id === id)?.name || 'Someone';
-export const badge = colour => { const e = make('i', 'pp-badge'); if (/^#[0-9a-f]{6}$/i.test(colour)) e.style.background = colour; return e; };
 // From −100 to 100, with nothing in the middle.
 function scale(label) { const fill = make('i'), el = make('span', 'pp-scale', fill); el.setAttribute('role', 'img'); return { el, set(v, words) { v = Math.max(-100, Math.min(100, v || 0)); style(fill, 'left', `${v < 0 ? 50 + v / 2 : 50}%`); style(fill, 'width', `${Math.abs(v) / 2}%`); mark(fill, 'minus', v < 0); el.setAttribute('aria-label', `${label}: ${signed(Math.round(v))} of 100, ${words}`); } }; }
 const lines = (ul, all) => refill(ul, all, () => all.map(t => make('li', '', t))), gist = (label, all) => all?.length ? make('div', 'pp-gets', make('span', 'muted', label), make('ul', '', [].concat(all).map(x => make('li', '', upper(x))))) : null;

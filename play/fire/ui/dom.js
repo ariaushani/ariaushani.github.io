@@ -68,6 +68,8 @@ export const lineIcon = line => LINE[line] || 'build';
 
 // A thin line that fills up. label: what a screen reader says.
 export function meter(label) { const fill = make('i'), el = make('span', 'meter', fill); el.setAttribute('role', 'progressbar'); el.setAttribute('aria-label', label); el.setAttribute('aria-valuemin', 0); el.setAttribute('aria-valuemax', 100); return { el, set(k) { k = Math.min(1, Math.max(0, k || 0)); style(fill, 'transform', `scaleX(${k.toFixed(3)})`); attr(el, 'aria-valuenow', Math.round(k * 100)); mark(el, 'full', k >= 1); } }; }
+// The colour of a people.
+export const badge = colour => { const e = make('i', 'pp-badge'); if (/^#[0-9a-f]{6}$/i.test(colour)) e.style.background = colour; return e; };
 export const block = (title, ...inside) => make('section', 'block', title && make('h3', '', title), ...inside);
 // "What it is" on the left, what it says on the right: const f = fact('People'); f.set('6 of 8', 'good' | 'bad' | '')
 export function fact(name) { const v = make('dd'), el = make('div', 'fact', make('dt', '', name), v); return { el, set(t, tone = '') { text(v, t); mark(v, 'good', tone === 'good'); mark(v, 'bad', tone === 'bad'); } }; }

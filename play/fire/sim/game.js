@@ -1,16 +1,18 @@
 // A new game, and saving and loading one. Importing this file brings in all of the rules.
-import { AGES, BUILDS, GOODS, LAWS, TECHS, TRADITIONS } from '../data/index.js';
+import { AGES, BUILDS, EVENTS, GOODS, LAWS, TECHS, TRADITIONS } from '../data/index.js';
+import { DANGERS } from '../data/dangers.js';
+import { WAYS } from '../data/ways.js';
 import { UNITS } from '../data/units.js';
 import { SEASON, everySecond, step as second, remember, season, take, touch } from './core.js';
 import { MID } from './land.js';
 import { assign, home, newTown } from './town.js';
-import './research.js'; import './story.js'; import './laws.js'; import './world.js'; import './trade.js'; import './peoples.js'; import './war.js'; import './space.js';
-import { startWorld } from './world.js';
+import './research.js'; import './laws.js'; import './world.js'; import './trade.js'; import './peoples.js'; import './war.js'; import './space.js'; import './ways.js'; import './dangers.js'; import './rival.js';
+import { startWorld } from './world.js'; import { happen } from './story.js';
 export const VERSION = 1;
 // pace: 1 is the full game; .5 is a quick one.
 export function newGame({ seed = 1, name = 'Emberfall', colour = '#4fb3ff', land = 0, site, pace = 1, story = null } = {}) {
     const s = { v: VERSION, seed, rng: seed * 7919 | 0, t: 0, rev: 1, age: 1, name, colour, pace, towns: [], tech: { done: {}, got: {}, insight: {}, queue: [], now: null, spare: 0, short: null }, open: {}, shut: {}, flags: {}, laws: {}, lean: {}, traditions: [], first: {}, tally: {}, wants: {}, effects: [], lasting: [], flows: [], book: [], news: [], hold: null, peoples: [], story: { chapter: 0, goals: {}, seen: {}, later: [], line: [], event: null, next: SEASON * 4, turned: { 1: 0 } } };
-    for (const k in BUILDS) if (BUILDS[k].free) s.open[k] = true; const where = startWorld(s, { land, site }), T = newTown(s, { name, site: where, seed, people: 6 }); T.places.push({ id: T.nextId++, kind: 'campfire', x: MID - 2, z: MID - 2, turn: 0, work: 0, want: null, built: 1, fed: 1 }); Object.assign(T.goods, AGES[0].start); T.steward = false; remember(s, AGES[0].dawn, 'age'); if (TRADITIONS.some(t => t.id === story)) { s.traditions.push(story); remember(s, 'They tell an old story by the fire, of a people who reached the stars.', 'tradition'); } assign(s, T); take(s); return s;
+    for (const k in BUILDS) if (BUILDS[k].free) s.open[k] = true; const where = startWorld(s, { land, site }), T = newTown(s, { name, site: where, seed, people: 6 }); T.places.push({ id: T.nextId++, kind: 'campfire', x: MID - 2, z: MID - 2, turn: 0, work: 0, want: null, built: 1, fed: 1 }); Object.assign(T.goods, AGES[0].start); T.steward = false; remember(s, AGES[0].dawn, 'age'); if (TRADITIONS.some(t => t.id === story)) { s.traditions.push(story); remember(s, 'They tell an old story by the fire, of a people who reached the stars.', 'tradition'); } assign(s, T); happen(s, 'firstnight'); take(s); return s;
 }
 export const step = second;
 // Winters seen through without hunger or cold, and other things that are counted once a season.
@@ -22,5 +24,7 @@ export function load(text) {
     for (const T of s.towns) { for (const g in GOODS) T.goods[g] ??= 0; T.places = T.places.filter(p => BUILDS[p.kind]); for (const p of T.places) if (p.next && !BUILDS[p.next.kind]) p.next = null; }
     if (s.tech) { for (const id in s.tech.done) if (!TECHS[id]) delete s.tech.done[id]; if (!TECHS[s.tech.now]) s.tech.now = null; s.tech.queue = s.tech.queue.filter(id => TECHS[id]); }
     for (const k in s.laws) if (!LAWS[s.laws[k]]) delete s.laws[k]; s.traditions = (s.traditions || []).filter(id => TRADITIONS.some(t => t.id === id)); for (const a of s.armies || []) a.units = a.units.filter(u => UNITS[u.kind]);
+    const S = s.story; if (S) { if (!EVENTS[S.event?.id]) S.event = null; S.line = (S.line || []).filter(l => EVENTS[l?.id]); S.later = (S.later || []).filter(l => EVENTS[l?.id]); }
+    const W = Object(s.ways); s.ways = {}; for (const id in W) if (WAYS[id] && W[id] > 0) s.ways[id] = Math.min(6, Math.floor(W[id])); const D = s.danger; if (!DANGERS[D?.id] || !Array.isArray(D.wants) || !D.wants.every(w => DANGERS[D.id].needs[w?.[0]] && w[1] >= 0) || !(D.at > D.from)) s.danger = null; if (!Array.isArray(s.peoples) || !s.peoples.some(p => p.id === s.rival?.id) || !(s.rival.people > 0)) s.rival = null; else s.rival.won = Object(s.rival.won); if (!(s.dangers?.next >= 0)) s.dangers = null; else s.dangers.seen = Object(s.dangers.seen);
     s.rev = 1; s.news = []; touch(s); return s;
 }

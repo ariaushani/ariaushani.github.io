@@ -17,7 +17,7 @@ import { OUT, createGround } from './ground.js';
 import { createRails } from './rails.js';
 import { createTraffic } from './traffic.js';
 import { M, createWays } from './ways.js';
-import { createLight } from './light.js';
+import { createLight, hourAt } from './light.js';
 import { createFolk } from './folk.js';
 import { createFx } from './fx.js';
 import { clamp, mix, still as quiet } from './maths.js';
@@ -222,7 +222,7 @@ export function createTownView(px) {
 
     function party(q, big) { fx.done(q.x, q.y, q.z, Math.max(q.w, q.d) / 2, big, q.h); folk.cheer(q.x, q.z, big ? 30 : 7); }
     const feasts = []; function news(list) {
-        for (const n of list) { if (!T || n.town != null && n.town !== T.id) continue; if (n.type === 'built') feasts.push([n.place, .15]); else if (n.type === 'person') folk.come(n.n || 1); else if (n.type === 'age' || n.type === 'nextchapter' || n.type === 'chapter' && n.chapter > 0) { const q = find({ fire: true }); if (q) { light.now.flare = n.type === 'age' ? 1.6 : 1; party(q, n.type === 'age' ? 2 : 1); } } else if (n.type === 'learned' || n.type === 'insight') { const q = find({ fire: true }); if (q) { light.now.flare = .7; fx.spark(q.x, q.y + .7, q.z, 14); fx.sign(q.x, q.y + 1.6, q.z, 'ideas'); } } else if (n.type === 'goal') { const q = find({ fire: true }); if (q) { light.now.flare = .5; fx.spark(q.x, q.y + .6, q.z, 9); } } }
+        for (const n of list) { if (!T || n.town != null && n.town !== T.id) continue; if (n.type === 'built' || n.type === 'mended') feasts.push([n.place, .15]); else if (n.type === 'person') folk.come(n.n || 1); else if (n.type === 'age' || n.type === 'nextchapter' || n.type === 'chapter' && n.chapter > 0) { const q = find({ fire: true }); if (q) { light.now.flare = n.type === 'age' ? 1.6 : 1; party(q, n.type === 'age' ? 2 : 1); } } else if (n.type === 'way') { const q = find({ fire: true }); if (q) { light.now.flare = 1.4; fx.spark(q.x, q.y + .6, q.z, 26); } } else if (n.type === 'learned' || n.type === 'insight') { const q = find({ fire: true }); if (q) { light.now.flare = .7; fx.spark(q.x, q.y + .7, q.z, 14); fx.sign(q.x, q.y + 1.6, q.z, 'ideas'); } } else if (n.type === 'goal') { const q = find({ fire: true }); if (q) { light.now.flare = .5; fx.spark(q.x, q.y + .6, q.z, 9); } } }
     }
     function feast(dt) { for (let i = 0; i < feasts.length; i++) { const f = feasts[i]; if ((f[1] -= dt) > 0 || jobs.length) continue; feasts.splice(i--, 1); const q = info.get(f[0]); if (q) party(q, q.B.line === 'wonder' ? 2 : q.B.unique || q.w > 3 ? 1 : 0); else if (ring?.id === f[0]) for (const g of ring.gates || []) fx.done(g[0], ground.y(g[0], g[1]), g[1], 1.3, 0); } }
     // One place after the other is asked what it makes; when a whole one is ready, a small sign goes up.
@@ -233,10 +233,16 @@ export function createTownView(px) {
 
     /* ---------- once a picture ---------- */
 
+    // The first night is dark until somebody has said what to do, and then the morning comes. When wolves are about, their eyes stand round the fire, nearer and nearer.
+    let dark = 0, pack = []; function prowl(dt) {
+        const night = T.id === 0 && s.story?.event?.id === 'firstnight', D = T.id === 0 && s.danger?.id === 'wolves' ? s.danger : null, near = night ? 1 : D ? clamp((60 - D.at + s.t) / 60, 0, 1) : 0;
+        light.force.dark = dark; if (night) { dark = 1; light.force.hour = 1.7; } else if (dark > 0) { dark = light.now.still ? 0 : Math.max(0, dark - dt / 6); if (dark) light.force.hour = 1.7 + (hourAt(clock) - 1.7) * (1 - dark) ** 1.6; else delete light.force.hour; }
+        if (!near) { if (pack.length) fx.eyes(pack = []); return; } if (pack.length && pack.near === near) return; const list = []; for (let i = 0; i < 5; i++) { const a = i * 1.257 + hash(i, s.seed) * .8, r = 9.6 - near * 4.6 + hash(i, 5) * 1.3, x = HUB + Math.cos(a) * r, z = HUB + Math.sin(a) * r; list.push({ x, y: ground.y(x, z) + .34, z, seed: hash(i, 9) }); } fx.eyes(pack = Object.assign(list, { near }));
+    }
     function frame(dt, state) {
         if (state !== s && state) { if (!T || state.towns[T.id]?.seed !== T.seed || !s) show(state, T?.id || 0); else { s = state; T = s.towns[T.id]; rev = -1; layout = 0; } } if (!T) return; light.now.still = quiet(); const k = Math.min(dt, .1); light.now.time += light.now.still ? k * .12 : k;
         if (s.t !== tick) { const n = tick < 0 ? 1 : s.t - tick; rate = mix(rate, clamp(n / Math.max(.05, since), 0, 8), .3); since = 0; } else { since += dt; if (since > 1.8) rate = 0; } sync(); if (jobs.length) toil(px.quality > 1 ? 2.5 : 4); else if (planDue && (planAt -= dt) < 0) { planDue = false; planAt = .7; people(); lamps(); } else if (crops()) houses(); if (planAt > 0) planAt -= dt;
-        const goal = s.t + Math.min(1, since * Math.max(.2, rate)); clock = Math.abs(goal - clock) > 12 || light.force.now ? goal : clock + (goal - clock) * Math.min(1, dt * 3); light.step(dt, s, T, clock); const now = light.now; now.evening = clamp(1.1 - Math.abs(now.hour - 18.6) / 3.2, 0, 1) + (now.season === 3 ? .45 : .06); now.warm = T.site?.climate !== 'cold'; now.grey = T.body !== 'earth';
+        const goal = s.t + Math.min(1, since * Math.max(.2, rate)); clock = Math.abs(goal - clock) > 12 || light.force.now ? goal : clock + (goal - clock) * Math.min(1, dt * 3); prowl(dt); light.step(dt, s, T, clock); const now = light.now; now.evening = clamp(1.1 - Math.abs(now.hour - 18.6) / 3.2, 0, 1) + (now.season === 3 ? .45 : .06); now.warm = T.site?.climate !== 'cold'; now.grey = T.body !== 'earth';
         camera(dt); if (s.age > 0 && (now.season !== berry)) { berry = now.season; if (laid) houses(); } plant(false); grow(); if (ghost) askRound(); feast(dt); signs(dt); ground.step(dt, now); folk.step(k, view, rate ? clamp(.55 + rate * .45, 1, 2.4) : 0, now); traffic.step(light.now.still ? 0 : k, view, now); rails.step(light.now.still ? 0 : k, view, now); fx.step(k, view, now); light.lamps(lampList, lampN, C.x, C.z);
         const U = px.uniforms; U.uTime.value = now.time % 3600; U.uReach.value.set(N / 2, N / 2, N / 2 + 3, OUT - 12); px.render(scene); U.uReach.value.w = 0;
     }
