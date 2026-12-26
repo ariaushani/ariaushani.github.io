@@ -33,12 +33,14 @@ const canCome = (s, id) => { const D = DANGERS[id]; return D.age === s.age && !D
 // Tells one. Whatever is ready already is fine, but at least one thing must be left to do, or there is nothing to see coming.
 export function threaten(s, id, data = {}) { const D = DANGERS[id], d = { id, from: s.t, at: strikes(s, D), ...data }; d.wants = wants(s, D, d); if (d.wants.length < 3) return false; if (!D.only && needs(s, d).filter(n => n.done).length >= ENOUGH) return false; s.danger = d; book(s).seen[id] = s.t; news(s, { type: 'danger' }); touch(s); return true; }
 // A danger that ends in its own way: endings.army = (s, d, ready) => …, and what else happens when one is over: fn(s, D, held)
-export const endings = {}, aftermath = [];
+export const endings = {}, aftermath = [], outcome = ready => `We were ${ready ? '' : 'not '}ready.`;
+// How often something came, and how often they were ready for it, as their book tells it.
+export const came = s => { const n = ready => s.book.filter(b => b.text.endsWith(outcome(ready))).length, held = n(true); return { held, all: held + n(false) }; };
 everySecond(46, s => {
     if (s.over) return; const d = s.danger, b = book(s);
     if (d) {
         if (s.t < d.at || s.story.event) return; const all = needs(s), n = readyFor(s, all), ready = n >= ENOUGH, how = ready ? 'held' : 'hurt'; d.kept = all.filter(x => x.done && x.good).map(x => [x.good, x.want]); s.danger = null; b.next = s.t + REST + Math.round(roll(s) * 90); touch(s); if (endings[d.id]) return endings[d.id](s, d, n);
-        const D = DANGERS[d.id]; remember(s, `${D[how].title}. We were ${ready ? '' : 'not '}ready.`, D.icon); for (const f of aftermath) f(s, D, ready); if (!ready) return happen(s, 'danger_hurt', { ...d, k: n ? 1 : 2 });
+        const D = DANGERS[d.id]; remember(s, `${D[how].title}. ${outcome(ready)}`, D.icon); for (const f of aftermath) f(s, D, ready); if (!ready) return happen(s, 'danger_hurt', { ...d, k: n ? 1 : 2 });
         const { title, text, does } = D.held; apply(s, [...does, ...used(d)]); return news(s, { type: 'held', icon: D.icon, title, text, tells: tell(s, does), cost: tell(s, used(d)) });
     }
     if (s.t % 5 || s.t < b.next || s.story.event || inTrial(s)) return; const first = s.age === 1 && !b.seen.wolves && s.t < SEASON * 4;

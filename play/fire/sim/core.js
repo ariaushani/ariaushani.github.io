@@ -40,7 +40,7 @@ export const take = s => s.news.splice(0);
 export const remember = (s, text, icon = 'star') => { s.book.push({ t: s.t, age: s.age, text, icon }); if (s.book.length > 400) s.book.splice(1, 1); };
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const listed = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`, plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const listed = (a, last = 'and') => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} ${last} ${a.at(-1)}`, plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // How long something still takes, in words a person would use. Seconds of the game, at normal speed.
 export const span = n => { n = Math.max(1, Math.round(n)); return n < 50 ? `${Math.max(5, Math.round(n / 5) * 5)} s` : n < 100 ? '1 min' : n < 5400 ? `${Math.round(n / 60)} min` : `${Math.round(n / 360) / 10} h`; };
 // What comes in from outside the town (routes, provinces, other worlds). Each part of the rules keeps its own list: { goods: { food: 3 }, ideas, why, show }, a season.

@@ -11,7 +11,8 @@ files.forEach((f, i) => {
     for (const k in f.events || {}) EVENTS[k] = { id: k, ...f.events[k] }; TRADITIONS.push(...(f.traditions || [])); Object.assign(LAWS, f.laws || {}); Object.assign(ENDINGS, f.endings || {});
 });
 for (const more of [ways, dangers, rival]) for (const k in more) EVENTS[k] = { id: k, only: true, ...more[k] };
-// How many ages are written, from the first on. The last of them ends with a pause instead of a new age.
+// How many ages are open. The last of them ends with a closing page instead of a new age; a game that is in a later one already goes on as before.
+export const STORY = { ages: 2 };
 // Which idea opens which building.
 export const OPENS = {}; for (const id in TECHS) for (const k of TECHS[id].opens || []) (OPENS[k] ||= []).push(id);
 export { LAWS, LEANINGS, TRADITIONS };

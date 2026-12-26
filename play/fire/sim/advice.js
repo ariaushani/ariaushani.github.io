@@ -4,7 +4,7 @@ import { VALUE } from '../data/earth.js';
 import { SEASON, can, kept, season, span, sum } from './core.js';
 import { most, build, cap, elder, fits, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, storesOf, spirits, feelings, upgradeCost, usable, worth, yearFood, older, winterWood } from './town.js';
 import { choices, cost, known, path, ready, wait } from './research.js';
-import { goals, turnNeeds } from './story.js';
+import { closes, finished, goals, turnNeeds } from './story.js';
 import { ask } from './ask.js';
 
 // The best building of a line that can be built now, or the idea that opens the first one.
@@ -37,7 +37,7 @@ function advise(s) {
     if (T.spirits < 38) { const bad = feelings(s, T).filter(f => f.by < 0)[0]; add(1, 'spirits', 'Spirits are low, and work is slow.', { why: bad ? `Mostly because of: ${bad.why.toLowerCase()}.` : '', do: { label: 'See why', show: { spirits: true } } }); }
     if (!sites(T).length) { const g = goals(s).find(g => !g.done && g.show?.build && open(s, g.show.build)); if (g && can(s, wayTo(s, T, g.show.build).cmd).ok) add(1, 'goalbuild', `You have enough for: ${BUILDS[g.show.build].name.toLowerCase()}.`, { why: g.text, do: want(s, T, g.show.build) }); }
     for (const p of T.places) { const to = newest(s, p.kind); if (to !== p.kind && !p.next && can(s, { do: 'upgrade', place: p.id, to }).ok && !clashes(s, upgradeCost(s, p, to)) && !out.some(o => o.id === `up.${p.kind}`)) add(2, `up.${p.kind}`, `${build(p).name} can become: ${BUILDS[to].name.toLowerCase()}.`, { why: BUILDS[to].says, do: { label: 'Show it', show: { place: p.id } } }); }
-    for (const f of advisers) f(s, T, add); const needs = turnNeeds(s); if (s.age < AGES.length && needs.every(n => n.done)) add(0, 'turn', 'Your people are ready for a new age.', { why: 'You choose when. What you have built stays.', do: { label: 'Begin a new age', show: { tab: 'turn' } } });
+    for (const f of advisers) f(s, T, add); const needs = turnNeeds(s); if (s.age < AGES.length && !finished(s) && needs.every(n => n.done)) add(0, 'turn', closes(s) ? 'The story of your people can be told.' : 'Your people are ready for a new age.', { why: closes(s) ? 'You choose when. You can stay in the town afterwards.' : 'You choose when. What you have built stays.', do: { label: closes(s) ? 'Tell it' : 'Begin a new age', show: { tab: 'turn' } } });
     return out.sort((a, b) => a.level - b.level);
 }
 // The idea that makes most sense now: the way to what a goal asks for, or else the quickest one of this age. { tech, first, why }

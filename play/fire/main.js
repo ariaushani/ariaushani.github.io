@@ -41,9 +41,11 @@ const app = {
     },
     get view() { return app.views[app.picture]; },
     pause(on = !app.paused) { app.paused = on; app.shell.refresh(true); }, pace(n) { app.speed = n; if (n > 1 && app.s) app.s.ui.fast = 1; app.paused = false; app.shell.refresh(true); },
-    async keep() { if (!app.s || !app.slot) return false; const what = `${app.slot}|${app.s.t}|${app.s.rev}`; if (what === app.wrote && !app.unsafe) return true; const ok = await store.put(app.slot, app.s); if (ok) app.wrote = what; app.kept = ok ? Date.now() : app.kept; app.unsafe = !ok; return ok; },
+    async keep() { if (!app.s || !app.slot) return false; const what = `${app.slot}|${app.s.t}|${app.s.rev}`; if (what === app.wrote && !app.unsafe) return true; const ok = await store.put(app.slot, app.s); if (ok) app.wrote = what; app.kept = ok ? Date.now() : app.kept; if (!ok && !app.unsafe) app.shell.tell('This browser does not let the game keep anything. Save it to a file before you leave.', { icon: 'warn', tone: 'bad', show: { tab: 'settings' }, long: true }); app.unsafe = !ok; return ok; },
+    // A copy in a file, which no browser can lose.
+    copy() { store.toFile(app.s); app.s.ui.copied = app.s.t; app.shell.tell('A copy is with your downloads. Open it on any device from the title.', { icon: 'save' }); },
     // Begin, or go on with, a game.
-    start(s, slot, fresh) { app.s = s; app.slot = slot; app.wrote = ''; app.townId = 0; app.speed = 1; app.paused = false; app.picture = 'town'; app.drawn = 0; app.views.town?.front?.(true); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); },
+    start(s, slot, fresh) { app.s = s; app.slot = slot; app.wrote = ''; app.townId = 0; app.speed = 1; app.paused = false; app.picture = 'town'; app.drawn = 0; app.views.town?.front?.(true); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); store.spare(slot, s); },
     fresh: o => newGame(o),
     async leave() { await app.keep(); app.playing = false; app.picture = 'town'; app.views.town?.front?.(true); app.shell.end(); await app.title.open(); }
 };
@@ -76,6 +78,7 @@ function frame(now) {
 app.shell = createShell(app); app.title = createTitle(app); app.tell = app.shell.tell; app.refuse = app.shell.refuse; app.ask = app.shell.ask; app.go = app.shell.go; app.open = app.shell.open; app.close = app.shell.close; app.head = app.shell.head; app.play = app.shell.play; app.back = app.shell.back; attachInput(app); apply();
 calm.addEventListener('change', apply); addEventListener('resize', size); new ResizeObserver(size).observe(canvas);
 const leaving = () => app.slot && store.putQuick(app.slot, app.s);
+document.addEventListener('touchstart', () => {}, { passive: true }); // without this an iPhone shows no pressed buttons
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.playing) { leaving(); app.keep(); } app.sound?.rest?.(); } else before = performance.now(); }); addEventListener('pagehide', () => { if (app.playing) leaving(); });
 await app.title.open(); before = performance.now(); requestAnimationFrame(frame);
 await pixels(); const v = await loadView('town'); if (app.playing) { v?.show(app.s, 0); app.shell.measure(); v?.focus({ fire: true }); } else if (app.title.s) v?.show(app.title.s, 0);

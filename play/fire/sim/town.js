@@ -39,8 +39,8 @@ export function siteFor(s, T, kind, any) {
 }
 // The corners where a building of this size would touch another, or with `path` 1 not leave a path's width to it.
 const crowded = (T, [w, d], path) => { const out = new Uint8Array(N * N); for (const p of T.places) { const [a, b] = build(p).size; if (!path && build(p).ring) continue; for (let z = Math.max(0, p.z - d + 1 - path); z <= Math.min(N - 1, p.z + b - 1 + path); z++) out.fill(1, z * N + Math.max(0, p.x - w + 1 - path), z * N + Math.min(N - 1, p.x + a - 1 + path) + 1); } return out; };
-// Whether there is room for it at all. Buildings of one size share the answer, and it is looked for again only when something was put up or taken down.
-const LIKE = new Map(), like = kind => { const B = BUILDS[kind], k = `${B.size}|${!!B.shore}`; if (!LIKE.has(k)) LIKE.set(k, kind); return LIKE.get(k); }, grounds = new WeakMap();
+// Whether there is room for it at all. Buildings of one size share the answer, but one that stands on something of its own (a camp in the woods) must never answer for the others. It is looked for again only when something was put up or taken down.
+const LIKE = new Map(), like = kind => { const B = BUILDS[kind], k = `${B.size}|${!!B.shore}|${B.on || ''}`; if (!LIKE.has(k)) LIKE.set(k, kind); return LIKE.get(k); }, grounds = new WeakMap();
 export function roomFor(s, T, kind) { const B = BUILDS[kind], one = like(kind), now = `${T.nextId}|${T.places.length}`; if (B.ring || B.on) return true; let m = grounds.get(T); if (m?.now !== now) grounds.set(T, m = { now, by: new Map() }); if (!m.by.has(one)) m.by.set(one, !!siteFor(s, T, one, true)); return m.by.get(one); }
 // What could make room when no ground is left: the fewest buildings that the town can spare. Empty homes come first, then places where nobody works, then one of many. → [{ p, why }], the first to go first
 const clearing = kept((s, T, kind) => {
@@ -49,7 +49,7 @@ const clearing = kept((s, T, kind) => {
     let best = null, least = 1e9; for (let z = 2; z < N - 4; z++) for (let x = 2; x < N - 4; x++) { const all = new Set(); let v = Math.hypot(x - MID, z - MID) * .01; for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const p = who[(z + j) * N + x + i]; if (p && !all.has(p)) { all.add(p); v += spare.get(p)?.by ?? 1e9; } } if (v < least && all.size && !siteProblem(s, T, kind, x, z, true)) { best = all; least = v; } }
     return best ? [...best].map(p => spare.get(p)).sort((a, b) => a.by - b.by) : [];
 });
-const noRoom = (s, T, kind) => { const q = clearing(s, T, like(kind))[0]; return q ? { text: `No free ground is left for it. You could take down: ${build(q.p).name.toLowerCase()} (${q.why}).`, clear: q.p.id, show: { place: q.p.id } } : { text: BUILDS[kind].shore ? 'There is no free place at the water for it.' : 'No free ground is left for it. Take something down first.', show: BUILDS[kind].shore ? undefined : { busy: true } }; };
+const noRoom = (s, T, kind) => { const q = clearing(s, T, like(kind))[0]; return q ? { text: `No free ground is left for it. You could take down: ${build(q.p).name.toLowerCase()} (${q.why}).`, clear: q.p.id, show: { place: q.p.id } } : { text: BUILDS[kind].shore ? 'There is no free place at the water for it.' : 'No free ground is left for it. Tap something in the town that you can spare, and take it down.' }; };
 
 /* ---------- what things cost ---------- */
 

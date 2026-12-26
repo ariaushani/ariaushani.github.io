@@ -5,6 +5,7 @@
 //   v.pick(x, y) → { place?: id, cell: [x, z] }      v.where({ place } | { cell, size }) → { x, y, on }: just above the middle of its roof. All x, y are css pixels of the canvas
 //   v.pan(dx, dy)   v.zoom(factor, x, y)   v.turn(quarters)   v.facing() → quarters turned so far   v.focus({ place } | { kind } | { cell } | { fire: true })   v.inset({ top, right, bottom, left })   v.title(on)
 //   v.ghost({ kind, x, z, turn, ok } | null)   v.mark(placeId | null)
+//   v.photo(w, h, low) → { w, h, data }: the whole town on an evening like this one, w × h dots from the bottom up; `low` is the part at the bottom that words will cover
 //   v.force: { hour, season, part, snow, rain, snowing } holds the light still, for pictures and tests      v.stats
 import * as THREE from '../lib/three.js';
 import { BUILDS, EVENTS } from '../data/index.js';
@@ -247,12 +248,21 @@ export function createTownView(px) {
         camera(dt); if (s.age > 0 && (now.season !== berry)) { berry = now.season; if (laid) houses(); } plant(false); grow(); if (ghost) askRound(); feast(dt); signs(dt); ground.step(dt, now); folk.step(k, view, rate ? clamp(.55 + rate * .45, 1, 2.4) : 0, now); traffic.step(light.now.still ? 0 : k, view, now); rails.step(light.now.still ? 0 : k, view, now); fx.step(k, view, now); light.lamps(lampList, lampN, C.x, C.z);
         const U = px.uniforms; U.uTime.value = now.time % 3600; U.uReach.value.set(N / 2, N / 2, N / 2 + 3, OUT - 12); px.render(scene); U.uReach.value.w = 0;
     }
+    function photo(w, h, low = 0, hour = 17.5) {
+        const was = { ...C }, side = inset, way = glide, at = turnTo, lit = { ...light.force }; sync(); toil(1e9);
+        try {
+            return px.shoot(w, h, () => {
+                const free = h * (1 - low); let l = -4, r = 4, b = -3, t = 3; for (const q of info.values()) if (!q.B.wild) { const u = (q.x - q.z) * .7071, v = -(q.x + q.z - HUB * 2) * .3536; l = Math.min(l, u - q.w); r = Math.max(r, u + q.w); b = Math.min(b, v - q.d); t = Math.max(t, v + q.d + 1); }
+                turnTo = C.turn = .5; glide = null; const u = (l + r) / 2, v = -(b + t) / 2; C.x = HUB + u * .7071 + v * 1.4142; C.z = HUB - u * .7071 + v * 1.4142; C.zoom = clamp(Math.min(w / (r - l + 2), free / (t - b + 2)), 6.5, 18); inset = { top: 0, right: 0, bottom: h * low * px.dot, left: 0 }; Object.assign(light.force, { hour, rain: 0, snowing: 0 }); light.reset(); frame(0, s);
+            });
+        } finally { Object.assign(C, was); inset = side; glide = way; turnTo = at; for (const k in light.force) delete light.force[k]; Object.assign(light.force, lit); light.reset(); culled.x = 1e9; }
+    }
     let berry = -1; folk.onback = (x, z, good) => { if (good) fx.sign(x, ground.y(x, z) + 1.2, z, good); };
     return {
-        scene, show, frame, pick, where, focus, news, mark, ghost: setGhost, force: light.force, now: light.now, folk, fx, info, ways, ground, get stats() { return { ...px.stats, trees: trees.length, people: folk.count, lamps: lampN, quality: px.quality }; }, get camera() { return { ...C }; },
+        scene, show, frame, photo, pick, where, focus, news, mark, ghost: setGhost, force: light.force, now: light.now, folk, fx, info, ways, ground, get stats() { return { ...px.stats, trees: trees.length, people: folk.count, lamps: lampN, quality: px.quality }; }, get camera() { return { ...C }; },
         pan(dx, dy) { glide = null; title = false; const o = over(dx, dy); C.x -= o[0]; C.z -= o[1]; hold(); }, zoom(k, x = px.cssWidth / 2, y = px.cssHeight / 2) { glide = null; title = false; const u = x - (px.cssWidth + inset.left - inset.right) / 2, v = y - (px.cssHeight + inset.top - inset.bottom) / 2; let o = over(u, v); C.x += o[0]; C.z += o[1]; C.zoom = clamp(C.zoom * k, least(), most); o = over(u, v); C.x -= o[0]; C.z -= o[1]; hold(); },
         turn(q) { turnTo += q; glide = null; }, facing: () => turnTo - .5, title(on) { title = !!on; if (on) { glide = null; sky = 0; } },
-        inset(i) { const a = over((inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2), x = C.x - a[0], z = C.z - a[1]; inset = { top: 0, right: 0, bottom: 0, left: 0, ...i }; const b = over((inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2); if (glide) return; C.x = x + b[0]; C.z = z + b[1]; hold(); },
+        inset(i) { const a = over((inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2), x = C.x - a[0], z = C.z - a[1]; const x1 = glide ? glide.x1 : C.x, z1 = glide ? glide.z1 : C.z, k1 = glide ? glide.k1 : C.zoom, far = Math.abs((i.bottom || 0) - inset.bottom) > 90; inset = { top: 0, right: 0, bottom: 0, left: 0, ...i }; const b = over((inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2); C.x = x + b[0]; C.z = z + b[1]; if (glide || far && !title) to(x1, z1, k1); else hold(); },
         dispose() { every(l => l.dispose()); ghostLot?.dispose(); ground.dispose(); folk.dispose(); traffic.dispose(); rails.dispose(); fx.dispose(); solid.dispose(); low.dispose(); clearGlass.dispose(); through.dispose(); lots.clear(); kept.clear(); treeLots.clear(); }
     };
 }
