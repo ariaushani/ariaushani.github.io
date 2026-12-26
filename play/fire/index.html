@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>First Fire · Aria Ushani</title>
+    <meta name="description" content="First Fire, a strategy game. One people, from a campfire to several planets.">
+    <link rel="canonical" href="https://ariaushani.me/play/fire/">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="First Fire · Aria Ushani">
+    <meta property="og:description" content="A strategy game. One people, from a campfire to several planets.">
+    <meta property="og:url" content="https://ariaushani.me/play/fire/">
+    <meta property="og:image" content="https://ariaushani.me/image/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Aria Ushani, spelled out in a field of small squares">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/image/png/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/image/png/apple-icon-180x180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#07090C">
+
+    <link rel="preload" href="/font/saira-expanded.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/font/geist.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/site.css">
+    <link rel="stylesheet" href="/play/fire/fire.css">
+    <link rel="stylesheet" href="/play/fire/panels.css">
+</head>
+<body data-mode="loading">
+
+    <header id="site">
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="game">
+        <div id="scene"><canvas id="picture" role="application" aria-label="The picture of the town. The arrow keys move it. Everything in it is also listed under Town."></canvas><div id="tags" aria-hidden="true"></div></div>
+        <div id="hud" hidden></div>
+        <!-- The title. ui/title.js fills it; until then it says that the game is on its way. -->
+        <section id="title">
+            <div class="front">
+                <h1>First Fire</h1>
+                <p class="lead">One people, from a campfire to several planets.</p>
+                <p class="muted" id="loading">Gathering wood</p>
+                <noscript><p>The game needs JavaScript to run.</p></noscript>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        // If a part of the game cannot be loaded, say so instead of waiting for ever.
+        import('/play/fire/main.js').catch(e => { console.error(e); const p = document.getElementById('loading'); if (p) p.textContent = 'The game could not be loaded. Check the connection, and open this page again. Your saved games are safe.'; });
+    </script>
+</body>
+</html>

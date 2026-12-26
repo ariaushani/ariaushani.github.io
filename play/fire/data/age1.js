@@ -1,5 +1,5 @@
 // The first age: a handful of people, a fire and the seasons. See SPEC.md for what every field means. No imports here: `s` is the state and `q` answers questions about it.
-export const age = { name: 'Tribe', era: 'The Age of Fire', ideas: 14, keys: ['seeds', 'pots', 'council'], gap: 130, idea: 1.3, start: { food: 24, wood: 16 }, dawn: 'A few tired people stopped by the water and lit a fire. They did not know that it would never go out.' };
+export const age = { name: 'Tribe', era: 'The Age of Fire', ideas: 14, keys: ['seeds', 'pots', 'council'], gap: 130, idea: 1.8, start: { food: 24, wood: 16 }, dawn: 'A few tired people stopped by the water and lit a fire. They did not know that it would never go out.' };
 
 export const builds = {
     // What nature gives. People can work here from the first minute.

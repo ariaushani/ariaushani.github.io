@@ -1,0 +1,177 @@
+// The page over the picture: the strip on top, the goals, the advice, the tabs, the sheet that panels open in, short news, and the labels on the picture. On a phone these lie above and below the picture, on a laptop beside it (see fire.css).
+import { AGES, BUILDS, GOODS, OPENS, TECHS, goodsOf } from '../data/index.js';
+import { SEASONS, season, year } from '../sim/core.js';
+import { build, buildTime, cap, crews, growth, homes, ideas, newest, place, rates, sites, slots, usable, working } from '../sim/town.js';
+import { chapter, opened } from '../sim/story.js';
+import { advice, bestOf, compass, howTo } from '../sim/advice.js';
+import { $, add, attr, button, each, fresh, goodIcon, icon, lower, make, mark, meter, num, panels, per, picture, show, signed, soon, span, style, text, uid } from './dom.js';
+import { placing } from './build.js';
+import { ageScene, battleScene, beginScene, chapterScene, eventScene, openScene } from './story.js';
+
+// What the tabs are for, and when each first matters. The order is the order on the page; on a phone those that do not fit go behind "More".
+const has = (s, x) => opened(s).has(x), goal = (s, id) => s.age > 1 || s.story.chapter > 0 || !!s.story.goals[id];
+const TABS = [
+    ['town', 'Town', 'town', () => true, 'Who lives here, and who works where.'], ['build', 'Build', 'build', s => goal(s, 'firstidea'), 'Homes, stores and everything else you can put up.'], ['research', 'Ideas', 'idea', s => goal(s, 'woods2'), 'Choose what your people think about.'],
+    ['world', 'World', 'world', s => has(s, 'world') || !!s.flags.world, 'Look over the hill, and explore other lands.'], ['trade', 'Trade', 'trade', s => !!s.flags.trade, 'Swap what you have too much of for what you lack.'], ['peoples', 'Peoples', 'peoples', s => s.peoples.some(p => p.met), 'The peoples you have met, and what they think of you.'],
+    ['laws', 'Laws', 'laws', s => !!s.flags.laws, 'Rules that help in one way and cost in another.'], ['army', 'Army', 'army', s => !!s.flags.army, 'Soldiers, and how safe the town is.'], ['space', 'Rockets', 'space', s => !!s.flags.space || has(s, 'space') || has(s, 'workshop'), 'Design rockets, and see what they can do.'], ['missions', 'Missions', 'missions', s => !!s.flags.missions || has(s, 'missions'), 'Where to fly, and what it brings.'],
+    ['story', 'Goals', 'story', s => s.age > 1 || s.story.chapter > 0, 'What to do now, in this chapter, and for the next age.'], ['book', 'Book', 'book', s => s.book.length > 2, 'The story of your people so far.']
+];
+const FITS = 4;
+// Chips in the strip that wait until they mean something. `good` is a good's id.
+const chipOn = (s, T, g) => s.age > 1 || s.story.chapter > 1 || g === 'food' || g === 'wood' || (g === 'stone' ? goal(s, 'firstidea') || T.goods.stone > 0 : T.goods[g] > 0 || (rates(s, T)[g]?.make || 0) > 0);
+export const mood = n => n >= 80 ? 'splendid' : n >= 62 ? 'good' : n >= 42 ? 'fair' : n >= 25 ? 'low' : 'very low';
+
+export function createShell(app) {
+    const hud = $('hud'), scene = $('scene'), tagBox = $('tags'); let cur = null, trail = [], last = 0, goalNow = null, cheer = null, waits = null, seen = null, lens;
+    const shell = { how: howTo, get busy() { return !!stage || !!document.querySelector('dialog[open]') || !!waits && !waits.stuck; }, get panel() { return cur?.id || null; }, placing: null, log: [] };
+
+    /* ---------- the strip ---------- */
+
+    const who = make('b', 'who'), when = make('span', 'when'), years = make('span', 'years', ...SEASONS.map(() => make('i'))), stop = button('icon-btn', icon('pause'), () => app.pause(), 'Pause'), pace = button('icon-btn pace', make('b', '', '1×'), () => app.pace({ 1: 2, 2: 4, 4: 1 }[app.speed]), 'Speed'), gear = button('icon-btn', icon('settings'), () => toggleTab('settings'), 'Settings, saved games and help');
+    const chips = make('ul', 'chips goods'), strip = make('header', '', make('div', 'top', make('div', 'name', who, when, years), stop, pace, gear), chips); strip.id = 'strip';
+    const chip = id => { const n = make('b'), m = make('small'), b = button('chip', [id === 'people' ? icon('people') : id === 'spirits' ? icon('spirits') : id === 'ideas' ? icon('idea') : goodIcon(id), make('span', '', n, m)], () => shell.go(id === 'people' ? { growth: true } : id === 'spirits' ? { spirits: true } : id === 'ideas' ? { tab: 'research' } : { good: id })); return { el: make('li', '', b), b, n, m }; };
+    function strips(s, T) {
+        text(who, T.name || s.name); text(when, `${AGES[s.age - 1].name} · ${SEASONS[season(s)]}, year ${year(s)}`); const now = Math.floor(s.t / 60) % 4, part = s.t % 60 / 60; [...years.children].forEach((e, i) => style(e, '--k', i < now ? 1 : i === now ? part.toFixed(2) : 0));
+        mark(stop, 'on', app.paused); if (stop.dataset.is !== String(app.paused)) { stop.dataset.is = app.paused; stop.replaceChildren(icon(app.paused ? 'play' : 'pause')); stop.setAttribute('aria-label', app.paused ? 'Go on' : 'Pause'); } text(pace.firstChild, `${app.speed}×`); attr(pace, 'aria-label', `Speed: ${{ 1: 'normal', 2: 'twice as fast', 4: 'four times as fast' }[app.speed]}. Change`); mark(strip, 'paused', app.paused);
+        const r = rates(s, T), room = homes(s, T), all = ['people']; if (s.age > 1 || s.story.chapter > 0) all.push('spirits'); if (goal(s, 'woods2')) all.push('ideas'); all.push(...goodsOf(s.age).filter(g => chipOn(s, T, g)));
+        each(chips, all, g => g, chip, (c, g) => {
+            let n, m, says, bad = false, good = false; if (g === 'people') { n = `${T.people} of ${room}`; m = 'people'; says = `People: ${T.people}, with room for ${room}.`; bad = T.people > room; } else if (g === 'spirits') { n = T.spirits; m = mood(T.spirits); says = `Spirits: ${T.spirits} of 100, ${mood(T.spirits)}.`; bad = T.spirits < 38; if (c.sad !== bad) { c.sad = bad; c.b.firstChild.replaceWith(icon(bad ? 'sad' : 'spirits')); } } else if (g === 'ideas') { const i = ideas(s).net; n = signed(i); m = 'ideas'; says = `Ideas: ${per(i)}.`; }
+            else { const q = r[g], have = T.goods[g] || 0, top = cap(s, T, g), full = have >= top * .985; n = num(Math.floor(have)); m = full && q.net > 0 ? 'full' : signed(q.net); says = `${GOODS[g].name}: ${num(Math.floor(have))} of ${num(top)}, ${full && q.net > 0 ? 'the store is full' : per(q.net)}.`; bad = have < 1 && q.use > 0 || q.net < 0 && have / -q.net * 60 < 90; good = q.net > .05 && !full; }
+            text(c.n, n); text(c.m, m); attr(c.b, 'aria-label', says); mark(c.b, 'bad', bad); mark(c.b, 'up', good);
+        }); mark(strip, 'more', chips.scrollWidth - chips.clientWidth - chips.scrollLeft > 6);
+    }
+
+    /* ---------- the tabs ---------- */
+
+    const tabs = make('nav'); tabs.id = 'tabs'; tabs.setAttribute('aria-label', 'Pages');
+    const tab = ([id, name, sign]) => { const b = button('tab', [icon(sign), make('span', '', name)], () => toggleTab(id)); b.dataset.tab = id; return b; };
+    const shownTabs = s => TABS.filter(t => t[3](s)); shell.tabs = () => shownTabs(app.s);
+    function tabbing(s) {
+        const all = shownTabs(s), few = app.wide || all.length <= FITS + 1 ? all : all.slice(0, FITS), rest = all.slice(few.length), list = rest.length ? [...few, ['more', 'More', 'more']] : few, known = s.ui.tabs ||= {};
+        each(tabs, list, t => t[0], tab, (row, t) => { const on = cur?.id === t[0] || t[0] === 'more' && rest.some(r => r[0] === cur?.id), novel = t[0] === 'more' ? rest.some(r => known[r[0]] === 1) : known[t[0]] === 1; mark(row.el, 'on', on); attr(row.el, 'aria-expanded', String(on)); mark(row.el, 'new', novel); });
+        for (const t of all) if (!known[t[0]]) { known[t[0]] = s.t < 2 || t[0] === 'town' ? 2 : 1; if (known[t[0]] === 1) shell.tell(`New: ${t[1]}. ${t[4]}`, { icon: t[2], show: { tab: t[0] } }); }
+    }
+    const toggleTab = id => { if (cur?.id === id && !trail.length) { shell.close(); return; } trail = []; if (id === 'town' && app.picture !== 'town') { app.look('town'); shell.close(); return; } shell.open(id, null); };
+
+    shell.toggle = id => { if (['build', 'research', 'world', 'story'].includes(id) && !shownTabs(app.s).some(t => t[0] === id) && id !== 'story') { shell.tell(`${TABS.find(t => t[0] === id)[1]}: a little later.`, { icon: 'clock' }); return; } toggleTab(id); };
+    shell.tapped = what => !!cur?.page.tap?.(what) && (shell.refresh(true), true);
+
+    /* ---------- goals and advice ---------- */
+
+    const aim = make('b'), next = make('small'), lead = button('aim', [icon('story'), make('span', '', aim, next)], () => shell.open('story', { near: true })), way = button('btn small', 'Show me', () => follow()), bar = meter('This goal'), chap = make('span'), chapBar = meter('This chapter'), age = make('span'), ageBar = meter('The next age');
+    const far = button('far', [make('span', 'half', chap, chapBar.el), make('span', 'half', age, ageBar.el)], () => shell.open('story', { chapter: true })), todo = make('ol', 'todo'), tips = make('ul', 'tips'), goalBox = make('section', 'goal', make('div', 'line', lead, way), bar.el, far, todo), guide = make('aside', '', goalBox, tips); guide.id = 'guide'; guide.setAttribute('aria-label', 'Goals and advice');
+    let target = null; function follow() { if (target) shell.go(target); }
+    const quiet = new Map();     // advice put aside for a while: id → until
+    function guiding(s, T) {
+        const c = compass(s), cards = c.chapter, grow = growth(s, T); let near = c.near;
+        // Stay with the goal on the card unless another has become much nearer, so that it does not jump about.
+        if (goalNow && near && near.g.id !== goalNow) { const old = cards.find(g => g.id === goalNow && !g.done); if (old) { const how = shell.how(s, old); if ((how.wait ?? 1e9) < (near.how.wait ?? 1e9) + 60) near = { g: old, how }; } }
+        if (cheer) { if (performance.now() > cheer.until) cheer = null; else { mark(goalBox, 'done', true); text(aim, cheer.text); text(next, cheer.pay); show(way, false); bar.set(1); show(bar.el, true); } } if (!cheer) {
+            mark(goalBox, 'done', false); goalNow = near?.g.id || null; const need = c.age.needs.find(n => !n.done), ready = !need && s.age < 8;
+            const just = !near && cards.find(g => g.done && !s.story.goals[g.id]); if (just) { mark(goalBox, 'done', true); text(aim, just.text); text(next, 'Done.'); show(way, false); show(bar.el, true); bar.set(1); target = null; }
+            else if (near) { const { g, how } = near, says = how.act ? (g.show?.kind || g.text.toLowerCase().includes(how.text.split(': ').pop().toLowerCase()) ? 'You have enough for it now.' : `${how.text}. You have enough for it.`) : how.show?.growth && grow.rate ? `Someone new comes ${soon((1 - (T.grown || 0)) / grow.rate)}.` : how.busy && how.learn ? `Learning ${TECHS[how.learn] && s.tech.now ? TECHS[s.tech.now].name : 'it'}, ${soon(how.wait)}.` : how.text, many = g.want > 1 ? `${num(Math.floor(g.have))} of ${num(g.want)}` : ''; text(aim, g.text); text(next, [many, says].filter(Boolean).join('. ').replace('..', '.')); target = g.show?.kind ? g.show : how.show || g.show; show(bar.el, g.want > 1); bar.set(g.have / g.want); }
+            else if (ready) { text(aim, 'Your people are ready for a new age'); text(next, 'You choose when. What you have built stays.'); target = { tab: 'turn' }; show(bar.el, false); } else if (need) { text(aim, `For the next age: ${lower(need.text)}`); text(next, need.want > 1 ? `${need.have} of ${need.want}` : 'Still missing.'); target = need.show; show(bar.el, need.want > 1); bar.set(need.have / need.want); } if (!just) show(way, !!target); text(way, ready && !near ? 'Look' : 'Show me');
+        }
+        const ch = chapter(s), done = cards.filter(g => g.done).length, all = ch ? ch.goals.length : 1; text(chap, ch ? `${ch.name}: ${done} of ${all}` : 'All chapters done'); chapBar.set(ch ? done / all : 1); text(age, s.age < 8 ? `To ${AGES[s.age].name}: ${Math.round(c.age.done * 100)}%` : 'The last age'); ageBar.set(c.age.done);
+        attr(far, 'aria-label', `${chap.textContent}. ${age.textContent}. Show all goals`); each(todo, cards.filter(g => g.id !== goalNow || cheer), g => g.id, g => { const b = button('', [make('span', 'tick', icon('check')), make('span', '', g.text)], () => shell.go(shell.how(app.s, cards.find(x => x.id === g.id) || g).show || g.show)); return { el: make('li', '', b), b }; }, (row, g) => { mark(row.el, 'done', g.done); attr(row.b, 'aria-label', `${g.done ? 'Done: ' : ''}${g.text}`); });
+        // At most two pieces of advice, on a phone one, and never what the goal says anyway.
+        const same = a => target && a.do?.show && JSON.stringify(a.do.show) === JSON.stringify(target), now = performance.now(), list = (app.settings.advice ? advice(s) : advice(s).filter(a => a.level === 0)).filter(a => (a.level === 0 || has(s, 'advice') || s.age > 1) && !(s.story.chapter === 0 && s.age === 1 && a.id === 'noidea') && !(a.id === 'turn' && !near) && !same(a) && !(quiet.get(a.id) > now) && !(a.level === 2 && a.do && a.do.ok === false)).slice(0, app.wide ? 2 : 1);
+        each(tips, list, a => a.id, a => { const says = make('b'), why = make('small'), go = button('btn quiet small', '', () => { const d = a.now.do; if (d.act) { if (app.act(d.act).ok && d.show) shell.go(d.show); } else shell.go(d.show); }), off = button('icon-btn', icon('close'), () => { quiet.set(a.id, performance.now() + 150e3); shell.refresh(true); }, 'Not now'); return { el: make('li', '', make('div', 'words', says, why), make('div', 'row', go, off)), says, why, go, off, a }; }, (row, a) => { row.a.now = a; text(row.says, a.text); text(row.why, a.why || ''); show(row.go, !!a.do); if (a.do) text(row.go, a.do.label); show(row.off, a.level > 0); mark(row.el, 'urgent', a.level === 0); });
+    }
+
+    /* ---------- the sheet that panels open in ---------- */
+
+    const title = make('h2'), backBtn = button('icon-btn', icon('back'), () => back(), 'Back'), closeBtn = button('icon-btn', icon('close'), () => shell.close(), 'Close'), body = make('div', 'body'), head = make('div', 'head', backBtn, title, closeBtn), panel = make('section', '', head, body); panel.id = 'panel'; panel.hidden = true; title.id = uid('title'); title.tabIndex = -1; panel.setAttribute('aria-labelledby', title.id); body.tabIndex = -1;
+    const FILES = { research: 'tree', space: 'workshop' };
+    const blank = { title: 'Not here yet', open(box) { box.append(make('p', 'muted', 'This page could not be loaded. The game goes on without it.'), button('btn quiet', 'Try again', async () => { const id = cur.id; try { await import(`./${FILES[id] || id}.js?again=${Date.now()}`); } catch { /* still missing */ } shell.close(); shell.open(id); })); return { refresh() {} }; } };
+    shell.open = (id, what = null, { keep = false } = {}) => {
+        const s = app.s; if (!s) return; if (shell.placing) shell.endPlacing(); if (s.ui.tabs?.[id] !== undefined) s.ui.tabs[id] = 2; if (cur?.id === id) { cur.show = what || cur.show; try { cur.page.follow?.(what); } catch (e) { console.error(e); } shell.refresh(true); if (what) title.focus({ preventScroll: true }); return; }
+        if (cur && keep) { trail.push({ id: cur.id, show: cur.page.here?.() || cur.show }); if (trail.length > 8) trail.shift(); } drop(); const def = panels.get(id) || blank, size = def.size || 'sheet'; if (def.view && app.picture !== def.view) app.look(def.view); panel.hidden = false; panel.style.transform = ''; panel.dataset.size = size; panel.dataset.id = id; hud.dataset.open = size; body.replaceChildren(); body.scrollTop = 0;
+        cur = { id, show: what, def, page: { refresh() {} } }; shell.head({}); try { cur.page = def.open(body, app, what) || cur.page; } catch (e) { console.error(e); body.replaceChildren(); cur.page = blank.open(body); } shell.refresh(true); shell.measure(); title.focus({ preventScroll: true });
+    };
+    const drop = () => { if (!cur) return; try { cur.page.close?.(); } catch (e) { console.error(e); } cur = null; };
+    shell.close = () => { trail = []; if (!cur) return; const from = cur.id; drop(); panel.hidden = true; delete hud.dataset.open; body.replaceChildren(); app.view?.mark?.(null); shell.refresh(true); shell.measure(); (tabs.querySelector(`[data-tab="${from}"]`) || app.canvas).focus({ preventScroll: true }); };
+    // The title and the arrow; a panel that goes into a detail calls this itself.
+    shell.head = ({ title: t, back: b = false } = {}) => { if (!cur) return; cur.named = t; const own = cur.def.title; text(title, t || (typeof own === 'function' ? own(app.s) : own)); show(backBtn, b || trail.length > 0); };
+    function back() { if (!cur) return false; try { if (cur.page.back?.()) { shell.refresh(true); return true; } } catch (e) { console.error(e); } const to = trail.pop(); if (to) { const rest = trail; shell.open(to.id, to.show); trail = rest; shell.head({}); return true; } shell.close(); return true; } shell.stepBack = back;
+    // A finger can push the sheet down to close it.
+    { let y0 = null, dy = 0; head.addEventListener('pointerdown', e => { if (app.wide || e.target.closest('button')) return; y0 = e.clientY; dy = 0; head.setPointerCapture(e.pointerId); }); head.addEventListener('pointermove', e => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); panel.style.transform = `translateY(${dy}px)`; }); const end = () => { if (y0 === null) return; y0 = null; if (dy > 70) shell.close(); panel.style.transform = ''; }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end); }
+
+    /* ---------- following a "Show me" ---------- */
+
+    // The best place of a kind or line to look at: one with room to work first, then any.
+    const find = (s, T, what) => { const all = T.places.filter(p => !p.hidden && (p.kind === what || build(p).line === what)); return all.find(p => usable(s, p) && slots(s, p) > p.work) || all.find(working) || all[0]; };
+    shell.go = show => {
+        const s = app.s, T = app.town; if (!show || !s) return; const keep = { keep: !!cur }, to = (id, what) => shell.open(id, what, keep); closeScenes();
+        const at = p => { if (app.picture !== 'town') app.look('town'); to('place', { place: p.id, ...(show.upgrade ? { upgrade: show.upgrade } : {}) }); };
+        if (show.place !== undefined) { const p = place(T, show.place); return p ? at(p) : to('town', null); } if (show.upgrade) { const p = T.places.find(p => BUILDS[show.upgrade].from?.includes(p.kind) && !p.next) || T.places.find(p => p.kind === show.upgrade || p.next?.kind === show.upgrade); return p ? at(p) : to('build', { build: show.upgrade }); }
+        if (show.kind) { const p = find(s, T, show.kind); return p ? at(p) : BUILDS[show.kind] && !BUILDS[show.kind].wild ? to('build', { build: show.kind }) : to('town', null); } if (show.build) { if (app.picture !== 'town') app.look('town'); return to('build', { build: show.build }); } if (show.good) return to('good', { good: show.good }); if (show.tech) return to('research', { tech: show.tech }); if (show.opens) return to('research', OPENS[show.opens] ? { tech: OPENS[show.opens].find(i => !s.tech.done[i]) || OPENS[show.opens][0] } : { opens: show.opens });
+        if (show.line) { if (show.line === 'hearth') { const p = find(s, T, 'hearth'), up = p && newest(s, p.kind); if (p && (up !== p.kind || s.age === build(p).age)) return at(p); } const k = bestOf(s, show.line); if (['home', 'store', 'larder', 'wonder'].includes(show.line)) return k ? to('build', { build: k }) : to('build', { line: show.line }); const p = find(s, T, show.line); return p ? at(p) : k ? to('build', { build: k }) : to('build', { line: show.line }); }
+        if (show.growth) return to('people', null); if (show.spirits) return to('spirits', null); if (show.busy) return to('town', { busy: true }); if (show.land !== undefined) return to('world', show); if (show.people) return to('peoples', show); if (show.army !== undefined) return to('army', show); if (show.tab) return show.tab === 'turn' ? shell.turn() : to(show.tab, show);
+    };
+
+    /* ---------- short news ---------- */
+
+    const toast = make('div'); toast.id = 'toast'; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite'); let line = [], shownNow = null;
+    shell.tell = (says, { icon: sign = 'star', show: to = null, tone = '', long = false } = {}) => { if (!says) return; if (shownNow?.says === says || line.some(l => l.says === says)) return; shell.log.push({ says, sign, to, t: app.s?.t || 0 }); if (shell.log.length > 40) shell.log.shift(); line.push({ says, sign, to, tone, long }); if (line.length > 4) line.splice(0, line.length - 4); };
+    shell.refuse = why => { const w = why?.[0]; shell.tell(w ? w.text : 'That is not possible now.', { icon: 'lock', show: w?.show }); };
+    function toasting(dt) { if (shownNow) { shownNow.left -= dt * (line.length > 1 ? 1.7 : 1); if (shownNow.left > 0 || toast.matches(':hover, :focus-within')) return; toast.replaceChildren(); shownNow = null; shell.measure(); return; } const n = line.shift(); if (!n) return; shownNow = { ...n, left: 2.4 + n.says.length * .045 + (n.long ? 2.5 : 0) }; const box = make('p', n.tone, icon(n.sign), make('span', '', n.says)); toast.replaceChildren(box); if (n.to) { const b = button('link', 'Show', () => { shownNow.left = 0; shell.go(n.to); }); b.setAttribute('aria-label', `Show: ${n.says}`); box.append(b); } }
+    const full = {};
+    shell.news = all => {
+        const s = app.s, T = app.town; let came = 0, why = ''; for (const n of all) {
+            if (n.type === 'built') { const B = BUILDS[n.kind]; shell.tell(`${B.name} is finished.`, { icon: 'build', show: { place: n.place } }); } else if (n.type === 'learned') { const X = TECHS[n.tech]; shell.tell(`Learned: ${X.name}. ${X.gives || ''}`.trim(), { icon: 'idea', show: { tech: n.tech }, long: true }); } else if (n.type === 'insight') shell.tell(`Now they see how: ${TECHS[n.tech].name} takes 30% fewer ideas.`, { icon: 'idea', show: { tech: n.tech } });
+            else if (n.type === 'goal') { cheer = { text: n.text, pay: n.pay?.length ? `Done. ${n.pay.map(p => p.text).join(', ')}.` : 'Done.', until: performance.now() + 2600 }; goalNow = null; shell.say(`Goal reached: ${n.text}. ${cheer.pay}`); } else if (n.type === 'person') { came += n.n; why = n.why || why; } else if (n.type === 'lost') shell.tell(`${n.why}${/[.!?]$/.test(n.why) ? '' : '.'} You have ${T.people} ${T.people === 1 ? 'person' : 'people'} now.`, { icon: 'warn', tone: 'bad', show: { growth: true } });
+            else if (n.type === 'full') { if (!(full[n.good] > s.t - 240)) { full[n.good] = s.t; shell.tell(`Your store of ${lower(GOODS[n.good].name)} is full. What comes now is lost.`, { icon: n.good, show: { good: n.good } }); } } else if (n.type === 'hunger') shell.tell('There is no food left.', { icon: 'warn', tone: 'bad', show: { good: 'food' } }); else if (n.type === 'cold') shell.tell('There is no wood left for the fires.', { icon: 'warn', tone: 'bad', show: { good: 'wood' } });
+            else if (n.type === 'after') shell.tell([n.text, ...(n.tells || []).map(t => `${t.text}.`)].join(' '), { icon: 'talk', long: true }); else if (n.type === 'chapter') scenes.push(() => chapterScene(app, n, all.find(x => x.type === 'nextchapter'))); else if (n.type === 'age') scenes.push(() => ageScene(app, n)); else if (n.type === 'battle' && n.battle?.sides) scenes.push(() => battleScene(app, n.battle)); else if (n.type === 'met') { const p = s.peoples.find(p => p.id === n.people); if (p) shell.tell(`You have met ${p.name}.`, { icon: 'peoples', show: { people: p.id }, long: true }); } else if (n.type === 'world') { if (!n.quiet) shell.tell(n.text, { icon: n.icon || 'world', show: n.people?.length ? { people: n.people[0] } : null }); } else if (n.type === 'trust') { if (cur?.id === 'peoples') shell.tell(`${s.peoples.find(p => p.id === n.people)?.name || 'They'}: ${signed(n.by)} trust. ${n.why || ''}`.trim(), { icon: 'peoples' }); } else if (['event', 'nextchapter', 'start', 'gone'].includes(n.type)) { /* seen elsewhere */ } else if (n.text) shell.tell(n.text, { icon: n.icon || 'star', show: n.show, tone: n.tone || '', long: n.text.length > 70 });
+        } if (came) shell.tell(why ? `${why}${/[.!?]$/.test(why) ? '' : '.'} ${T.people} people now.` : `${came === 1 ? 'Someone new has' : `${came} new people have`} come to stay. ${T.people} people now.`, { icon: 'people', show: { growth: true } });
+    };
+    // Only for a screen reader.
+    const voice = make('p', 'vh'); voice.setAttribute('aria-live', 'polite'); shell.say = t => { voice.textContent = t; };
+
+    /* ---------- scenes: an event, a chapter, an age, a question ---------- */
+
+    const scenes = []; const closeScenes = () => { for (const d of document.querySelectorAll('dialog[open]')) d.dispatchEvent(new CustomEvent('aside')); };
+    shell.turn = () => openScene(app, 'turn'); shell.scene = fn => scenes.push(fn);
+    function staging(s) {
+        if (stage || document.querySelector('dialog[open]') || shell.placing) return; if (scenes.length) return scenes.shift()(); const e = s.story.event; if (!e) { waits = null; return; } if (waits?.id === e.id && waits.t === e.t) return; waits = null; eventScene(app, stuck => { waits = { id: e.id, t: e.t, stuck }; shell.refresh(true); });
+    }
+    const pill = button('pill', [icon('talk'), make('span', '', 'Someone is waiting for your answer'), make('b', '', 'Answer')], () => { waits = null; staging(app.s); }); pill.hidden = true;
+    shell.ask = ({ title: t, text: says, yes = 'Yes', no = 'No' }) => new Promise(done => { const d = make('dialog', 'ask'), h = make('h2', '', t), end = v => { d.close(); d.remove(); done(v); }; h.id = uid('ask'); d.setAttribute('aria-labelledby', h.id); add(d, h, says && make('p', '', says), make('div', 'keys', button('btn', yes, () => end(true)), button('btn quiet', no, () => end(false)))); d.addEventListener('cancel', e => { e.preventDefault(); end(false); }); document.body.append(d); d.showModal(); });
+    // The whole screen for a battle or a flight.
+    let stage = null; const skip = button('btn quiet small', 'Skip', () => { app.view?.skip?.(); stage?.(null); }); skip.id = 'skip'; shell.play = async (name, options = {}) => { const old = app.picture; hud.classList.add('away'); $('game').append(skip); skip.focus({ preventScroll: true }); return new Promise(async done => { const end = r => { if (!stage) return; stage = null; skip.remove(); hud.classList.remove('away'); app.look(old); done(r); }; stage = end; if (!await app.look(name, { ...options, done: end })) end(null); }); }; shell.back = r => stage?.(r);
+
+    /* ---------- labels on the picture ---------- */
+
+    const tags = []; const tag = () => { const sign = make('i', 'sign'), says = make('span'), m = meter('Progress'), el = make('div', 'label', sign, says, m.el); el.hidden = true; tagBox.append(el); return { el, sign, says, m, what: null }; }; for (let i = 0; i < 8; i++) tags.push(tag());
+    function labels(s, T) {
+        const want = []; if (app.picture === 'town' && app.playing) {
+            const chosen = cur?.id === 'place' ? cur.page.here?.()?.place : null, k = target?.kind || target?.place && target.place, aimAt = !cur && !shell.placing && goalNow && !cheer ? typeof k === 'number' ? place(T, k) : k ? find(s, T, k) : null : null; if (chosen) { const p = place(T, chosen); if (p) want.push({ p, says: `${build(p).name}${slots(s, p) && usable(s, p) ? ` ${p.work} of ${slots(s, p)}` : ''}`, cls: 'chosen' }); }
+            if (aimAt && aimAt.built >= 1 && !aimAt.next) want.push({ p: aimAt, says: s.age === 1 && s.story.chapter === 0 ? `Tap here: ${lower(build(aimAt).name)}` : build(aimAt).name, cls: 'here' }); const per = crews(s); sites(T).slice(0, 4).forEach((p, i) => { if (p.id === chosen) return; const kind = p.next ? p.next.kind : p.kind, k = p.next ? p.next.done : p.built; want.push({ p, says: i < per ? span((1 - k) * buildTime(s, kind)) : 'waiting', k, cls: 'site' }); });
+            if (!cur) for (const p of T.places) if (p.work && p.fed < .5 && want.length < 7) { const g = Object.keys(build(p).uses || {}).find(g => (T.goods[g] || 0) < 2); if (g) want.push({ p, says: `no ${lower(GOODS[g]?.name || '')}`, cls: 'lack' }); }
+        } tags.forEach((t, i) => { const w = want[i]; t.what = w ? w.p.id : null; if (!w) { show(t.el, false); return; } if (fresh(t.el, 'said', w.says)) t.wide = 0; text(t.says, w.says); if (t.cls !== w.cls) { t.cls = w.cls; t.el.className = `label ${w.cls}`; } show(t.m.el, w.k !== undefined); if (w.k !== undefined) t.m.set(w.k); t.el.dataset.place = w.p.id; });
+    }
+    const AT = {}; function floating() { const v = app.view; for (const t of tags) { if (t.what === null || !v?.where) { if (!t.el.hidden) show(t.el, false); continue; } AT.place = t.what; const q = v.where(AT); if (!q || !q.on && t.cls !== 'here') { show(t.el, false); continue; } show(t.el, true); let { x, y } = q, off = false; if (t.cls === 'here' || t.cls === 'chosen') { const i = shell.inset || {}, half = (t.wide ||= t.el.offsetWidth) / 2 + 6, X = Math.min(app.canvas.clientWidth - (i.right || 0) - half, Math.max((i.left || 0) + half, x)), Y = Math.min(app.canvas.clientHeight - (i.bottom || 0) - 14, Math.max((i.top || 0) + 44, y)); off = Math.abs(X - x) > half || Math.abs(Y - y) > 20; x = X; y = Y; } mark(t.el, 'off', off); t.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`; } }
+
+    /* ---------- the buttons on the picture ---------- */
+
+    lens = make('div', '', button('icon-btn', icon('fire'), () => { if (app.picture === 'town') app.view?.focus?.({ fire: true }); else app.look('town'); }, 'To the fire'), button('icon-btn more-wide', icon('plus'), () => app.view?.zoom?.(1.35), 'Closer'), button('icon-btn more-wide', icon('minus'), () => app.view?.zoom?.(1 / 1.35), 'Further away'), button('icon-btn', icon('turn'), () => app.view?.turn?.(1), 'Turn the picture')); lens.id = 'lens';
+
+    /* ---------- putting it together ---------- */
+
+    hud.append(strip, tabs, panel, guide, lens, make('div', 'low', pill, toast), voice);
+    placing(Object.assign(app, { shell }));
+    // How much of the picture is covered, so that what we look at lies in the middle of the rest.
+    const NONE = { top: 0, right: 0, bottom: 0, left: 0 }, told = new WeakMap();
+    // Tells the view in front, and looks again at what it was just asked to look at, since the middle of the free part has moved.
+    const tellView = i => { const v = app.view, as = JSON.stringify(i); if (!v?.inset || !app.drawn || told.get(v) === as) return; told.set(v, as); v.inset(i); if (v.wanted && performance.now() - v.wanted.at < 900) { const at = v.wanted.at; v.focus(v.wanted.w); v.wanted.at = at; } };
+    shell.measure = () => {
+        if (hud.hidden) { shell.inset = NONE; tellView(NONE); return; } const c = app.canvas.getBoundingClientRect(), box = e => !e || e.hidden || !e.offsetHeight ? null : e.getBoundingClientRect(), st = box(strip), tb = box(tabs), pn = box(panel), gd = box(guide), pb = box(shell.bar), wide = app.wide, i = { ...NONE }; i.top = Math.max(st?.bottom || 0, !wide && gd ? gd.bottom : 0) - c.top;
+        if (wide) { i.left = Math.max(tb?.right || 0, pn?.right || 0) - c.left; i.right = gd ? c.right - gd.left : 0; i.bottom = pb ? c.bottom - pb.top : 0; } else i.bottom = c.bottom - Math.min(tb?.top ?? c.bottom, pn?.top ?? c.bottom, pb?.top ?? c.bottom); for (const k in i) i[k] = Math.max(0, Math.round(i[k])); shell.inset = i; style(document.documentElement, '--low', `${i.bottom}px`); tellView(i);
+    }; const watch = new ResizeObserver(() => shell.measure()); for (const e of [strip, tabs, panel, guide]) watch.observe(e);
+    // now: something was done. Otherwise four times a second; what is costly once a second.
+    shell.refresh = now => { const s = app.s; if (!s || hud.hidden) return; const T = app.town, t = performance.now(); try { strips(s, T); if (now || t - last > 950) { last = t; guiding(s, T); tabbing(s); } if (cur) { cur.page.refresh?.(s); const own = cur.def.title; if (typeof own === 'function' && !cur.named) text(title, own(s)); } shell.placer?.refresh?.(s); labels(s, T); staging(s); show(pill, !!waits && !document.querySelector('dialog[open]')); mark(hud, 'placing', !!shell.placing); } catch (e) { if (seen !== String(e)) { seen = String(e); console.error(e); } } };
+    shell.frame = dt => { floating(); toasting(dt); };
+    shell.begin = fresh => { drop(); trail = []; panel.hidden = true; delete hud.dataset.open; line = []; shownNow = null; toast.replaceChildren(); goalNow = null; cheer = null; waits = null; scenes.length = 0; quiet.clear(); shell.log.length = 0; hud.hidden = false; document.body.dataset.mode = 'play'; document.documentElement.style.setProperty('--us', app.s.colour); app.canvas.tabIndex = 0; if (!fresh && !app.s.ui.tabs) app.s.ui.tabs = Object.fromEntries(shownTabs(app.s).map(t => [t[0], 2])); if (fresh) scenes.push(() => beginScene(app)); shell.refresh(true); };
+    shell.end = () => { if (shell.placing) shell.endPlacing(); drop(); panel.hidden = true; hud.hidden = true; for (const d of document.querySelectorAll('dialog')) d.remove(); app.canvas.tabIndex = -1; shell.measure(); };
+    return shell;
+}

@@ -1,0 +1,70 @@
+// Puts the game together: one canvas, the pictures on it, the clock, the rules, the page over it, and saving.
+import { act, can, take, touch } from './sim/core.js';
+import { newGame, step } from './sim/game.js';
+import { LANDS } from './ui/starts.js';
+import { setThumbs } from './ui/dom.js';
+import * as store from './ui/save.js';
+import { createShell } from './ui/shell.js';
+import { createTitle } from './ui/title.js';
+import { attachInput } from './ui/input.js';
+import { createFlat } from './ui/flat.js';
+import './ui/place.js'; import './ui/build.js'; import './ui/story.js'; import './ui/settings.js';
+
+const canvas = document.getElementById('picture'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const settings = { quality: 'auto', words: 'normal', still: false, advice: true, sound: false, ...read() };
+function read() { try { const o = JSON.parse(localStorage.getItem('first-fire-settings')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
+
+/* ---------- pictures: each is loaded on its own, and the game goes on without it ---------- */
+
+const VIEWS = { town: ['town', 'createTownView'], world: ['globe', 'createWorldView'], battle: ['battle', 'createBattleView'], flight: ['flight', 'createFlightView'], star: ['stars', 'createStarView'] }, coming = {};
+let px = null; const phone = matchMedia('(pointer: coarse)').matches, LEVEL = () => settings.quality === 'fine' ? 2 : settings.quality === 'light' ? 0 : phone ? 1 : 2;
+async function pixels() { try { const m = await import('./view/pixel.js'); px = m.createPixels(canvas, { quality: LEVEL() }); px.auto = settings.quality === 'auto'; size(); } catch (e) { console.warn('No fine picture on this device; a plain map instead.', e); px = null; } }
+export const loadView = name => coming[name] ||= (async () => { let v = null; if (px) try { v = await import(`./view/${VIEWS[name][0]}.js`).then(m => m[VIEWS[name][1]](px)); } catch (e) { console.warn(`The picture "${name}" is not there.`, e); } if (!v && name === 'town') v = createFlat(canvas, app); if (v) { const focus = v.focus?.bind(v); if (focus) v.focus = w => { v.wanted = { w, at: performance.now() }; return focus(w); }; app.views[name] = v; } return v; })();
+function size() { if (px) px.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio); for (const v of Object.values(app.views)) v?.resize?.(); app.shell?.measure(); }
+
+/* ---------- what the page and the panels may do ---------- */
+
+const app = {
+    s: null, slot: 0, townId: 0, speed: 1, paused: false, playing: false, picture: 'town', drawn: 0, views: {}, settings, store, LANDS, canvas, sound: null,
+    get town() { return app.s.towns[app.townId] || app.s.towns[0]; }, get still() { return settings.still || calm.matches; }, get wide() { return innerWidth >= 760; },
+    can: c => can(app.s, app.townId && c.town === undefined ? { ...c, town: app.townId } : c),
+    act(c) { const r = act(app.s, app.townId && c.town === undefined ? { ...c, town: app.townId } : c); if (r.ok) hear(); else app.shell.refuse(r.why); app.shell.refresh(true); return r; },
+    set(name, v) { settings[name] = v; try { localStorage.setItem('first-fire-settings', JSON.stringify(settings)); } catch { /* a private window */ } if (name === 'quality' && px) { px.auto = v === 'auto'; px.setQuality?.(LEVEL()); size(); } apply(); },
+    // Which picture is in front.
+    // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
+    look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { app.picture = name; app.drawn = 0; app.views.town?.front?.(name === 'town'); v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
+    get view() { return app.views[app.picture]; },
+    pause(on = !app.paused) { app.paused = on; app.shell.refresh(true); }, pace(n) { app.speed = n; app.paused = false; app.shell.refresh(true); },
+    async keep() { if (!app.s || !app.slot) return false; const ok = await store.put(app.slot, app.s); app.kept = ok ? Date.now() : app.kept; app.unsafe = !ok; return ok; },
+    // Begin, or go on with, a game.
+    start(s, slot, fresh) { app.s = s; app.slot = slot; app.townId = 0; app.speed = 1; app.paused = false; app.picture = 'town'; app.drawn = 0; app.views.town?.front?.(true); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); },
+    fresh: o => newGame(o),
+    async leave() { await app.keep(); app.playing = false; app.picture = 'town'; app.views.town?.front?.(true); app.shell.end(); app.title.open(); }
+};
+function apply() { document.body.dataset.words = settings.words; document.body.classList.toggle('still', app.still); app.sound?.set(settings.sound); }
+
+/* ---------- the clock ---------- */
+
+let before = 0, owed = 0, tick = 0, saved = 0, broken = 0;
+// Everything the rules have told since the last time goes to the picture, the sound and the page.
+function hear() { const all = take(app.s); if (!all.length) return; try { app.view?.news?.(all); } catch (e) { console.error(e); } try { app.sound?.news(all); } catch (e) { console.error(e); } app.shell.news(all); }
+function frame(now) {
+    requestAnimationFrame(frame); const dt = Math.min(.1, Math.max(0, (now - before) / 1000)); before = now; const s = app.s; if (document.hidden) return;
+    const runs = app.playing && !app.paused && !app.shell.busy; if (runs) { owed += dt * app.speed; for (let n = 0; owed >= 1 && n < 6; n++) { owed -= 1; try { step(s); } catch (e) { if (!broken++) { console.error(e); app.shell.tell('A rule of the game went wrong. The game goes on, and your last save is safe.', { icon: 'warn' }); } } if (s.story.event) { owed = 0; break; } } if (owed > 2) owed = 0; hear(); }
+    const v = app.view; if (v && (s || app.title.s)) try { v.frame(dt, s && app.playing ? s : app.title.s || s, { paused: !runs }); } catch (e) { if (!v.broke) { v.broke = true; console.error(e); } }
+    // The pictures share one camera, so a view hears what the page covers only once it has drawn a picture of its own.
+    if (v && !app.drawn) { app.drawn = 1; app.shell.measure(); }
+    if (app.playing) { app.shell.frame(dt); tick += dt; if (tick > .25) { tick = 0; app.shell.refresh(); } saved += dt; if (saved > 20) { saved = 0; app.keep(); } }
+}
+
+/* ---------- the start ---------- */
+
+app.shell = createShell(app); app.title = createTitle(app); app.tell = app.shell.tell; app.refuse = app.shell.refuse; app.ask = app.shell.ask; app.go = app.shell.go; app.open = app.shell.open; app.close = app.shell.close; app.head = app.shell.head; app.play = app.shell.play; app.back = app.shell.back; attachInput(app); apply();
+calm.addEventListener('change', apply); addEventListener('resize', size); new ResizeObserver(size).observe(canvas);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.playing) app.keep(); app.sound?.rest?.(); } else before = performance.now(); }); addEventListener('pagehide', () => { if (app.playing) app.keep(); });
+await app.title.open(); before = performance.now(); requestAnimationFrame(frame);
+await pixels(); const v = await loadView('town'); if (app.playing) { v?.show(app.s, 0); app.shell.measure(); v?.focus({ fire: true }); } else if (app.title.s) v?.show(app.title.s, 0);
+if (px) import('./view/thumbs.js').then(m => { m.useThumbs?.(px); setThumbs(m.thumb); }).catch(() => {}); import('./sound.js').then(m => { app.sound = m.createSound(); app.sound.set(settings.sound); app.shell.refresh(true); }).catch(() => {});
+// The panels of others. One that is missing says so when it is opened.
+for (const f of ['tree', 'world', 'trade', 'peoples', 'army', 'laws', 'book', 'workshop', 'missions']) import(`./ui/${f}.js`).then(() => app.shell.refresh(true)).catch(e => app.missing = { ...app.missing, [f]: String(e) });
+globalThis.fire = app;

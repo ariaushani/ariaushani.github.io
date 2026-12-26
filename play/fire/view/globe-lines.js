@@ -1,0 +1,30 @@
+// Lines over the ground (roads, trade, marches), one dot wide with a dark dot under them, and soft round lights (towns at night, fires, pulses).
+import * as THREE from '../lib/three.js';
+import { EARTH } from './globe-ground.js';
+
+export const ROAD = 0, TRADE = 1, SEA = 2, RAIL = 3, AIR = 4, MARCH = 5;
+export function createLines(px, earth) {
+    const share = { uShape: earth.uShape, uRelief: earth.uRelief, uLod: earth.uLod, uStill: earth.uStill, uDay: earth.uDay, uPicture: { value: px.ink.uSize.value }, uDash: { value: 1 }, uFront: { value: new THREE.Vector3() }, uShow: { value: 1 } };
+    const V = `in vec4 iWay, iColor; uniform mat4 uView; uniform vec2 uPicture, uDrop; uniform vec3 uFront; out vec4 vWay; flat out vec4 vColor; ${EARTH} void main() { vec3 D = normalize(iWay.xyz); float k = iColor.w, arc = k > 3.5 && k < 4.5 ? iWay.w : 0.; vec4 c = uView * vec4(D * (R + riseOf(textureLod(uShape, mapOf(D), max(uLod, 1.))) + .06 + max(0., arc)), 1.); c.xy += uDrop / uPicture * 2.; c.z -= .004; gl_Position = c; if (dot(D, uFront) > .02) gl_Position.z = 1.5; vWay = vec4(D, iWay.w); vColor = iColor; }`;
+    const F = `in vec4 vWay; flat in vec4 vColor; uniform float uDash, uUnder, uShow; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; ${EARTH} void main() { if (bayer(gl_FragCoord.xy) + .5 > uShow) discard; float k = vColor.w, a = vWay.w * uDash, t = uStill > .5 ? 0. : floor(uTime * 8.) / 8.; vec3 c = vColor.rgb;
+        if (k > .5 && k < 1.5) { if (fract(a * .125 - t * .5) > .62) discard; } else if (k > 1.5 && k < 2.5) { if (fract(a * .167 - t * .4) > .5) discard; } else if (k > 2.5 && k < 3.5) { if (uUnder > .5 && fract(a * .25) > .5) discard; } else if (k > 3.5 && k < 4.5) { if (fract(gl_FragCoord.x * .13 + gl_FragCoord.y * .13 - t) > .5) discard; } else if (k > 4.5) { if (fract(a * .1 - t * .8) > .5) discard; }
+        float L = dayAt(normalize(vWay.xyz)); oColor = vec4(uUnder > .5 ? vec3(.02, .025, .035) : c * mix(.62, 1., L), 0.); oEdge = vec4(.5, .5, 1., 0.); }`;
+    const mat = (x, y, under) => px.common(V, F, { ...share, uDrop: { value: new THREE.Vector2(x, y) }, uUnder: { value: under } }, { depthWrite: false }), dark = mat(0, -1, 1), light = mat(0, 0, 0), g = new THREE.BufferGeometry(); let way = new Float32Array(4096), col = new Float32Array(4096), n = 0;
+    const set = () => { g.setAttribute('iWay', new THREE.BufferAttribute(way, 4)); g.setAttribute('iColor', new THREE.BufferAttribute(col, 4)); }; set(); const a = new THREE.LineSegments(g, dark), b = new THREE.LineSegments(g, light); a.frustumCulled = b.frustumCulled = false; a.renderOrder = 1; b.renderOrder = 1.1;
+    // Lights: whole circles of light, added to what is there. kind 0 a town (only at night), 1 a fire (always), 2 a pulse (a ring).
+    const q = new THREE.InstancedBufferGeometry(), GN = 220, ga = new Float32Array(GN * 12), gb = new THREE.InstancedInterleavedBuffer(ga, 12); let gn = 0; q.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); q.setIndex([0, 1, 2, 0, 2, 3]); gb.setUsage(THREE.DynamicDrawUsage); ['iWhere', 'iHow', 'iTint'].forEach((k, i) => q.setAttribute(k, new THREE.InterleavedBufferAttribute(gb, 4, i * 4)));
+    const glow = px.common(`in vec3 position; in vec4 iWhere, iHow, iTint; uniform mat4 uView; uniform vec2 uPicture; uniform vec3 uFront; out vec2 vUv; flat out vec4 vHow, vTint; ${EARTH} void main() { vec3 D = iWhere.xyz; vec4 c = uView * vec4(D * (R + riseOf(textureLod(uShape, mapOf(D), max(uLod, 1.))) + .1), 1.); c.xy += position.xy * vec2(1., .8) * iHow.x / uPicture * 2.; float see = -dot(D, uFront), night = 1. - smoothstep(.15, .6, dayAt(D)); gl_Position = see < .03 ? vec4(2., 2., 2., 1.) : vec4(c.xy, -.9, 1.); vUv = position.xy; vHow = iHow; vTint = vec4(iTint.rgb * smoothstep(.0, .25, see) * (iHow.y < .5 ? night : iHow.y < 1.5 ? .35 + .65 * night : 1.), iTint.a); }`,
+        `in vec2 vUv; flat in vec4 vHow, vTint; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; void main() { float r = length(vUv), f = vHow.y > 1.5 ? 1. - smoothstep(.0, .14, abs(r - .84)) : pow(max(0., 1. - r), 1.8); f = floor(f * 6. + .5 + bayer(gl_FragCoord.xy) * .95) / 6.; if (f <= 0.) discard; oColor = vec4(vTint.rgb * f * vTint.a, 0.); oEdge = vec4(0.); }`, share, { depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), lights = new THREE.Mesh(q, glow); lights.frustumCulled = false; lights.renderOrder = 1.5;
+    return {
+        meshes: [a, b, lights], u: share,
+        begin() { n = 0; },
+        // way: from globe-ways; high: how far it rises in the middle (planes).
+        add(w, kind, [r, g1, b1], high = 0, from = 0) {
+            const need = (n + (w.n - 1) * 2) * 4; if (need > way.length) { const size = Math.max(need, way.length * 2), w2 = new Float32Array(size), c2 = new Float32Array(size); w2.set(way); c2.set(col); way = w2; col = c2; }
+            for (let i = Math.floor(from * (w.n - 1)); i < w.n - 1; i++) for (let j = 0; j < 2; j++) { const k = (i + j) * 3, o = n++ * 4, t = (i + j) / (w.n - 1); way[o] = w.at[k]; way[o + 1] = w.at[k + 1]; way[o + 2] = w.at[k + 2]; way[o + 3] = kind === AIR ? high * Math.sin(Math.PI * t) : t * w.length * 64; col[o] = r; col[o + 1] = g1; col[o + 2] = b1; col[o + 3] = kind; }
+        },
+        end() { if (g.attributes.iWay.array !== way) { g.dispose(); set(); } g.setDrawRange(0, n); g.attributes.iWay.needsUpdate = g.attributes.iColor.needsUpdate = true; a.visible = b.visible = n > 0; },
+        lightsBegin() { gn = 0; }, light(x, y, z, size, kind, r, g1, b1, much) { if (gn >= GN) return; let i = gn++ * 12; ga[i++] = x; ga[i++] = y; ga[i++] = z; ga[i++] = 0; ga[i++] = size; ga[i++] = kind; ga[i++] = 0; ga[i++] = 0; ga[i++] = r; ga[i++] = g1; ga[i++] = b1; ga[i] = much; }, lightsEnd() { q.instanceCount = gn; lights.visible = gn > 0; gb.needsUpdate = true; },
+        dispose() { g.dispose(); q.dispose(); dark.dispose(); light.dispose(); glow.dispose(); }
+    };
+}

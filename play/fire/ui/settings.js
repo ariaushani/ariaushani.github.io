@@ -1,0 +1,33 @@
+// Settings, saved games, help, and the page behind "More" on a phone.
+import { block, button, each, icon, make, panel, switcher, text, toggle } from './dom.js';
+import { ago, filePick, slotList } from './title.js';
+
+panel('more', {
+    title: 'More', icon: 'more',
+    open(box, app) {
+        const ul = make('ul', 'list'); box.append(ul);
+        return { refresh(s) { const all = app.shell.tabs().slice(4); each(ul, all, t => t[0], ([id, name, sign, , says]) => { const dot = make('i', 'dot'); return { el: make('li', '', button('item', [icon(sign), make('span', 'words', make('b', '', name), make('small', '', says)), dot, make('span', 'go', icon('back'))], () => app.open(id, null, { keep: true }))), dot, id }; }, row => { row.dot.hidden = s.ui.tabs?.[row.id] !== 1; }); } };
+    }
+});
+
+panel('settings', {
+    title: 'Settings', icon: 'settings',
+    open(box, app) {
+        const S = app.settings, says = make('p', 'muted'), kept = make('p', 'muted'), games = make('div'); says.setAttribute('role', 'status');
+        const sound = toggle('Sound', on => app.set('sound', on), 'Small noises from the town. No music.'), tips = toggle('Advice', on => app.set('advice', on), 'A line under your goals when something could go better. Real trouble is always shown.'), still = toggle('Less movement', on => app.set('still', on), 'The picture jumps to a place instead of gliding.'), q = switcher([['auto', 'Automatic'], ['fine', 'Fine'], ['light', 'Light']], v => app.set('quality', v), 'Picture'), w = switcher([['normal', 'Normal'], ['large', 'Large']], v => app.set('words', v), 'Size of the words'); q.set(S.quality); w.set(S.words);
+        async function list() { const { ul } = await slotList(app, (n, at) => at === app.slot ? [make('span', 'tag', 'this game')] : [button('btn quiet small', n ? 'Save here instead' : 'Save here', async () => { if (n && !await app.ask({ title: `Replace ${n.name}?`, text: 'The game in this place is lost.', yes: 'Replace it', no: 'No' })) return; app.slot = at; await app.keep(); says.textContent = `Saved in place ${at}. The game goes on from there.`; list(); }, n ? `Save this game over ${n.name}` : `Save this game in place ${at}`)]); games.replaceChildren(ul); } list();
+        box.append(block('This game', kept, games, make('div', 'row wrap', button('btn quiet', 'Save now', async () => { const ok = await app.keep(); says.textContent = ok ? 'Saved.' : 'This browser does not let the game keep anything. Save it to a file.'; list(); }), button('btn quiet', 'Save to a file', () => { app.store.toFile(app.s); says.textContent = 'The file is with your downloads. Open it on any device from the title.'; }), filePick(app, async s => { if (await app.ask({ title: `Open ${s.name}?`, text: 'It takes the place of the game you are playing. Save that to a file first if you want to keep it.', yes: 'Open it', no: 'No' })) app.start(s, app.slot, false); }, says)), says),
+            block('Sound and picture', sound.el, still.el, make('p', '', 'Picture'), make('p', 'muted', 'Choose Light if the game stutters or the phone gets warm.'), q.el, make('p', '', 'Size of the words'), w.el), block('Help', tips.el, button('btn quiet', 'How it works, and the keys', () => app.open('help', null, { keep: true }))), block('', button('btn quiet', 'Save and go to the title', () => app.leave())));
+        return { refresh() { sound.set(S.sound); tips.set(S.advice); still.set(S.still); text(kept, app.unsafe ? 'This browser does not let the game keep anything. Save it to a file before you leave.' : `Saved by itself every 20 seconds, and when you leave. Last saved ${app.kept ? ago(app.kept) : 'just now'}.`); } };
+    }
+});
+
+const KEYS = [['Space', 'Stop the time, and go on'], ['1  2  3', 'Speed: normal, double, four times'], ['T  B  R  W', 'Town, build, ideas, world'], ['G', 'Goals'], ['F', 'To the fire'], ['Arrows', 'Move the picture'], ['+  −', 'Closer, further away'], ['Q  E', 'Turn the picture'], ['Enter', 'Put a building where the ghost stands'], ['Esc', 'Back, or close']];
+panel('help', {
+    title: 'How it works', icon: 'help',
+    open(box) {
+        const li = (sign, b, t) => make('li', '', icon(sign), make('span', 'words', make('b', '', b), make('small', '', t)));
+        box.append(make('ul', 'opens', li('story', 'The card at the top is what to do now', 'Press "Show me", and the game takes you there. The two lines under it are this chapter, and the way to the next age.'), li('people', 'People do everything', 'Tap a place and give it people. They gather, build, think and teach.'), li('clock', 'Everything is counted a season', 'A season is one minute. "+6" next to food means six more every season, after everyone has eaten.'), li('lock', 'A grey button says why', 'It tells you what is missing, how long that takes, and where to get it.'), li('winter', 'Winter comes every fourth season', 'Fields and berries rest, and fires burn wood. Fill your stores in autumn.'), li('health', 'You cannot lose', 'A bad year costs something, but your people never disappear, and you can always go on.'), li('save', 'The game waits for you', 'Nothing happens while you are away.')),
+            block('Keys', make('dl', 'keys-list', ...KEYS.map(([k, t]) => make('div', '', make('dt', '', ...k.split('  ').map(x => make('kbd', '', x))), make('dd', '', t))))), block('With a finger', make('ul', 'plain', make('li', '', 'Drag to move, pinch to come closer.'), make('li', '', 'Tap a building or a wild place to open it.'), make('li', '', 'Push a page down to close it.')))); return { refresh() {} };
+    }
+});

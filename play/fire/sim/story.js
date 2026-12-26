@@ -11,8 +11,9 @@ import { ask } from './ask.js';
 export const acts = {};         // other parts of the rules add what they can do: acts.raid = { do: (s, e) => …, says: (s, e) => 'text' }
 export function apply(s, effects) {
     const T = home(s); for (const e of effects || []) {
+        if (e.call) { acts[e.call]?.do(s, e); if (e.say) remember(s, e.say, e.icon); continue; } // what is called reads the other fields itself: { call: 'theywar', people: 'oru' }
         if (e.good) T.goods[e.good] = clamp((T.goods[e.good] || 0) + e.add, 0, Math.max(cap(s, T, e.good), T.goods[e.good] || 0)); else if (e.people) e.people > 0 ? join(s, T, e.people, e.why) : leave(s, T, -e.people, e.why || 'Lost'); else if (e.ideas) s.tech.spare = (s.tech.spare || 0) + e.ideas; else if (e.tech) learn(s, e.tech, e.why); else if (e.key) e.for ? lasting(s, e.key, e.by, e.for, e.why) : s.lasting.push({ key: e.key, by: e.by, why: e.why });
-        else if (e.flag) s.flags[e.flag] = !e.not; else if (e.lean) s.lean[e.lean] = (s.lean[e.lean] || 0) + e.by; else if (e.trust) for (const p of s.peoples) if (p.met && (e.trust === 'met' || p.id === e.trust)) p.memory.push({ by: e.by, why: e.why || 'What you did', t: s.t }); if (e.say) remember(s, e.say, e.icon); if (e.call) acts[e.call]?.do(s, e);
+        else if (e.flag) s.flags[e.flag] = !e.not; else if (e.lean) s.lean[e.lean] = (s.lean[e.lean] || 0) + e.by; else if (e.trust) for (const p of s.peoples) if (p.met && (e.trust === 'met' || p.id === e.trust)) p.memory.push({ by: e.by, why: e.why || 'What you did', t: s.t }); if (e.say) remember(s, e.say, e.icon);
     } touch(s);
 }
 source(s => s.lasting);
@@ -22,8 +23,9 @@ export const KEYNAMES = {};     // other parts add names for their own keys
 export const amount = (key, by) => POINTS.has(key) || /^(slots|limit|homes)/.test(key) ? `${by > 0 ? '+' : '−'}${Math.abs(by)}` : `${by > 0 ? '+' : '−'}${Math.round(Math.abs(by) * 100)}%`;
 // Every effect in plain words: [{ text, good: true | false | null }].
 export const tell = (s, effects) => (effects || []).map(e => {
+    if (e.call) { const t = acts[e.call]?.says?.(s, e); return t ? { text: t, good: e.nice ?? null } : null; }
     if (e.good) return { text: `${e.add > 0 ? '+' : '−'}${Math.abs(Math.round(e.add))} ${GOODS[e.good].name.toLowerCase()}`, good: e.add > 0 }; if (e.people) return { text: `${e.people > 0 ? '+' : '−'}${Math.abs(e.people)} ${Math.abs(e.people) === 1 ? 'person' : 'people'}`, good: e.people > 0 }; if (e.ideas) return { text: `+${e.ideas} ideas`, good: true }; if (e.tech) return { text: `Learn ${TECHS[e.tech].name}`, good: true };
-    if (e.key) { const bad = /^(cost|buildtime|eat|cold|use|upkeep|risk|unrest)/.test(e.key) ? e.by > 0 : e.by < 0; return { text: `${amount(e.key, e.by)} ${keyName(e.key)}${e.for ? ` for ${e.for >= YEAR ? `${Math.round(e.for / YEAR * 2) / 2} ${e.for >= YEAR * 1.5 ? 'years' : 'year'}` : 'a season or so'}` : ''}`, good: !bad }; } if (e.trust) return { text: `${e.by > 0 ? '+' : '−'}${Math.abs(e.by)} trust ${e.trust === 'met' ? 'with everyone you know' : `with ${s.peoples.find(p => p.id === e.trust)?.name || 'them'}`}`, good: e.by > 0 }; if (e.call) { const t = acts[e.call]?.says?.(s, e); return t ? { text: t, good: e.nice ?? null } : null; } return null;
+    if (e.key) { const bad = /^(cost|buildtime|eat|cold|use|upkeep|risk|unrest)/.test(e.key) ? e.by > 0 : e.by < 0; return { text: `${amount(e.key, e.by)} ${keyName(e.key)}${e.for ? ` for ${e.for >= YEAR ? `${Math.round(e.for / YEAR * 2) / 2} ${e.for >= YEAR * 1.5 ? 'years' : 'year'}` : 'a season or so'}` : ''}`, good: !bad }; } if (e.trust) return { text: `${e.by > 0 ? '+' : '−'}${Math.abs(e.by)} trust ${e.trust === 'met' ? 'with everyone you know' : `with ${s.peoples.find(p => p.id === e.trust)?.name || 'them'}`}`, good: e.by > 0 }; return null;
 }).filter(Boolean);
 
 /* ---------- chapters and goals ---------- */

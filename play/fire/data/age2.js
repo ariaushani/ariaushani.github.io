@@ -1,5 +1,5 @@
 // The second age: fields, clay, bronze, writing and the first cities.
-export const age = { name: 'First cities', era: 'The Age of Bronze', ideas: 16, keys: ['writing', 'bronze', 'settling'], gap: 140, idea: 1, start: { bricks: 20, coin: 20 }, dawn: 'Two hundred years later the camp was a town. The fire still burned in the middle of it, and nobody was allowed to let it go out.' };
+export const age = { name: 'First cities', era: 'The Age of Bronze', ideas: 16, keys: ['writing', 'bronze', 'settling'], gap: 140, idea: 2.2, start: { bricks: 20, coin: 20 }, dawn: 'Two hundred years later the camp was a town. The fire still burned in the middle of it, and nobody was allowed to let it go out.' };
 
 export const builds = {
     court: { line: 'hearth', age: 2, free: true, name: 'Assembly court', from: ['campfire'], size: [4, 4], unique: true, cost: { wood: 60, stone: 60, bricks: 60 }, time: 80, homes: 6, gathers: 60, stores: 160, ideasGiven: 6, gives: { coin: 3 }, light: true, says: 'The old fire, with a courtyard round it. +3 ideas, room for more goods, and people bring their taxes here. It can bring up to 60 workers together.' },
@@ -53,6 +53,7 @@ export const techs = {
     bronzearms: { branch: 'might', name: 'Bronze weapons', cost: 100, needs: ['guards', 'bronze'], does: [['strength', .3]], opens: ['u_spearline'], says: 'A shield wall is only as good as its spears.' },
     chariots: { branch: 'might', name: 'Chariots', cost: 118, needs: ['wheel', 'bronzearms'], opens: ['u_chariot'], does: [['strength', .1]], says: 'Two horses, two people, and nobody wants to stand in front of it.' },
     sails: { branch: 'craft', name: 'Sails', cost: 86, needs: ['weaving'], opens: ['dock'], does: [['reach', 1]], says: 'The wind works for nothing.', insight: { text: 'Have a canoe landing', is: (s, q) => q.count('harbour') >= 1 } },
+    whitefire: { branch: 'craft', name: 'Hotter fires', cost: 120, needs: ['bronze'], does: [['make.bronze', .2]], says: 'Two goatskin bellows, two strong children, and the fire goes from red to yellow to white.', insight: { text: 'Have 3 people at the bronze smith', is: (s, q) => q.at('bronzesmith') >= 3 }, big: 'The smiths made a fire that was white in the middle, and nobody could look at it.' },
     masonry: { branch: 'craft', name: 'Building high', cost: 98, needs: ['bronze', 'measures'], opens: ['courtyard'], does: [['buildtime', -.15], ['crews', 1]], says: 'Ramps, rollers and a great many people pulling at the same time.', gives: 'One more building crew.' },
     writtenlaw: { branch: 'people', name: 'Written law', cost: 108, needs: ['writing', 'priests'], does: [['laws', 1], ['spirits', 3]], says: 'Carved in black stone, where everyone can see it, even if few can read it.', gives: 'You can have one more law.' },
     // One of two: who speaks for the city.
@@ -102,6 +103,7 @@ export const chapters = [
         { id: 'co_through', text: 'See the bad years through', why: 'Every great city of this age faced this. Few are still standing.', is: (s, q) => [q.flag('co_over'), 1], show: { tab: 'story' } }
     ], pay: [{ ideas: 60 }], done: s => `The cities of the coast were gone. ${s.name} was still there.` },
     { id: 'blackmetal', name: 'Black metal', text: 'Among what the ships left behind there is a knife. It is ugly, dark and rusty, and it cuts bronze.', goals: [
+        { id: 'bm_fire', text: 'Learn Hotter fires', why: 'The black metal does not melt in the fires you have. A hotter one makes more bronze, too.', is: (s, q) => [q.has('whitefire'), 1], show: { tech: 'whitefire' } },
         { id: 'pop52', text: 'Grow to 50 workers', why: 'The next age needs smiths, builders and soldiers.', is: (s, q) => [q.people(), 50], show: { line: 'home' } },
         { id: 'prov3', text: 'Hold 3 lands', why: 'Yours, and two daughters. That is the beginning of a kingdom.', is: (s, q) => [q.provinces(), 3], show: { tab: 'world' } }
     ], done: 'The smiths looked at the black knife for a long time.' }
