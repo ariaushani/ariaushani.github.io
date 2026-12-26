@@ -62,6 +62,7 @@ print('nobody’s:', ', '.join(lost))
 for f in json.load(open(R + 'ne_10m_admin_1_states_provinces.geojson'))['features']:
     if f['properties']['name'] in ('Crimea', 'Sevastopol') and f['properties']['adm0_a3'] == 'RUS': paint(f['geometry'], codes.index('UKR') + 1)
 paint({'type': 'Polygon', 'coordinates': [[(35.64, 33.30), (35.80, 33.38), (35.90, 33.15), (35.89, 32.75), (35.67, 32.70), (35.66, 32.9), (35.63, 33.1)]]}, codes.index('SYR') + 1)     # the Golan Heights
+paint({'type': 'Polygon', 'coordinates': [[(87.9, 26.30), (87.9, 26.95), (89.2, 26.95), (89.9, 26.75), (89.9, 26.20), (89.0, 26.25)]]}, codes.index('IND') + 1)     # the narrow neck of land at Siliguri, a little wider than life so that the grid sees it
 own = np.asarray(img).astype(np.int32); land = coast.reshape(H, 2, W, 2).astype(np.float32).mean((1, 3)) > 100
 for c in cities:                           # a city's own ground is its country's, however coarse the border
     y, x = int((90 - c['lat']) / 180 * H), int((c['lon'] + 180) / 360 * W); k = max(1, round(1 / math.cos(math.radians(c['lat'])))); own[y - 1:y + 2, x - k:x + k + 1] = np.where(own[y - 1:y + 2, x - k:x + k + 1] == 0, c['nation'] + 1, own[y - 1:y + 2, x - k:x + k + 1])

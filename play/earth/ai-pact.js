@@ -12,7 +12,7 @@ const say = (W, to, act, more = {}) => W.do({ do: 'talk', to, act, ...more });
 const askedAgo = (W, to, act) => (W.t - (W.state.talk.asked[`${W.p}-${to}-${act}`] ?? -1e9)) / days(1);
 const person = (W, q) => !W.state.nations[q].brain;
 // A person is asked by one country at a time, and not every day.
-const quiet = (W, q, gap = 16) => W.t - ((W.state.talk.last ||= {})[q] ?? -1e9) < days(gap) || W.state.offers.filter(o => o.to === q).length > 1;
+const quiet = (W, q, gap = 26) => W.t - ((W.state.talk.last ||= {})[q] ?? -1e9) < days(gap) || W.state.offers.filter(o => o.to === q).length > 1;
 const mark = (W, q) => { (W.state.talk.last ||= {})[q] = W.t; };
 
 export function talks(W) {
@@ -36,7 +36,7 @@ function friends(W) {
         for (const act in wants) {
             const v = wants[act] * (.7 + .6 * random(mind)); if (v <= top || has(state, p, q, act) || mine < PACTS[act].least - 5 || askedAgo(W, q, act) < (human ? 140 : 45)) continue;
             if ((act === 'calm' || act === 'transit') && has(state, p, q, 'ally') || !ask(state, q, p, act).yes) continue;          // would we agree ourselves?
-            const answer = ask(state, p, q, act); if (answer.never) continue; if (human) { if (mine > PACTS[act].least) { best = { q, act }; top = v; } continue; }
+            const answer = ask(state, p, q, act); if (answer.never) continue; if (human) { if (mine > PACTS[act].least && (act !== 'trade' || near.includes(q) || mightOf(state, p) > .003 || random(mind) < .12)) { best = { q, act }; top = v; } continue; }
             if (answer.yes) { best = { q, act }; top = v; } else if (answer.value > -14 && act !== 'trade' && v > 1.4 && n.stock.money > 1.5) { const give = bribe(W, q, act); if (give) { best = { q, act, give }; top = v; } }
         }
     }
@@ -62,7 +62,8 @@ function deal(W) {
 // Sanctions against those it can't stand, and an end to them when that has passed.
 function shun(W) {
     const { state, p } = W; for (const k in state.sanctions) { const [a, b] = k.split('-').map(Number); if (a === p && opinionOf(state, p, b) > -22 && state.t - state.sanctions[k] > days(90)) { say(W, b, 'lift'); return; } }
-    if (!W.major) return; const q = most(state.nations.filter(v => v.alive && v.i !== p && !state.sanctions[`${p}-${v.i}`] && !has(state, p, v.i, 'ally')), v => -opinionOf(state, p, v.i))?.i; if (q !== undefined && opinionOf(state, p, q) < -62) say(W, q, 'sanction');
+    if (!W.major) return; // Whoever attacks others earns them sooner.
+    const wrong = q => state.talk.wars.some(w => w.sides[0][0] === q && !w.sides[0].includes(p)) ? 38 : 0, q = most(state.nations.filter(v => v.alive && v.i !== p && !state.sanctions[`${p}-${v.i}`] && !has(state, p, v.i, 'ally')), v => wrong(v.i) - opinionOf(state, p, v.i))?.i; if (q !== undefined && wrong(q) - opinionOf(state, p, q) > 62) say(W, q, 'sanction');
 }
 // Cities taken from an occupier go back to a friend they belong to.
 function liberate(W) {
@@ -78,7 +79,7 @@ function plead(W) {
         // Allies first, then whoever has a quarrel with the same enemy.
         const list = state.nations.filter(q => q.alive && q.i !== p && !atWar(state, q.i, foe) && (has(state, p, q.i, 'ally') || opinionOf(state, q.i, foe) < -45) && askedAgo(W, q.i, 'join') > 120).sort((a, b) => forceOf(state, b.i) - forceOf(state, a.i)).slice(0, 5);
         for (const { i: q } of list) {
-            if (person(W, q)) { if (quiet(W, q) || opinionOf(state, p, q) <= 15) continue; mark(W, q); say(W, q, 'join', { against: foe, give: bribe(W, q, 'join', foe) }); return; }
+            if (person(W, q)) { if (quiet(W, q, 10) || opinionOf(state, p, q) <= 15) continue; mark(W, q); say(W, q, 'join', { against: foe, give: bribe(W, q, 'join', foe) }); return; }
             const a = ask(state, p, q, 'join', null, null, foe), give = !a.never && !a.yes && a.value > -16 && W.n.stock.money > 2 ? bribe(W, q, 'join', foe) : null; if (a.yes || give) { say(W, q, 'join', { against: foe, give }); return; }
         }
     }
@@ -90,13 +91,13 @@ function settle(W, w) {
     // What it came for is in its hands, or what it had to defend is safe.
     const won = mind.goals.length ? mind.goals.every(g => state.cities[g].owner === p) : own.every(c => state.cities[c].owner === p) && old > 60; state.talk.full[p] = won && (s === 0 || v > -10) ? 1 : 0;
     if ((mind.offered?.[foe] || 0) > t || !chief && v > -35 && old < 260) return false;
-    const mood = ask(state, foe, p, 'peace').value; if (mood < 0) return false; (mind.offered ||= {})[foe] = t + days(person(W, foe) ? 35 : 12);
+    const mood = ask(state, foe, p, 'peace').value; if (mood < 0) return false; (mind.offered ||= {})[foe] = t + days(person(W, foe) ? 45 : 12);
     // From the best it could hope for down to the worst it would bear.
     const terms = [], worthOf = (a, b) => cityWorth(state, a) - cityWorth(state, b), back = W.cities.map(c => c.i).filter(c => world.cities[c].nation === foe && (!mind.goals.includes(c) || mood > 35)).sort(worthOf), mine = own.filter(c => state.cities[c].owner === foe), money = round(min(state.nations[foe].stock.money * .4, wage(state, foe) * 25) * 10) / 10, pay = round(n.stock.money * .35 * 10) / 10;
     if (v > 12 && mine.length) terms.push({ want: { cities: mine.slice(0, 2) } }); if (v > 18 && money > .3) terms.push({ want: { money } }); terms.push({});
     if (mood > 14 || v < -12) { if (pay > .2) terms.push({ give: { money: pay } }); if (back.length) terms.push({ give: { cities: back.slice(0, 1) } }); if (back.length > 1) terms.push({ give: { cities: back } }); }
     if (v < -45 && W.cities.length > 2) { const edge = W.cities.map(c => c.i).filter(c => !world.cities[c].capital && W.touch[c].some(o => state.cities[o].owner === foe)).sort(worthOf)[0]; if (edge !== undefined) terms.push({ give: { cities: [edge], money: round(n.stock.money * .2 * 10) / 10 } }); }
-    if (person(W, foe)) { if (quiet(W, foe, 6)) return false; mark(W, foe); say(W, foe, 'peace', v > 18 ? terms[0] : mood > 25 && v < -12 ? terms[terms.length - 1] : {}); return true; }
+    if (person(W, foe)) { if (quiet(W, foe, 6) || !chief && !W.major) return false; mark(W, foe); say(W, foe, 'peace', v > 18 ? terms[0] : mood > 25 && v < -12 ? terms[terms.length - 1] : {}); return true; }
     for (const q of terms) if (ask(state, p, foe, 'peace', q.give || null, q.want || null).yes) { const did = say(W, foe, 'peace', q); if (did.yes) { mind.goals = []; calm(W, 200 + 200 * random(mind)); } return !!did.yes; }
     return false;
 }
@@ -119,7 +120,7 @@ function consider(W) {
     const { state, p, mind, t, kind, level, world, rich, n } = W; if (mind.dared > t || W.foes.length > (kind.greed > 1 ? 1 : 0)) return; mind.dared = t + days((W.major ? 26 : 60) * (.7 + .6 * random(mind)));
     if (n.weary > 45 || n.short?.food > .1 || W.land.length < 3 || state.talk.wars.length > 9) return;
     const near = new Set(neighboursOf(state, p)), ships = W.sea.length > 1 && rich > .15; if (ships) for (const v of state.nations) if (v.alive && v.i !== p && opinionOf(state, p, v.i) < -18 && apart(state, p, v.i) < 40) near.add(v.i); if (state.talk.nuke >= 0) near.add(state.talk.nuke);
-    let best = null, top = 42;
+    let best = null, top = 38;
     for (const q of near) {
         if (q === p || !state.nations[q].alive || has(state, p, q, 'ally') || truce(state, p, q) || atWar(state, p, q)) continue; const op = opinionOf(state, p, q); if (op > 12 + kind.greed * 8) continue;
         const lost = world.nations[p].cities.filter(c => state.cities[c].owner === q), goal = goalAgainst(W, q, lost); if (goal === null) continue;
@@ -130,16 +131,16 @@ function consider(W) {
     }
     if (globalThis.WARLOG) globalThis.WARLOG(W, best, top);
     // Even then, most days nobody dares.
-    if (!best || random(mind) > clamp((top - 36) / 60, .08, .55) * level.nerve) return;
+    if (!best || random(mind) > clamp((top - 32) / 60, .08, .55) * level.nerve) return;
     if (has(state, p, best.q, 'calm')) { say(W, best.q, 'end', { what: 'calm' }); mind.dared = t + days(31); return; }
     mind.plan = { foe: best.q, city: best.goal, t, stage: 'mass', talk: random(mind) < (kind.greed > 1 ? .5 : .75) }; mind.goals = [best.goal]; state.talk.eyes[p] = best.q;
     const land = W.touch[best.goal].some(i => state.cities[i].owner === p), from = most(W.cities.filter(c => (land ? W.touch[best.goal].includes(c.i) : world.cities[c.i].coast)), c => -far(c, state.cities[best.goal])) || W.cities[0]; mind.fronts = [{ foe: best.q, city: best.goal, stage: from.i, sea: !land, phase: 'mass', t, ids: [], fails: 0 }];
 }
 // How much it itches in this game: no two games see the same wars.
-const mood = (state, p, q) => { const h = { rng: Math.imul((state.seed | 0) ^ p * 7919 ^ q * 104729, 2654435761) | 0 }; random(h); random(h); return .62 + .6 * random(h); };
+const mood = (state, p, q) => { const h = { rng: Math.imul((state.seed | 0) ^ p * 7919 ^ q * 104729, 2654435761) | 0 }; random(h); random(h); return .66 + .6 * random(h); };
 // The city it would want from them: one of its own, or the best it could reach that isn't the heart of the country.
 function goalAgainst(W, q, lost) {
-    const { state, p, world, touch } = W; if (lost.length) return most(lost, c => cityWorth(state, c)); const all = citiesOf(state, q);
+    const { state, p, world, touch } = W; if (lost.length) return most(lost, c => cityWorth(state, c)); const all = citiesOf(state, q), whole = W.kind.greed > 1 || opinionOf(state, p, q) < -52; if (all.length < 2 && !whole) return null;       // few would wipe a country off the map
     const list = all.filter(c => (touch[c].some(i => state.cities[i].owner === p) || world.cities[c].coast && W.sea.length > 1) && (!world.cities[c].capital || all.length < 3 && mightOf(state, q) < mightOf(state, p) * .3)); if (!list.length) return null;
     return most(list, c => cityWorth(state, c) + total(world.sites, s => (s.city === c ? 6 * (s.rich || 1) : 0)) - min(...W.cities.map(o => far(o, state.cities[c]))) * .8);
 }
@@ -159,4 +160,4 @@ function warpath(W) {
     if (old < 3) return; if (!say(W, q, 'war').ok) return off(120); mind.plan = null; state.talk.eyes[p] = -1; mind.goals = goalsAt(W, q, plan.city, world); mind.dared = t + days(110 + 130 * random(mind));
 }
 // Once at war, how much is enough: the ambitious want two or three cities, the others what they came for.
-function goalsAt(W, q, city, world) { const { state, kind, touch } = W, near = touch[city].filter(c => state.cities[c].owner === q && !world.cities[c].capital).sort((a, b) => cityWorth(state, b) - cityWorth(state, a)); return [city, ...near.slice(0, kind.greed > 1 ? 2 : kind.greed > .7 ? 1 : 0)]; }
+function goalsAt(W, q, city, world) { const { state, kind, touch } = W, near = touch[city].filter(c => state.cities[c].owner === q && !world.cities[c].capital).sort((a, b) => cityWorth(state, b) - cityWorth(state, a)), left = citiesOf(state, q).length - (kind.greed > 1 ? 1 : 2); return [city, ...near.slice(0, max(0, min(left, kind.greed > 1 ? 2 : kind.greed > .7 ? 1 : 0)))]; }

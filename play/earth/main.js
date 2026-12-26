@@ -8,19 +8,20 @@ import * as talk from './talk.js';
 import { createView } from './view.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
+import { createAudio } from './audio.js';
 import { forget, keep, kept, waiting } from './keep.js';
 
 const $ = id => document.getElementById(id), canvas = $('world'), breath = (ms = 0) => new Promise(go => setTimeout(go, ms));
 const store = { get(k, or) { try { return localStorage.getItem('earth-' + k) ?? or; } catch { return or; } }, set(k, v) { try { localStorage.setItem('earth-' + k, v); } catch { /* kept for this visit only */ } } };
 const guess = () => { const touch = matchMedia('(pointer: coarse)').matches, few = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4; return touch ? few ? 0 : 1 : few ? 1 : 2; };
-const ui = { me: -1, sel: new Set(), hover: 0, city: -1, mode: 'loading', placing: null, order: null, launch: null, speed: 1, map: 'auto', screen: null, quality: +store.get('quality', guess()), sound: store.get('sound', '1') === '1', touch: matchMedia('(pointer: coarse)').matches, still: matchMedia('(prefers-reduced-motion: reduce)').matches, edges: true, groups: {}, saved: waiting(), alertAt: null, pick: -1 };
-let world, look, state = null, minds = [], view, hud, input, owed = 0, last = performance.now(), savedAt = 0, ended = false, idleAt = 0, pressed = {};
+const ui = { me: -1, sel: new Set(), hover: 0, city: -1, mode: 'loading', placing: null, order: null, launch: null, speed: 1, map: 'auto', screen: null, quality: +store.get('quality', guess()), sound: store.get('sound', '1') === '1', touch: matchMedia('(pointer: coarse)').matches, still: matchMedia('(prefers-reduced-motion: reduce)').matches, edges: true, groups: {}, saved: waiting(), alertAt: null, pick: -1, planet: 'earth' };
+let world, seed = 0, state = null, minds = [], view, hud, input, audio, owed = 0, last = performance.now(), savedAt = 0, ended = false, idleAt = 0, pressed = {};
 
 const mine = test => state ? state.units.filter(u => u.p === ui.me && test(u)) : [], xyz = o => [o.x, o.y, o.z];
 const act = {
-    order(cmd) { const res = sim.command(state, ui.me, cmd); if (!res.ok && res.why) hud.say(res.why); return res; },
+    order(cmd) { const res = sim.command(state, ui.me, cmd); if (!res.ok && res.why) hud.say(res.why); audio?.ui(!res.ok ? 'refuse' : cmd.do === 'build' ? 'place' : cmd.ids ? 'order' : 'tick'); return res; },
     friend: p => !!state && !sim.hostile(state, ui.me, p) && p !== ui.me,
-    select(ids, add) { if (!add) ui.sel.clear(); for (const id of ids) ui.sel.add(id); ui.placing = null; ui.order = null; },
+    select(ids, add) { if (!add) ui.sel.clear(); for (const id of ids) ui.sel.add(id); ui.placing = null; ui.order = null; if (ui.sel.size) audio?.ui('tick'); },
     city(i) { ui.city = i; },
     // The next click on the ground puts a building there, or says where to do what is armed. Asked for twice: never mind.
     place(type) { ui.order = null; ui.placing = ui.placing?.type === type ? null : { type, place: null, ok: false }; if (ui.placing) ui.screen = null; },
@@ -37,7 +38,7 @@ const act = {
     },
     look(place, dist) { act.ride(0); view.cam.look(Array.isArray(place) ? place : xyz(place), dist); },
     ride(id) { if (!id) { view.cam.ride(null); return; } ui.sel.clear(); ui.sel.add(id); view.cam.ride(() => { const u = state?.units.find(v => v.id === id); if (!u) return null; const p = [0, 1, 2].map(i => { const a = ['x', 'y', 'z'][i]; return (u['p' + a] ?? u[a]) + (u[a] - (u['p' + a] ?? u[a])) * owed; }); return { place: unit(p), head: bearing([u.x, u.y, u.z], [u.hx, u.hy, u.hz]) }; }); },
-    speed(n) { ui.speed = n; }, map(mode) { ui.map = mode; }, screen(name) { ui.screen = ui.screen === name ? null : name; ui.placing = null; ui.order = null; },
+    speed(n) { ui.speed = n; }, map(mode) { ui.map = mode; }, screen(name) { ui.screen = ui.screen === name ? null : name; audio?.ui('open'); ui.placing = null; ui.order = null; },
     home() { const c = state?.cities.find((c, i) => c.owner === ui.me && world.cities[i].capital && world.cities[i].nation === ui.me) || state?.cities.find(c => c.owner === ui.me); if (c) act.look(xyz(c), Math.min(view.cam.dist, 45)); },
     idle(way = 1) { const all = mine(u => !u.task && !u.afloat); if (!all.length) { hud.say('Everyone has something to do.'); return; } idleAt = (idleAt + way + all.length) % all.length; const u = all[idleAt]; act.select([u.id]); act.look(xyz(u), Math.min(view.cam.dist, 30)); },
     group(n, set, add) {
@@ -48,12 +49,17 @@ const act = {
     alert() { if (ui.alertAt) act.look(ui.alertAt, Math.min(view.cam.dist, 40)); },
     country(region) { const c = world.cities[region]; if (c) ui.pick = c.nation; },
     pause(on) { if (on && ui.mode === 'play') { ui.mode = 'pause'; act.save(); } else if (!on && ui.mode === 'pause') ui.mode = 'play'; },
-    wake() { /* the first touch may start the sound */ },
-    sound(on) { ui.sound = on; store.set('sound', on ? '1' : '0'); },
+    wake() { audio?.wake(); },
+    sound(on) { ui.sound = on; store.set('sound', on ? '1' : '0'); audio?.on(on); },
     async quality(q) { ui.quality = q; store.set('quality', q); await act.save(); location.reload(); },
-    async start({ me, level = 'fair', seed = 1 + Math.floor(Math.random() * 1e6), start = 'today' }) { await open(() => ({ state: sim.newGame({ world, me, level, seed, start }), minds: null })); },
-    async resume() { const w = await kept(); if (!w) { ui.saved = null; hud.say('That war can’t be read any more.'); return; } await open(() => ({ state: sim.load(w.text, world), ...w.more })); },
-    async save() { if (!state || state.over) return false; savedAt = performance.now(); const cam = view.cam, ok = await keep(sim.save(state), { minds, view: { lat: cam.lat, lon: cam.lon, dist: cam.dist }, groups: ui.groups }, { me: ui.me, t: state.t }); ui.saved = waiting(); return ok; },
+    async start({ me, level = 'fair', seed: lot = 1 + Math.floor(Math.random() * 1e6), start = 'today' }) { await open(() => ({ state: sim.newGame({ world, me, level, seed: lot, start }), minds: null })); },
+    async resume() { const w = await kept(); if (!w) { ui.saved = null; hud.say('That war can’t be read any more.'); return; } if (await act.planet(w.more.planet || 'earth', w.more.planetSeed)) await open(() => ({ state: sim.load(w.text, world), ...w.more })); },
+    // Another map: Earth, or a planet made from a number.
+    async planet(id, number = 1 + Math.floor(Math.random() * 9999)) {
+        if (id === world?.kind && (id === 'earth' || number === seed)) return true; const back = ui.mode; ui.mode = 'loading';
+        try { await visit(id, number); ui.planet = id; ui.pick = -1; ui.mode = back; view.cam.look(at(22, 8), 640, true); return true; } catch (e) { console.error(e); hud.say('That planet could not be made.'); await visit('earth', 0); ui.planet = 'earth'; ui.mode = 'title'; return false; }
+    },
+    async save() { if (!state || state.over) return false; savedAt = performance.now(); const cam = view.cam, ok = await keep(sim.save(state), { minds, planet: world.kind, planetSeed: seed, view: { lat: cam.lat, lon: cam.lon, dist: cam.dist }, groups: ui.groups }, { me: ui.me, t: state.t, planet: world.kind, nation: world.nations[ui.me].name }); ui.saved = waiting(); return ok; },
     async quit() { await act.save(); toTitle(); },
     giveUp() { forget(); ui.saved = null; toTitle(); }
 };
@@ -69,7 +75,7 @@ function toTitle() { state = null; minds = []; view.setState(null); ui.sel.clear
 
 function play() {
     sim.step(state); for (const mind of minds) think(state, mind);
-    view.see(state); hud.see(state);
+    view.see(state); hud.see(state); audio.see(state);
     for (const id of ui.sel) if (!state.units.some(u => u.id === id) && !state.buildings.some(b => b.id === id)) ui.sel.delete(id);
     if (state.over && !ended) { ended = true; forget(); ui.saved = null; setTimeout(() => { if (state?.over) ui.mode = 'over'; }, 2600); }
 }
@@ -81,7 +87,7 @@ function frame(now) {
     }
     if (ui.mode === 'title' && !ui.still) view.cam.drift?.(dt);
     input.update(); hover();
-    view.frame({ state, k: clamp(owed, 0, 1), now, dt, me: ui.me, sel: ui.sel, hover: ui.hover, ghost: ui.placing, map: ui.map }); hud.update(state, view);
+    view.frame({ state, k: clamp(owed, 0, 1), now, dt, me: ui.me, sel: ui.sel, hover: ui.hover, ghost: ui.placing, map: ui.map }); hud.update(state, view); audio.frame(dt, state, ui.mode === 'play' && ui.speed > 0);
 }
 // What the pointer is over, and whether the building in hand may stand there.
 let hoverAt = 0;
@@ -91,15 +97,19 @@ function hover() {
     if (ui.placing && place) { const r = sim.canPlace(state, ui.me, ui.placing.type, { x: place[0], y: place[1], z: place[2] }); Object.assign(ui.placing, { ok: r.ok, why: r.why, place: r.ok && r.x !== undefined ? [r.x, r.y, r.z] : place }); }
 }
 
+async function visit(id, number) {
+    const say = (share, what) => hud.loading?.(share, what), size = ui.quality > 1 ? 4096 : 2048; let look; state = null; say(.02, 'Reading the map');
+    if (id === 'earth') { world = await loadWorld(); hud.world?.(world); say(.15, 'Unrolling the pictures'); look = await loadLook(world, { size }); }
+    else { ({ world, look } = await (await import('./planets.js')).makePlanet(id, number, (share, what) => say(share * .5, what || 'Making a planet'), { size })); hud.world?.(world); }
+    seed = number; const from = id === 'earth' ? .3 : .5; await view.load(world, look, share => say(from + share * (.8 - from), 'Raising the land')); if (audio) audio.world = world; await view.warm(share => say(.8 + share * .2, 'Raising the land'));
+}
 async function begin() {
-    sim.setTalk?.(talk); hud = createHud({ root: $('hud') || document.body, ui, act, world: null }); hud.loading?.(.02, 'Reading the map'); world = await loadWorld(); hud.world?.(world);
-    look = await loadLook(world, { size: ui.quality > 1 ? 4096 : 2048 });
-    view = await createView({ canvas, world, look, quality: ui.quality, step: (share, what) => hud.loading?.(share, what) });
+    sim.setTalk?.(talk); hud = createHud({ root: $('hud') || document.body, ui, act, world: null }); view = createView({ canvas, quality: ui.quality }); view.resize(); view.cam.look(at(22, 8), 640, true); await visit('earth', 0);
+    audio = createAudio({ world, cam: view.cam }); audio.on(ui.sound); addEventListener('pointerdown', () => audio.wake()); addEventListener('keydown', () => audio.wake());
     input = createInput({ canvas, ui, cam: view.cam, view, act, state: () => state, world: () => world });
     view.cam.look(at(22, 8), 640, true); view.cam.drift = dt => { const c = view.cam; if (!input.at.down) c.push(-.055, 0); };
-    view.setState(null); await view.warm(share => hud.loading?.(.7 + share * .3, 'Raising the land'));
     addEventListener('resize', () => view.resize()); addEventListener('pagehide', () => { if (ui.mode === 'play') act.save(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && ui.mode === 'play') act.pause(true); last = performance.now(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.rest(); if (ui.mode === 'play') act.pause(true); } else audio.back(); last = performance.now(); });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); act.save(); hud.fail?.('The picture was lost. Reload the page to go on.'); });
     ui.mode = 'title'; last = performance.now(); requestAnimationFrame(frame);
 }

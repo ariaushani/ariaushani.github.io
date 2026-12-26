@@ -16,7 +16,7 @@ const WAR = 1, ALLY = 2, TRANSIT = 4, CALM = 8, TRADE = 16, BAR = 32, BIT = { wa
 const SWEEP = 40;                              // steps in which everybody's opinion of everybody is worked out once
 const WAIT = 20, LAST = 25;                    // days an offer lies on the table, and an ultimatum
 const CLAIM = 60;                              // days in which a refused ultimatum is a ground for war, and after which it was a bluff
-const EARLY = 110;                             // days until a war is old enough to talk about peace
+const EARLY = 75;                              // days until a war is old enough to talk about peace
 export const LASTS = { offer: WAIT, demand: LAST, claim: CLAIM };
 const key = (a, b) => a < b ? a + '-' + b : b + '-' + a, days = (state, t) => (state.t - t) / TICK;
 
@@ -408,7 +408,7 @@ function agree(state, o) {
     const { from, to, act, give, want } = o;
     if (act === 'peace') { makePeace(state, from, to, give, want); return; }
     move(state, from, to, give); move(state, to, from, want);
-    if (PACTS[act]) { sign(state, from, to, act); touch(state, from, to); refresh(state, from, to); refresh(state, to, from); if (state.talk.eyes[from] === to) state.talk.eyes[from] = NONE; }
+    if (PACTS[act]) { sign(state, from, to, act); touch(state, from, to); refresh(state, from, to); refresh(state, to, from); if (state.talk.eyes[from] === to) state.talk.eyes[from] = NONE; if (act === 'ally' && (from === state.me || to === state.me || max(state.talk.might[from], state.talk.might[to]) > .006)) tell(state, 'ally', `${The(state, from)} and ${nameOf(state, to)} are allies now.`, from, to); }
     else if (act === 'join') enter(state, to, from, o.against, true);
     else if (act === 'demand') { remember(state, to, from, 'demand'); tell(state, 'demand', `${The(state, to)} gave in to ${nameOf(state, from)} and handed over ${bagText(state, want)}.`, from, to); }
     else if (act === 'deal') { remember(state, to, from, 'gift', .15); remember(state, from, to, 'gift', .15); }

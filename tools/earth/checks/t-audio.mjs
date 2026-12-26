@@ -1,0 +1,9 @@
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.stack)); p.on('console', m => m.type() === 'error' && console.log(m.text()));
+await p.route('**/play/earth/a.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>a</title>' })); await p.goto('http://127.0.0.1:8765/play/earth/a.html');
+console.log(await p.evaluate(async () => {
+    const real = OfflineAudioContext.prototype.startRendering, out = []; OfflineAudioContext.prototype.startRendering = async function () { const r = await real.call(this), d = r.getChannelData(0); let m = 0, s = 0, bad = 0; for (const v of d) { if (!Number.isFinite(v)) bad++; m = Math.max(m, Math.abs(v)); s += v * v; } out.push([d.length / 32000, +m.toFixed(2), +Math.sqrt(s / d.length).toFixed(3), +Math.abs(d[d.length - 1]).toFixed(4), bad].join(' ')); return r; };
+    const { createAudio } = await import('./audio.js'), { place } = await import('./globe.js'); const f = place(48, 2), cam = { f, dist: 8, head: 0 }, a = createAudio({ world: { shore: () => .2, dry: () => true }, cam }); a.wake(); const t = performance.now(); await a.done; const took = performance.now() - t;
+    const u = { x: f[0], y: f[1], z: f[2] }, state = { me: 0, units: [{ ...u, line: 'tank', task: {} }, { ...u, line: 'heli', up: true }], cities: [{ ...u, owner: 0 }], events: [{ kind: 'shot', how: 'shell', line: 'tank', ...u }, { kind: 'land', how: 'bomb', ...u }, { kind: 'nuke', city: 0, ...u }, { kind: 'die', what: 'building', ...u }] };
+    a.frame(1, state, true); a.see(state); const n = a.stats; await new Promise(go => setTimeout(go, 400)); return { took, out, n: JSON.stringify(n) };
+})); await b.close();

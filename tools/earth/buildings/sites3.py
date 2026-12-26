@@ -94,7 +94,7 @@ def airbase(s):
     S = [(-118, -96, .5), (-84, -112, .2), (-48, -118, 0), (-12, -116, -.15), (-118, 92, pi - .5), (-92, 116, pi - .3), (-58, 128, pi - .1), (-22, 128, pi)]
     P([(38, -90), (0, -84), (-50, -80), (-92, -72), (-104, -50), (-60, -48)], 10, .43); P([(38, 104), (0, 104), (-50, 100), (-86, 86), (-100, 66), (-60, 48)], 10, .43)
     for i, (x, z, a) in enumerate(S):
-        with s.at(x, 0, z, a): s.arch(22, 9.5, 28, 'concrete', 12, 'concrete_dark'); s.box(16, 6.8, .6, 'black', at=(0, 0, 14), lod=1); s.box(25, 2.4, 29, 'grass', at=(0, 0, -1), ch=1.0, lod=0); [s.box(1.4, 7.4, 5, 'concrete', at=(e * 9.4, 0, 16), lod=0) for e in (-1, 1)]; s.pad(16, 18, 'slab', .5, 1, 1, at=(0, 0, 23), lod=1); s.spot('stand', 0, .5, 23); [s.bar((e * 4, 0, 14.4), (e * 4, 6.6, 14.4), .3, 'unit', lod=0) for e in (-1, 1)]
+        with s.at(x, 0, z, a): s.arch(22, 9.5, 28, 'concrete', 12, 'concrete_dark'); s.box(16, 6.8, .6, 'black', at=(0, 0, 14), lod=1); s.box(25, 2.4, 29, 'soil', at=(0, 0, -1), ch=1.0, lod=0); [s.box(1.4, 7.4, 5, 'concrete', at=(e * 9.4, 0, 16), lod=0) for e in (-1, 1)]; s.pad(16, 18, 'slab', .5, 1, 1, at=(0, 0, 23), lod=1); s.spot('stand', 0, .5, 23); [s.bar((e * 4, 0, 14.4), (e * 4, 6.6, 14.4), .3, 'unit', lod=0) for e in (-1, 1)]
     for i in range(3): jet(s, -40 + i * 16 * 2, -26, pi / 2 * 0, 1.15, .4)
     # Fuel, radar, ammunition, fence
     [tank(s, -132 + i * 14, -20, 5.6, 7, 'cone', 'white', False) for i in range(1)]; [tank(s, -132, -36 + i * 14, 5.6, 7, 'cone', 'white', False) for i in range(3)]; bund(s, -132, -22, 16, 46, 'soil', 1.4, 1.6)

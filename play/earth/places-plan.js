@@ -70,10 +70,10 @@ function* carve(land, rnd, want, street, wild, deep = 0) {
 function fit(p, share = .94) { const b = boxOf(p); if (!b) return null; const [x, y] = middle(p); for (let k = share; k > .3; k -= .08) { const h = b.h * k, d = b.k * k; if ([[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([i, j]) => holds(p, x + b.ux * h * i - b.uy * d * j, y + b.uy * h * i + b.ux * d * j))) return { x, y, ux: b.ux, uy: b.uy, h, d }; } return null; }
 
 // ---- The city. `ground(x, y)` gives { dry, steep, alt }; `ways` are the main roads as lines of [x, y] from the middle out; `rivers` are { line: [[x, y]…], half };
-// `others` are neighbours { x, y, r }; `port` is { x, y, nx, ny }: a spot on the shore and the way out to sea.
-export function* planCity({ city, nation, seed, radius: R, ground, ways = [], rivers = [], others = [], port = null }) {
-    const rnd = dice(seed + 11), name = styleOf(nation), S = STYLES[name], rich = min(max(Math.log((nation?.gdp || 100) / (nation?.pop || 20) / 1.2) / Math.log(60), 0), 1), size = city.size || 2;     // gdp in billions, people in millions: thousands of dollars a head
-    const lift = SKYLINE[city.name] ?? S.tall * (.35 + .16 * size) * (.55 + .6 * rich) * rnd.in(.85, 1.15), plan = { R, name, blocks: [], roads: [], things: [], trees: [], lift, port: null, bridges: [] }, gridded = rnd() < S.grid, turn0 = rnd.in(-.7, .7);
+// `style` is one of STYLES, `famous` lets a city on Earth have its landmark and skyline; `others` are neighbours { x, y, r }; `port` is { x, y, nx, ny }: a spot on the shore and the way out to sea.
+export function* planCity({ city, nation, seed, radius: R, ground, ways = [], rivers = [], others = [], port = null, style = '', famous = true }) {
+    const rnd = dice(seed + 11), name = style || styleOf(nation), S = STYLES[name], known = famous ? city.name : '', rich = min(max(Math.log((nation?.gdp || 100) / (nation?.pop || 20) / 1.2) / Math.log(60), 0), 1), size = city.size || 2;     // gdp in billions, people in millions: thousands of dollars a head
+    const lift = SKYLINE[known] ?? S.tall * (.35 + .16 * size) * (.55 + .6 * rich) * rnd.in(.85, 1.15), plan = { R, name, blocks: [], roads: [], things: [], trees: [], lift, port: null, bridges: [] }, gridded = rnd() < S.grid, turn0 = rnd.in(-.7, .7);
     const wet = (x, y, by) => { for (const r of rivers) for (let i = 1; i < r.line.length; i++) { const a = r.line[i - 1], b = r.line[i], dx = b[0] - a[0], dy = b[1] - a[1], t = min(max(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0), 1); if (hypot(x - a[0] - dx * t, y - a[1] - dy * t) < r.half + by) return true; } return false; };
     const mine = (x, y) => { const d = hypot(x, y) / R; for (const o of others) if (hypot(x - o.x, y - o.y) / o.r < d) return false; return true; };
     // Main roads. Those that come from other cities first, then more until the city has enough of them.
@@ -114,7 +114,7 @@ export function* planCity({ city, nation, seed, radius: R, ground, ways = [], ri
     // The blocks.
     const wishes = p => { const [x, y] = middle(p), q = hypot(x, y) / R; return lerp(.062, S.fill === 'homes' ? .24 : .15, smooth((q - .08) / .5)); }, street = A => A > .9 ? .034 : A > .3 ? .027 : .022;
     const works = rnd() * TAU, tallAt = (x, y) => { const d = hypot(x, y) / min(R, 3.4); return exp(-d * d * 14) + .22 * exp(-(((x - R * .42 * sin(works + 2)) ** 2 + (y - R * .42 * cos(works + 2)) ** 2) * 6)) * (size > 3); };
-    let n = 0, parks = 0, stadium = size >= 3, sacred = size >= 2 ? 2 + size : 1, landmark = LANDMARKS[city.name];
+    let n = 0, parks = 0, stadium = size >= 3, sacred = size >= 2 ? 2 + size : 1, landmark = LANDMARKS[known];
     for (const land of lands) {
         for (const block of carve(land, rnd, wishes, street, gridded ? .1 : .34)) {
             if (++n % 6 === 0) yield;
@@ -152,7 +152,7 @@ export function* planCity({ city, nation, seed, radius: R, ground, ways = [], ri
             const kerb = gap => { if (rnd() > S.trees * 1.1) return; for (let i = 0; i < inner.p.length; i++) { const a = inner.p[i], c = inner.p[(i + 1) % inner.p.length], l = hypot(c[0] - a[0], c[1] - a[1]); if (l > .16) for (let s = gap; s < l - gap * .5; s += gap) { const x = a[0] + (c[0] - a[0]) * s / l, y = a[1] + (c[1] - a[1]) * s / l; if (rnd.odds(.8) && !wet(x, y, .02) && ground(x, y).dry) tree(x, y, .72); } } };
             const wall = list => rnd.of(list);
             if (use === 'landmark') {
-                landmark = null; const f = fit(inner.p, .9), s = LANDMARKS[city.name]; if (f) { b.use = s.k === 'pyramid' ? 'sand' : 'square'; if (s.k === 'pyramid') for (const [i, k] of [[-1, .62], [0, .6], [.8, .34]].entries()) put('pyramid', f.x + k[0] * .55, f.y + k[0] * .5, 0, k[1], k[1] * .64, k[1], 15, 0xc8a878, 0xc8a878, 0, { alone: true }); else { const m = min(f.h, f.d) * 1.7; put(s.k, f.x, f.y, atan2(f.uy, -f.ux), min(m, s.w), s.h, min(m, s.w), 15, s.wall, s.roof, .5); green(26); } }
+                landmark = null; const f = fit(inner.p, .9), s = LANDMARKS[known]; if (f) { b.use = s.k === 'pyramid' ? 'sand' : 'square'; if (s.k === 'pyramid') for (const [i, k] of [[-1, .62], [0, .6], [.8, .34]].entries()) put('pyramid', f.x + k[0] * .55, f.y + k[0] * .5, 0, k[1], k[1] * .64, k[1], 15, 0xc8a878, 0xc8a878, 0, { alone: true }); else { const m = min(f.h, f.d) * 1.7; put(s.k, f.x, f.y, atan2(f.uy, -f.ux), min(m, s.w), s.h, min(m, s.w), 15, s.wall, s.roof, .5); green(26); } }
             } else if (use === 'core') {
                 lots(rnd.in(.022, .05), f => {
                     const up = lift * tallAt(f.x, f.y) * (.32 + 1.05 * rnd() ** 1.7), big = min(f.d, f.h), high = max(up, .10 + rnd() * .07) * (big < .045 ? .7 : 1); if (rnd.odds(.05)) { green(5); return; }
@@ -163,7 +163,7 @@ export function* planCity({ city, nation, seed, radius: R, ground, ways = [], ri
                 }); kerb(.07);
             } else if (use === 'mid') {
                 const tops = .085 + .06 * lift + .02 * rnd(), church = sacred > 0 && a > .05 && q > .1 && rnd.odds(.3);
-                if (church) { sacred--; b.use = 'square'; const f = fit(yard.p, .8) || fit(yard.p, .5) || { x, y, h: .06, d: .06, ux: 1, uy: 0 }, k = S.sacred && rnd.odds(name === 'arab' || name === 'east' ? .9 : S.church ? .4 : .6) ? S.sacred : 'church', m = min(f.h * 1.5, .3); put(k, f.x, f.y, atan2(f.uy, -f.ux), m, k === 'pagoda' ? .22 : k === 'mosque' ? .34 : .28, k === 'church' ? m * .75 : m * .95, k === 'church' ? F.sash : 15, k === 'onion' ? wall([0xe8e4dc, 0xb0503c, 0xd8d0b0]) : wall([0xd8ccb0, 0xc8bca0, 0xb8a88c]), k === 'church' ? wall(SLATE) : wall([0xb08a30, 0x4a7a68, 0x3a6a8a, 0xb8a060]), .3); green(16); }
+                if (church) { sacred--; b.use = 'square'; const f = fit(yard.p, .8) || fit(yard.p, .5) || { x, y, h: .06, d: .06, ux: 1, uy: 0 }, k = S.sacred && rnd.odds(name === 'arab' || name === 'east' ? .9 : S.church ? .4 : .6) ? S.sacred : 'church', m = min(f.h * 1.5, .3); put(k, f.x, f.y, atan2(f.uy, -f.ux), m, k === 'pagoda' ? .22 : k === 'mosque' ? .34 : .28, k === 'church' ? m * .75 : m * .95, k === 'church' ? F.sash : 15, k === 'onion' ? wall([0xe8e4dc, 0x9c5a48, 0xd8d0b0]) : wall([0xd8ccb0, 0xc8bca0, 0xb8a88c]), k === 'church' ? wall(SLATE) : wall([0xb08a30, 0x4a7a68, 0x3a6a8a, 0xb8a060]), .3); green(16); }
                 else if (S.fill === 'ring' || rnd.odds(.35)) { line(.105, .085, .004, (x, y, a, w, d) => { const k = rnd.of(S.mid), h = tops * rnd.in(.85, 1.15); put(k, x, y, a, w, k === 'block' ? h : h * 1.18, d, rnd.of(S.midFace), wall(S.midWall), wall(k === 'block' || k === 'ell' ? TAR : S.midRoof || TAR), .45); }); green(a * 60); }
                 else lots(rnd.in(.014, .024), f => { const k = rnd.of(S.mid), h = tops * rnd.in(.7, 1.7); put(k, f.x, f.y, atan2(-f.uy, f.ux), f.h * 1.8, h, f.d * 1.8, rnd.of(S.midFace), wall(S.midWall), wall(TAR), .45); });
                 kerb(.075);
@@ -183,8 +183,8 @@ export function* planCity({ city, nation, seed, radius: R, ground, ways = [], ri
             } else if (use === 'park') green(a * 170); else if (use === 'stadium') { const f = fit(inner.p, .95), m = f ? min(f.h, f.d) * 1.9 : 0; if (m > .1) { put('bowl', f.x, f.y, atan2(f.uy, -f.ux), min(m * 1.3, f.h * 2), .1, m, 15, 0xd0ccc4, 0xd0ccc4, .9); spare.push({ x: f.x, y: f.y, h: m * .65, d: m / 2, ux: f.ux, uy: f.uy }); } green(20); }
         }
     }
-    if (size >= 4 && lift > .4 && rnd.odds(.8)) { const b = plan.blocks.filter(b => b.use === 'park' && b.q > .15).sort((a, b) => a.q - b.q)[0]; if (b && !LANDMARKS[city.name]) put('mast', b.x, b.y, 0, .2, .6 + .35 * lift, .2, 15, 0xc8c4bc, 0xb0563c, .5); }
+    if (size >= 4 && lift > .4 && rnd.odds(.8)) { const b = plan.blocks.filter(b => b.use === 'park' && b.q > .15).sort((a, b) => a.q - b.q)[0]; if (b && !LANDMARKS[known]) put('mast', b.x, b.y, 0, .2, .6 + .35 * lift, .2, 15, 0xc8c4bc, 0xb0563c, .5); }
     plan.trees = plan.trees.filter(t => { return ground(t.x, t.y).dry; });
     return plan;
 }
-export const LANDMARKS = { Paris: { k: 'lattice', w: .42, h: .95, wall: 0x6a5a48, roof: 0x6a5a48, far: .16 }, Cairo: { k: 'pyramid', far: .74 }, Tokyo: { k: 'lattice', w: .3, h: .85, wall: 0xc85030, roof: 0xb04028, far: .2 }, Moscow: { k: 'onion', w: .36, h: .42, wall: 0xb0503c, roof: 0xb08a30, far: 0 }, Istanbul: { k: 'mosque', w: .42, h: .42, wall: 0xc8c0b0, roof: 0x7a8890, far: .1 } };
+export const LANDMARKS = { Paris: { k: 'lattice', w: .42, h: .95, wall: 0x6a5a48, roof: 0x6a5a48, far: .16 }, Cairo: { k: 'pyramid', far: .74 }, Tokyo: { k: 'lattice', w: .3, h: .85, wall: 0xc85030, roof: 0xb04028, far: .2 }, Moscow: { k: 'onion', w: .36, h: .42, wall: 0x9c5444, roof: 0xb08a30, far: 0 }, Istanbul: { k: 'mosque', w: .42, h: .42, wall: 0xc8c0b0, roof: 0x7a8890, far: .1 } };

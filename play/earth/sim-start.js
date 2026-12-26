@@ -1,7 +1,7 @@
 // The first day: what every country has, knows and owes, so that its game begins like its real self.
 import { BUILDINGS, CITY, GOODS, LEVELS, LIFE, RES, START, TRADED, UNITS } from './data.js';
 import { chord, gap2 } from './globe.js';
-import { addBuilding, addUnit, attach, buildingsOf, chance, live, relate, roomAt, siteOwner, unitsOf } from './sim-world.js';
+import { addBuilding, addUnit, attach, buildingsOf, chance, live, relate, roomAt, siteOwner, sweep, unitsOf } from './sim-world.js';
 import { hooks, sign } from './sim-pacts.js';
 import { chronicle } from './sim-city.js';
 import { day, reckon, upkeep, usual, worthOf } from './sim-money.js';
@@ -20,7 +20,7 @@ export function makeState({ world, me = 0, level = 'fair', seed = 1, start = 'to
             score: 0, history: [], fell: 0, worth: 0, weary: 0, short: {}, told: {}, cut: 0, thrift: 1, burnt: 0, burning: 0, lost: 0, killed: 0, razed: 0, citiesLost: 0, citiesTaken: 0
         })),
         usual: null, cities: world.cities.map(c => ({ i: c.i, owner: c.nation, first: c.nation, hp: CITY.hold, by: -1, calm: CITY.calm, pop: c.pop, x: c.x, y: c.y, z: c.z, cell: c.cell, grown: 1, ruin: 0, riot: 0, since: 0, hurtAt: -9999, guard: 0, waste: 0 })),
-        units: [], buildings: [], sites: world.sites.map(s => ({ i: s.i, b: 0 })), shots: [], next: 1, events: [], pending: [], news: [], over: null, waste: 0, nukes: [], market: Object.fromEntries(TRADED.map(r => [r, 1])),
+        units: [], buildings: [], sites: world.sites.map(s => ({ i: s.i, b: 0 })), shots: [], next: 1, events: [], pending: [], news: [], over: null, waste: 0, nukes: [], blocked: {}, market: Object.fromEntries(TRADED.map(r => [r, 1])),
         pacts: {}, opinion: new Array(world.nations.length ** 2).fill(0), sanctions: {}, offers: [], tension: 20
     };
     attach(state, world); for (const n of state.nations) knows(state, world.nations[n.i], n);
@@ -66,7 +66,11 @@ function estate(state, v, n) {
     const facts = L.facts, hungry = v.cities.reduce((s, c) => s + facts.eats[c] * (1 - facts.soil[c]), 0), green = [...cities].sort((a, b) => facts.soil[b.i] - facts.soil[a.i]).slice(0, max(1, Math.ceil(cities.length / 2))); many('farm', min(big ? 4 : 1, Math.ceil(max(0, hungry) / 3)), green);
     const want = () => { let s = -LIFE.spare; for (const c of v.cities) s += facts.power[c]; for (const b of buildingsOf(state, p)) { const w = BUILDINGS[b.type].power || 0; s -= w < 0 ? w : w * b.good; } return s; };
     const gas = digs('gas') || v.gdp > 400 && !digs('coal'), kinds = [...(n.techs.reactors !== undefined && v.gdp > START.atoms && want() > 24 ? ['nuclear'] : []), ...(n.techs.renewables !== undefined && big ? [Math.abs(cities[0].y) > .62 ? 'wind' : 'solar', 'wind'] : [])]; let k = 0;
-    for (let guard = 0; want() > -1.5 && guard < 14; guard++) if (!put(kinds[k++] || (gas && !(digs('coal') && k % 2) ? 'gasplant' : 'coalplant'))) break;
+    for (let guard = 0; want() > -1.5 && guard < 14; guard++) {
+        const type = kinds[k++] || (gas && !(digs('coal') && k % 2) ? 'gasplant' : 'coalplant'); if (put(type) || want() <= 0) continue;
+        // No room left: a power station takes the place of something that can be done without.
+        const list = buildingsOf(state, p), out = ['bunker', 'steelworks', 'refinery', 'fab', 'radar'].map(t => list.find(b => b.type === t)).find(b => b); if (!out) break; const { x, y, z } = out; out.hp = 0; L.dead = true; sweep(state); const can = canPlace(state, p, type, [x, y, z]); if (can.ok) stand(type, can);
+    }
 }
 
 // ---- Who serves, and where

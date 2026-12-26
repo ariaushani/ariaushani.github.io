@@ -123,8 +123,8 @@ function attempt(W, type, at) { const r = canPlace(W.state, W.p, type, { x: at.x
 export function spend(W) {
     const { n, mind, kind, rich, state, p, units } = W, gross = max(.02, n.made?.money || 0), keep = upkeep(state, p), force = crowd(W.units), foe = mind.fear >= 0 ? forceOf(state, mind.fear) : 0;
     // How big an army: what the country can pay for, more when it is afraid or at war.
-    const heads = ((W.major ? 6 + min(2.4, rich) * 20 : 1.2 + rich * 14) + (W.world.nations[p].arms || 0) * (W.major ? .12 : .03)) * (state.units.length > FULL.units ? .7 : 1), share = clamp((.42 + mind.scare / 260 + (W.war ? .15 : 0) + (mind.plan ? .1 : 0)) * kind.arms, .3, .8), room = gross * share - keep, wanted = W.war || mind.plan || force < foe * .9 || keep < gross * share * .8;
-    const arms = room > 0 && wanted && W.units.length < heads * (W.war ? 1.2 + min(.8, mind.scare / 60) : mind.plan ? 1.25 : 1) ? share + .12 : 0; mind.spent[0] *= .985; mind.spent[1] *= .985;
+    const heads = ((W.major ? 5 + min(2.4, rich) * 20 : 1.6 + rich * 14) + (W.world.nations[p].arms || 0) * (W.major ? .12 : .03)) * (state.units.length > FULL.units ? .7 : 1), share = clamp((.42 + mind.scare / 260 + (W.war ? .15 : 0) + (mind.plan ? .1 : 0)) * kind.arms, .3, .8), room = gross * share - keep, wanted = W.war || mind.plan || force < foe * .9 || keep < gross * share * .8;
+    const arms = room > 0 && wanted && W.units.length + 1 <= heads * (W.war ? 1.2 + min(.8, mind.scare / 60) : mind.plan ? 1.25 : 1) ? share + .12 : 0; mind.spent[0] *= .985; mind.spent[1] *= .985;
     // An army nobody can pay goes home.
     if (n.stock.money < .05 && n.short?.money && !W.war && keep > gross * .4 && units.length > 2) { const u = most(units.filter(v => !v.task && !v.boards), v => UNITS[v.line].keep - (UNITS[v.line].takes >= 1 ? .004 : 0)); if (u) W.do({ do: 'disband', ids: [u.id] }); return; }
     const reserve = min(gross * (W.war ? 3 : 7), 1.2 + rich * 6), home = wishes(W).sort((a, b) => b.score - a.score), short = {};

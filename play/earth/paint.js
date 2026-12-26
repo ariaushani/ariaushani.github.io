@@ -270,7 +270,10 @@ Stuff stuffAt() {
         if (s > .13) { vec2 f = abs(fract(w / s + .5) - .5); float joint = 1. - smoothstep(.005, .012 + px / s, min(f.x, f.y)); o.c *= (1. - .4 * joint * cover(px, s * .25)) * (.92 + .16 * rnd(floor(w / s + .5))); }
         else if (vMade.x < .95) { float crack = abs(n3(p / .07) - .5); o.c *= 1. - .35 * (1. - smoothstep(.004, .012 + px * 4., crack)) * cover(px, .03); }
     }
-    else if (kind == ${look('rows')}) { far = cover(px, s); float t = .5 + .5 * sin(p.x / s * 6.2831853); o.c *= (.66 + .5 * mix(.5, t, far)) * (.8 + .4 * fuzz(p / .11)); o.h = t * s * .3 * far; }
+    else if (kind == ${look('rows')}) {      // drills close together, and the wheel tracks of the sprayer every 24 m
+        s *= .38; far = cover(px, s); float t = .5 + .5 * sin(p.x / s * 6.2831853), tram = smoothstep(.45, .47, abs(fract(p.x / .092) - .5)) * cover(px, .014);
+        o.c *= (.80 + .24 * mix(.5, t, far)) * (.62 + .76 * fuzz(p / .13)) * (.9 + .2 * n3(p / .03)) * (1. - .26 * tram); o.h = t * s * .16 * far;
+    }
     else if (kind == ${look('cells')}) { far = cover(px, s); vec2 f = abs(fract(w / s) - .5), g = abs(fract(w / s * 4.) - .5); float line = max(smoothstep(.47, .49, f.x), smoothstep(.47, .49, f.y)); o.c = mix(o.c * (.8 + .5 * rnd(floor(w / s))), vec3(.35, .37, .40), mix(.07, line + .25 * step(.46, g.x) * cover(px, s * .25), far)); o.r = mix(.12, .4, line * far); }
     else if (kind == ${look('hazard')}) { float t = fract((w.x + w.y) / s), a = px / s; o.c = mix(o.c, vec3(.02), mix(.5, smoothstep(.5 - a, .5 + a, t) * smoothstep(1., 1. - a * 2., t), cover(px, s))); }
     else if (kind == ${look('streaks')}) { float run = n3(vec3(w.x / .010, w.y / (s * 5.), 5.)) * .6 + n3(vec3(w.x / .028, w.y / (s * 3.), 8.)) * .4; o.c *= .86 + .28 * blot; if (abs(n.y) < .7) o.c = mix(o.c, o.c * vec3(.62, .48, .38), smoothstep(.62, .92, run) * .55); }

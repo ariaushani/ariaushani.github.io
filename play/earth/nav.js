@@ -23,11 +23,13 @@ function tools(world) {
     }
     for (let c = 0; c < cells; c++) if (patch[c]) for (let k = 0; k < 8; k++) if (nav.byLand[c] & 1 << k) { const o = patch[nav.next[c * 8 + k]]; if (o !== patch[c]) { beside[patch[c]].add(o); beside[o].add(patch[c]); } }
     const size = {}; for (const p of nav.pool) if (p) size[p] = (size[p] || 0) + 1;
+    // Where people can board and land: the waters each patch touches, and the patches round each water.
+    const waters = of.map(() => new Set()), shores = new Map(); for (let c = 0; c < cells; c++) if ((nav.flag[c] & 3) === 3 && patch[c] && nav.pool[c]) { waters[patch[c]].add(nav.pool[c]); let l = shores.get(nav.pool[c]); if (!l) shores.set(nav.pool[c], l = new Set()); l.add(patch[c]); }
     // The length of every step, once: a tenth of a thousandth of a tile is plenty.
     const step = (at, by) => { const out = new Float32Array(cells * 8); for (let c = 0; c < cells; c++) for (let k = 0; k < 8; k++) if (by[c] & 1 << k) { const a = c * 3, b = nav.next[c * 8 + k] * 3, x = at[a] - at[b], y = at[a + 1] - at[b + 1], z = at[a + 2] - at[b + 2]; out[c * 8 + k] = sqrt(x * x + y * y + z * z) * R; } return out; };
     const cold = Float32Array.from(nav.ice, v => 1 + v / 25);
     const spans = world.bridges.map(b => { const mid = unit([b.a[0] + b.b[0], b.a[1] + b.b[1], b.a[2] + b.b[2]]), side = unit(cross(b.a, b.b)); return { mid, side, half: dot(mid, b.a) }; });
-    kept.set(world, t = { cells, patch, of, beside: beside.map(s => s && [...s]), size, spans, cold, landStep: step(nav.land, nav.byLand), seaStep: step(nav.sea, nav.bySea),
+    kept.set(world, t = { cells, patch, of, beside: beside.map(s => s && [...s]), waters: waters.map(s => [...s]), shores, size, spans, cold, landStep: step(nav.land, nav.byLand), seaStep: step(nav.sea, nav.bySea),
         g: new Float32Array(cells * 2), from: new Int32Array(cells * 2), mark: new Uint32Array(cells * 2), run: 0, keys: new Float32Array(cells * 4), ids: new Int32Array(cells * 4), todo });
     return t;
 }
@@ -81,9 +83,13 @@ export function route(world, kind, from, to, may = null, opts = {}) {
 
     // Which patches of land can be reached at all: asked of the countries first, so that a way that does not exist costs next to nothing.
     const start = cellFor(world, t, onSea ? SEA : LAND, a, () => true); if (start < 0) return null; let open = null;
-    if (land && !both) { open = new Uint8Array(t.of.length); const go = [t.patch[start]]; open[go[0]] = 1; while (go.length) for (const o of t.beside[go.pop()]) if (!open[o] && let1(t.of[o])) { open[o] = 1; go.push(o); } }
+    if (land) {
+        open = new Uint8Array(t.of.length); const go = [], sailed = new Set(), visit = o => { if (!open[o] && let1(t.of[o])) { open[o] = 1; go.push(o); } }, sail = w => { if (!both || sailed.has(w)) return; sailed.add(w); for (const o of t.shores.get(w) || []) visit(o); };
+        if (onSea) sail(nav.pool[start]); else { open[t.patch[start]] = 1; go.push(t.patch[start]); }
+        while (go.length) { const p = go.pop(); for (const o of t.beside[p]) visit(o); for (const w of t.waters[p]) sail(w); }
+    }
     const pool = land ? 0 : nav.pool[start];
-    const ok = land ? both ? c => let1(nav.region[c] - 1) || c === start : c => open[t.patch[c]] === 1 : c => nav.pool[c] === pool;
+    const ok = land ? c => open[t.patch[c]] === 1 : c => nav.pool[c] === pool;
     const c0 = cellAt(world.n, b[0], b[1], b[2]); let goal = -1; const there = both ? world.dry(b) || !world.wet(b) : land; goalSea = !there;
     if (nav.flag[c0] & (goalSea ? SEA : LAND) && (goalSea && both || ok(c0))) goal = c0; else { goal = cellFor(world, t, goalSea ? SEA : LAND, b, goalSea && both ? () => true : ok, true); short = true; }
     if (goal < 0) return null; if (!goalSea && land && short === false && !world.dry(b)) short = true;

@@ -2,7 +2,7 @@
 // them: streets, yards, lawns, car parks, and the roofs as well, so that from far off, when the houses are left out, the picture still shows them.
 import * as THREE from './lib/three.js';
 import { R, cellAt, cellPoint, cross, dot, north, unit } from './globe.js';
-import { dice, noise, planCity, radiusOf, styleOf } from './places-plan.js';
+import { STYLES, dice, planCity, radiusOf, styleOf } from './places-plan.js';
 import { STANDS } from './places-shapes.js';
 import { T, groundPaint } from './places-paint.js';
 import { onPlanet } from './shared.js';
@@ -83,31 +83,32 @@ function* paintCity(plan, made, size, half, dry) {
     }
     g.fillStyle = 'rgba(24,34,16,.42)'; for (const t of plan.trees) { if (++n % 400 === 0) yield; const s = .036 * t.s; g.beginPath(); g.arc(t.x, t.y, s, 0, 7); g.fill(); }
     // Lamps along the streets.
-    l.globalCompositeOperation = 'lighter'; for (const r of plan.roads) { l.strokeStyle = 'rgba(120,0,0,.55)'; l.lineWidth = r.half * 2.6; l.beginPath(); (r.kept || r.line).forEach((p, i) => i && !p.skip ? l.lineTo(p[0], p[1]) : l.moveTo(p[0], p[1])); l.stroke(); } yield;
+    l.globalCompositeOperation = 'lighter'; l.lineJoin = 'bevel'; l.lineCap = 'butt'; for (const r of plan.roads) { yield; l.strokeStyle = 'rgba(120,0,0,.55)'; l.lineWidth = r.half * 2.6; l.beginPath(); (r.kept || r.line).forEach((p, i) => i && !p.skip ? l.lineTo(p[0], p[1]) : l.moveTo(p[0], p[1])); l.stroke(); } yield;
     l.fillStyle = 'rgba(200,0,0,.7)'; for (const b of plan.blocks) { if (b.use === 'park' || b.use === 'sand') continue; for (let i = 0; i < b.inner.length; i++) { const a = b.inner[i], c = b.inner[(i + 1) % b.inner.length], len = hypot(c[0] - a[0], c[1] - a[1]); for (let s = .05; s < len; s += .11) { l.beginPath(); l.arc(a[0] + (c[0] - a[0]) * s / len, a[1] + (c[1] - a[1]) * s / len, .011, 0, 7); l.fill(); } } if (++n % 60 === 0) yield; }
-    l.globalCompositeOperation = 'lighten'; for (const [w, v] of [[.36, 40], [.24, 90], [.13, 160], [.05, 255]]) { l.strokeStyle = l.fillStyle = `rgb(0,${v},0)`; l.lineWidth = w; for (const b of plan.blocks) if (b.use !== 'sand') { path(l, b.p); l.stroke(); l.fill(); } yield; }
-    const pic = (c, colour) => { const t = new THREE.CanvasTexture(c); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
+    l.globalCompositeOperation = 'lighten'; l.lineJoin = 'round'; for (const [w, v] of [[.36, 40], [.24, 90], [.13, 160], [.05, 255]]) { l.strokeStyle = l.fillStyle = `rgb(0,${v},0)`; l.lineWidth = w; for (const b of plan.blocks) if (b.use !== 'sand') { path(l, b.p); l.stroke(); l.fill(); } yield; }
+    const pic = (c, colour) => { const t = new THREE.CanvasTexture(c); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.onUpdate = () => { t.onUpdate = null; c.width = c.height = 1; }; return t; };      // the card has it now
     return [pic(canvas, true), pic(dim, false)];
 }
 
 export function createCities({ world, terrain, quality, roads, rivers, coldAt, climate, hidden, group }) {
     const made = new Map(), by = world.cities.map(() => []); roads.forEach((r, i) => { by[r.a].push([i, false]); by[r.b].push([i, true]); });
+    const mids = new Map(), cellMid = c => { let p = mids.get(c); if (!p) mids.set(c, p = cellPoint(world.n, c)); return p; }, earth = world.kind === 'earth', KINDS = Object.keys(STYLES), styles = world.nations.map((n, i) => earth ? styleOf(n) : KINDS[(i * 7 + (n.name || '').length * 3) % KINDS.length]);
     const radius = world.cities.map(c => radiusOf(c)), at = world.cities.map(c => [c.x, c.y, c.z]);
     // Which city's ground a place is on: the one it lies deepest in, if any. Cells near a city know it.
-    const near = new Map(); world.cities.forEach((c, i) => { const p = at[i], r = radius[i] * 1.12 + 2, seen = new Set([c.cell]), todo = [c.cell]; while (todo.length) { const k = todo.pop(), l = near.get(k); if (l) l.push(i); else near.set(k, [i]); for (let q = 0; q < 8; q++) { const o = world.nav.next[k * 8 + q]; if (o < 0 || seen.has(o)) continue; seen.add(o); const m = cellMid(world.n, o); if (sqrt(2 - 2 * min(1, dot(m, p))) * R < r) todo.push(o); } } });
+    const near = new Map(); world.cities.forEach((c, i) => { const p = at[i], r = radius[i] * 1.12 + 2, seen = new Set([c.cell]), todo = [c.cell]; while (todo.length) { const k = todo.pop(), l = near.get(k); if (l) l.push(i); else near.set(k, [i]); for (let q = 0; q < 8; q++) { const o = world.nav.next[k * 8 + q]; if (o < 0 || seen.has(o)) continue; seen.add(o); const m = cellMid(o); if (sqrt(2 - 2 * min(1, dot(m, p))) * R < r) todo.push(o); } } });
     const local = (city, p) => { const { C, E, N } = city, d = dot(p, C); return [dot(p, E) / d * R, dot(p, N) / d * R]; };
 
     const close = i => at.map((_, o) => o).filter(o => dot(at[o], at[i]) > cos((radius[i] + radius[o] + 1) / R));
 
     function* build(i) {
         const c = world.cities[i], C = at[i], N = north(C), E = cross(N, C), rad = radius[i], nation = world.nations[c.nation], seed = i * 7919 + 13, half = rad * 1.05 + .32, step = [.22, .17, .13, .11][quality];
-        const city = { i, C, E, N, R: rad, seed, half, style: styleOf(nation), chunks: [], ready: false, mesh: null, look: 0 }, land = yield* survey(terrain, C, E, N, half, step); city.land = land;
+        const city = { i, C, E, N, R: rad, seed, half, style: styles[c.nation], chunks: [], ready: false, mesh: null, look: 0 }, land = yield* survey(terrain, C, E, N, half, step); city.land = land;
         const cover = terrain.coverAt(C), warm = climate(C), cold = coldAt(C), dry = city.style === 'arab' ? max(.75, cover.bare) : min(cover.bare * 1.4, warm > 14 ? 1 : .4); city.dry = dry; city.warm = warm;
         const ways = by[i].map(([k, back]) => { const l = back ? [...roads[k].line].reverse() : roads[k].line, out = [[0, 0]]; for (let j = 1; j < l.length; j++) { const q = local(city, l[j]); out.push(q); if (hypot(...q) > rad * 1.15) break; } return out; });
         const streams = []; for (const r of rivers) { let run = [], w = []; const end = () => { if (run.length > 1) streams.push({ line: run, half: max(...w) }); run = []; w = []; }; for (let j = 0; j < r.line.length; j++) { const p = r.line[j]; if (dot(p, C) < cos((rad * 1.3 + 3) / R)) { if (run.length) { run.push(local(city, p)); w.push(r.half[j]); end(); } continue; } if (!run.length && j) run.push(local(city, r.line[j - 1])), w.push(r.half[j - 1]); run.push(local(city, p)); w.push(r.half[j]); } end(); }
         const others = close(i).filter(o => o !== i).map(o => { const [x, y] = local(city, at[o]); return { x, y, r: radius[o] }; });
         const port = c.port ? harbour(land, rad, c.size, local(city, c.port), others) : null;
-        yield; const plan = yield* planCity({ city: c, nation, seed, radius: rad, ground: land.ground, ways, rivers: streams, others, port }); city.plan = plan;
+        yield; const plan = yield* planCity({ city: c, nation, style: city.style, famous: earth, seed, radius: rad, ground: land.ground, ways, rivers: streams, others, port }); city.plan = plan;
         // Where it is built up, on a coarse grid, for whoever plants trees and fields round it.
         const M = city.maskN = 72, mask = city.mask = new Uint8Array(M * M), put = (x, y, v) => { const a = floor((x + half) / (2 * half) * M), b = floor((y + half) / (2 * half) * M); if (a >= 0 && b >= 0 && a < M && b < M && mask[b * M + a] < v) mask[b * M + a] = v; };
         for (const b of plan.blocks) { const p = b.p, x0 = min(...p.map(q => q[0])), x1 = max(...p.map(q => q[0])), y0 = min(...p.map(q => q[1])), y1 = max(...p.map(q => q[1])), d = half / M; for (let x = x0 - d; x <= x1 + d; x += d) for (let y = y0 - d; y <= y1 + d; y += d) put(x, y, b.use === 'park' ? 2 : 1); }
@@ -142,12 +143,10 @@ export function createCities({ world, terrain, quality, roads, rivers, coldAt, c
         const [map, light] = yield* paintCity(city.plan, city, size, city.half, city.dry); const old = city.mesh.material; if (city.look) { old.map?.dispose(); old.userData.light?.dispose(); old.map = map; old.userData.light = light; old.userData.setLight(light); } else { old.dispose(); const m = city.mesh.material = groundPaint(map, light, coldAt(city.C)); m.userData.light = light; city.mesh.customDepthMaterial = undefined; } city.look = size;
     }
     return {
-        made, radius, at, near, build, picture, local,
+        made, radius, at, styles, near, build, picture, local,
         // What a city has at a place: 0 nothing, 1 streets and houses, 2 a park; null when it is not laid out yet.
         ask(p, cell = cellAt(world.n, p[0], p[1], p[2])) { const l = near.get(cell); if (!l) return 0; for (const i of l) { if (dot(p, at[i]) < cos(radius[i] * 1.15 / R)) continue; const c = made.get(i); if (!c?.ready) return null; const v = c.built(...local(c, p)); if (v) return v; } return 0; },
         around: cell => near.get(cell) || [],
         forget(i) { const c = made.get(i); if (!c) return; made.delete(i); if (c.mesh) { group.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh.material.map?.dispose(); c.mesh.material.userData.light?.dispose(); c.mesh.material.dispose(); } }
     };
 }
-const MIDS = new Map();
-function cellMid(n, c) { let p = MIDS.get(c); if (!p) MIDS.set(c, p = cellPoint(n, c)); return p; }

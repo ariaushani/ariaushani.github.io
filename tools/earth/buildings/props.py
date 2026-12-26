@@ -363,7 +363,7 @@ def tower(s, x, z, h=9, ry=0, k=1):       # a guard tower
             for b in (-1, 1): s.bar((a * 1.9, 0, b * 1.9), (a * 1.3, h, b * 1.3), .3, 'galv', lod=0)
         s.box(3.0, h, 3.0, 'lattice', topm=False, lod=1); s.box(4, 1.2, 4, 'sheetgreen', at=(0, h, 0), bottom=True); s.box(3.6, 1.1, 3.6, 'glass', at=(0, h + 1.2, 0)); s.box(4.8, .4, 4.8, 'roofdark', at=(0, h + 2.3, 0), bottom=True, ch=.15); s.box(.5, .5, .7, 'lamp', at=(1.6, h + 2.8, 1.8), lod=0)
     s.spot('lamps', x, (h + 3) * k, z)
-def igloo(s, x, z, ry=0, w=15, l=20, h=5.5, m='grass', front='concrete'):       # earth-covered store
+def igloo(s, x, z, ry=0, w=15, l=20, h=5.5, m='soil', front='concrete'):       # earth-covered store
     with s.at(x, 0, z, ry): s.arch(w, h, l, m, 10, front); s.box(w * 1.1, h * .95, 1, front, at=(0, 0, l / 2 + .2), ch=.1); door(s, 0, l / 2 + .75, 0, 4.6, 3.6, 'unit'); [s.box(.6, 2.6, 5, front, at=(e * w * .4, 0, l / 2 + 2.8), lod=0) for e in (-1, 1)]
 def bowl(g, r, m, back, q=0):
     n, k = (18, 4) if q == 0 else (8, 2) if q == 1 else (6, 1); pr = [(r * i / k, r * .28 * (i / k) ** 2) for i in range(k + 1)]; geo.lathe(g, pr[::-1], m, n, 0); geo.lathe(g, [(a, b - .025 * r) for a, b in pr], back, n, 0)

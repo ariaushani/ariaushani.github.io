@@ -143,7 +143,7 @@ export function atoms(W) {
     const hit = W.foes.filter(q => (T.past[p * state.nations.length + q]?.nuked?.[1] ?? -1) > (mind.last || 0)), first = hit.length ? most(hit, q => forceOf(state, q)) : -1;
     let foe = first; if (foe < 0) {
         const lost = world.nations[p].cities.filter(c => state.cities[c].owner !== p).length / world.nations[p].cities.length, head = state.cities[world.nations[p].capital], late = head.owner !== p || head.by >= 0 && head.hp < 40;
-        if (!late || lost < .3 || state.level === 'calm' || !(mind.nuclear === 2)) return; foe = head.owner !== p ? head.owner : head.by; if (foe < 0 || nukesOf(state, foe) > 0 && head.owner === p) return;
+        if (!late || lost < (head.owner !== p ? .1 : .25) || state.level === 'calm' || !(mind.nuclear === 2)) return; foe = head.owner !== p ? head.owner : head.by; if (foe < 0 || nukesOf(state, foe) > 0 && head.owner === p) return;
     }
     // At their forces and their arms, away from our own land and people.
     const list = state.buildings.filter(b => b.p === foe && b.hp > 0 && (b.type === 'silo' || b.type === 'airbase' || b.type === 'works' || b.type === 'base')), aim = most(list, b => (b.type === 'silo' ? 3 : 2) + total(W.enemies(), u => (u.p === foe && gap2(u, b) < chord(4) ? .5 : 0)) - (W.cities.some(c => gap2(c, b) < chord(7)) ? 9 : 0)); if (!aim) return;

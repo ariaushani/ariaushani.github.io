@@ -31,7 +31,7 @@ const LINE = {
 const SMOKES = { b_coalplant: 1.1, b_steelworks: 1, b_refinery: .5, b_gasplant: .35, b_nuclear: 1.5, b_works: .35, b_fab: .2, b_lab: .1, b_rig: .3, b_gasfield: .15, b_port: .2, b_well: .15 };
 export const DUST = 0, CHIMNEY = 1, STEAM = 2, FIRE = 3, SMOULDER = 4, WASH = 5, VAPOUR = 6, FLARE = 7, WAKE = 8;       // kinds of source
 export const SOURCE = 11;                                                                                                // numbers a source: kind, place 3, height, speed 3, strength, key, ground
-const X = 0, Y = 1, Z = 2, HX = 3, HY = 4, HZ = 5, ALT = 6, SF = 7, SR = 8, TUR = 9, BAR = 10, WAY = 11, RUN = 12, SEED = 13, BANK = 14, SPEED = 15, LIFT = 16, REST = 17, KEEP = 18;
+const X = 0, Y = 1, Z = 2, HX = 3, HY = 4, HZ = 5, ALT = 6, SF = 7, SR = 8, TUR = 9, BAR = 10, WAY = 11, RUN = 12, SEED = 13, BANK = 14, SPEED = 15, LIFT = 16, REST = 17, TH = 18, TF = 19, TR = 20, KEEP = 21;
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, COPIES = Object.entries(COPY), SOILS = Object.keys(GROUND);
 
 export function createArmy({ world, state: first, shared, terrain, models, paint, quality = 2 }) {
@@ -64,21 +64,24 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
     }
 
     // ---- The models, many copies at a time: one batch for each model at each level of detail.
-    const batches = [], shelves = new Map(), LEVELS = [[9e9, 90], [150, 40], [90, 26], [60, 18]][quality] || [90, 26];
+    const batches = [], shelves = new Map(), LEVELS = [[9e9, 90], [150, 40], [100, 28], [70, 20]][quality] || [100, 28], ALLOWED = [80e3, 220e3, 420e3, 900e3][quality] || 420e3;
+    // In a crowd everything gets a little coarser, so that the triangles stay within what is allowed. It changes slowly, and rests in between, or things would flicker.
+    let crowded = 1;
+    function weigh(dt) { let sum = 0; for (const b of batches) sum += b.n * b.tris; if (sum > ALLOWED) crowded = min(6, crowded * (1 + min(dt, .05) * 2.5 * min(2, sum / ALLOWED))); else if (sum < ALLOWED * .55 && crowded > 1) crowded = max(1, crowded * (1 - min(dt, .05) * .5)); }
     function shelf(name) {
         let s = shelves.get(name); if (s !== undefined) return s;
         const model = models?.get(name) || null; s = model && { name, model, size: max(model.size[0], model.size[1], model.size[2]), batch: [null, null, null] }; shelves.set(name, s); return s;
     }
     function batchOf(s, level) {
-        let b = s.batch[level]; if (b) return b; const at = min(level, s.model.levels.length - 1), room = level === 2 ? 64 : 16, g = copies(s.model.levels[at], room), mesh = onPlanet(new THREE.Mesh(g, paint), { cast: quality > 1 || level < 2, receive: quality > 0 });
-        mesh.name = s.name + level; mesh.visible = false; group.add(mesh); b = s.batch[level] = { s, at, room, mesh, g, n: 0 }; batches.push(b); return b;
+        let b = s.batch[level]; if (b) return b; const at = min(level, s.model.levels.length - 1), room = level === 2 ? 64 : 16, g = copies(s.model.levels[at], room), mesh = onPlanet(new THREE.Mesh(g, paint), { cast: quality > 2 || level < 2, receive: quality > 0 });
+        mesh.name = s.name + level; mesh.visible = false; group.add(mesh); b = s.batch[level] = { s, at, room, mesh, g, n: 0, tris: (g.index ? g.index.count : g.attributes.position.count) / 3 }; batches.push(b); return b;
     }
     function grow(b) {
         const g = copies(b.s.model.levels[b.at], b.room * 2); for (const [k] of COPIES) g.attributes[k].array.set(b.g.attributes[k].array); b.g.dispose(); b.g = b.mesh.geometry = g; b.room *= 2;
     }
     // One more copy. p, w, u: place, forward and roof.
     function add(s, far, px, py, pz, wx, wy, wz, vx, vy, vz, alt, size, tint, scheme, turret, barrel, rolled, run, damage, built, seed) {
-        const wide = s.size * size * pixels / far, level = wide > LEVELS[0] ? 0 : wide > LEVELS[1] ? 1 : 2, b = batchOf(s, level); if (b.n >= b.room) grow(b);
+        const wide = s.size * size * pixels / far / crowded, level = wide > LEVELS[0] ? 0 : wide > LEVELS[1] ? 1 : 2, b = batchOf(s, level); if (b.n >= b.room) grow(b);
         const a = b.g.attributes, i = b.n++, t = i * 3, q = i * 4; let r = a.iPlace.array; r[t] = px; r[t + 1] = py; r[t + 2] = pz; r = a.iWay.array; r[t] = wx; r[t + 1] = wy; r[t + 2] = wz; r = a.iUp.array; r[t] = vx; r[t + 1] = vy; r[t + 2] = vz;
         a.iAlt.array[i] = alt; a.iSize.array[i] = size; r = a.iTint.array; r[q] = tint[0]; r[q + 1] = tint[1]; r[q + 2] = tint[2]; r[q + 3] = scheme; r = a.iPose.array; r[q] = turret; r[q + 1] = barrel; r[q + 2] = rolled; r[q + 3] = run;
         r = a.iState.array; r[q] = damage; r[q + 1] = built; r[q + 2] = seed; r[q + 3] = 1;
@@ -172,7 +175,8 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
             }
             let l = hypot(x, y, z); x /= l; y /= l; z /= l; l = ax * x + ay * y + az * z; ax -= x * l; ay -= y * l; az -= z * l; l = hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l;
             f[o + X] = x; f[o + Y] = y; f[o + Z] = z; f[o + HX] = ax; f[o + HY] = ay; f[o + HZ] = az;
-            if (kind !== SHIP && (snap || f[o + SPEED] > .01 || (turnNo + i + u.id) % 24 === 0)) lay(f, o, kind, snap ? 1 : 1 - exp(-dt * 12), near);
+            // Reading the land is dear, so they take turns at it, and settle onto what they last read.
+            if (kind !== SHIP) { const moves = f[o + SPEED] > .01, read = snap || (turnNo + i + u.id) % (moves ? near ? 3 : 8 : 24) === 0; if (moves || read) lay(f, o, kind, snap ? 1 : 1 - exp(-dt * 12), near, read); }
             if (kind !== FOOT) aim(f, o, foe, how.lift, dt, kind === SHIP ? 1.1 : 1.9);
             if (near && kind !== SHIP) crowd(f, o, kind === FOOT ? .045 : .19);
         }
@@ -183,6 +187,7 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
     function crowd(f, o, r) { if (many < CROWD) { who[many] = f; where[many] = o; wide[many++] = r; } }
     const cellFor = (a, b, c) => (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) & GRID - 1;
     function spread(dt) {
+        if (turnNo & 1) { many = 0; return; } dt *= 2;       // every other picture will do
         cells.fill(-1); const g = R / .4, c = min(1, dt * 4) * .5; for (let i = 0; i < many; i++) {
             const f = who[i], o = where[i], a = floor(f[o + X] * g), b = floor(f[o + Y] * g), d = floor(f[o + Z] * g);
             for (let q = 0; q < 27; q++) for (let j = cells[cellFor(a + q % 3 - 1, b + floor(q / 3) % 3 - 1, d + floor(q / 9) - 1)]; j >= 0; j = chain[j]) {
@@ -194,11 +199,16 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
         many = 0;
     }
     // Onto the land, leaning with the slope.
-    function lay(f, o, kind, c, near) {
-        const x = f[o + X], y = f[o + Y], z = f[o + Z], h = max(ground(x, y, z), 0); f[o + ALT] += (h - f[o + ALT]) * c; if (kind === FOOT || !near) { f[o + SF] *= 1 - c; f[o + SR] *= 1 - c; return; }
-        const d = .11, e = d / R, ax = f[o + HX], ay = f[o + HY], az = f[o + HZ], rx = (ay * z - az * y) * e * .7, ry = (az * x - ax * z) * e * .7, rz = (ax * y - ay * x) * e * .7;
-        const a = max(ground(x + ax * e, y + ay * e, z + az * e), 0), b = max(ground(x - ax * e, y - ay * e, z - az * e), 0), p = max(ground(x + rx, y + ry, z + rz), 0), q = max(ground(x - rx, y - ry, z - rz), 0);
-        f[o + SF] += (clamp((a - b) / (2 * d), -.8, .8) - f[o + SF]) * c; f[o + SR] += (clamp((p - q) / (1.4 * d), -.7, .7) - f[o + SR]) * c; f[o + ALT] += ((a + b + p + q) / 4 - f[o + ALT]) * c * .5;
+    function lay(f, o, kind, c, near, read) {
+        if (read) {
+            const x = f[o + X], y = f[o + Y], z = f[o + Z], h = max(ground(x, y, z), 0); f[o + TH] = h; f[o + TF] = f[o + TR] = 0;
+            if (kind !== FOOT && near) {
+                const d = .11, e = d / R, ax = f[o + HX], ay = f[o + HY], az = f[o + HZ], rx = (ay * z - az * y) * e * .7, ry = (az * x - ax * z) * e * .7, rz = (ax * y - ay * x) * e * .7;
+                const a = max(ground(x + ax * e, y + ay * e, z + az * e), 0), b = max(ground(x - ax * e, y - ay * e, z - az * e), 0), p = max(ground(x + rx, y + ry, z + rz), 0), q = max(ground(x - rx, y - ry, z - rz), 0);
+                f[o + TF] = clamp((a - b) / (2 * d), -.8, .8); f[o + TR] = clamp((p - q) / (1.4 * d), -.7, .7); f[o + TH] = (h + (a + b + p + q) / 4) / 2;
+            }
+        }
+        f[o + ALT] += (f[o + TH] - f[o + ALT]) * c; f[o + SF] += (f[o + TF] - f[o + SF]) * c; f[o + SR] += (f[o + TR] - f[o + SR]) * c;
     }
     function aim(f, o, foe, lift, dt, rate) {
         let want = 0, up = 0; if (foe) {
@@ -209,7 +219,7 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
     }
     function set(r, i, x, y, z, hx, hy, hz) {
         const o = i * KEEP, f = r.f, l = hypot(x, y, z); f[o + X] = x / l; f[o + Y] = y / l; f[o + Z] = z / l; f[o + HX] = hx; f[o + HY] = hy; f[o + HZ] = hz; f[o + SPEED] = f[o + BANK] = f[o + RUN] = f[o + TUR] = f[o + BAR] = f[o + ALT] = 0;
-        if (r.how.how <= CAR) lay(f, o, r.how.how, 1, true);
+        if (r.how.how <= CAR) lay(f, o, r.how.how, 1, true, true);
     }
     // Aircraft: in the air they keep formation or circle, and they leave and come home by the runway.
     function flyUnit(u, r, dt, bx, by, bz, hx, hy, hz, rx, ry, rz, goes, snap) {
@@ -279,9 +289,9 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
     function siteOf(b) {
         let q = sites.get(b.id); if (q) return q; const name = shape(b), s = shelf(name) || shelf('b_' + b.type), p = [b.x, b.y, b.z], w = heading(p, b.a || 0), size = BUILDINGS[b.type]?.size || .6, e = size * .55 / R, rx = w[1] * p[2] - w[2] * p[1], ry = w[2] * p[0] - w[0] * p[2], rz = w[0] * p[1] - w[1] * p[0];
         q = { id: b.id, name, s, model: s?.model || null, x: b.x, y: b.y, z: b.z, hx: w[0], hy: w[1], hz: w[2], size, alt: 0, sf: 0, sr: 0, tur: 0, bar: .1, seed: abs(b.id * .618 % 1) }; sites.set(b.id, q); if (name === 'b_rig' || b.type === 'port') return q;
-        // It leans with the land, but not much. A port and a rig keep level with the sea.
+        // It leans with the land, but not much, and stands a little proud of it, or its yards and roads would be under the grass. A port and a rig keep level with the sea.
         const mid = ground(b.x, b.y, b.z), a = ground(p[0] + w[0] * e, p[1] + w[1] * e, p[2] + w[2] * e), c = ground(p[0] - w[0] * e, p[1] - w[1] * e, p[2] - w[2] * e), g = ground(p[0] + rx * e, p[1] + ry * e, p[2] + rz * e), h = ground(p[0] - rx * e, p[1] - ry * e, p[2] - rz * e);
-        q.alt = max((mid * 2 + a + c + g + h) / 6, 0); q.sf = clamp((a - c) / (2 * e * R), -.12, .12); q.sr = clamp((g - h) / (2 * e * R), -.12, .12); return q;
+        q.alt = max((mid * 2 + a + c + g + h) / 6, 0) + .012; q.sf = clamp((a - c) / (2 * e * R), -.12, .12); q.sr = clamp((g - h) / (2 * e * R), -.12, .12); return q;
     }
     const spotOut = { x: 0, y: 0, z: 0, alt: 0 };
     function onSite(q, p, out) { const x = p[0], z = p[2], { hx, hy, hz } = q, rx = hy * q.z - hz * q.y, ry = hz * q.x - hx * q.z, rz = hx * q.y - hy * q.x; out.x = q.x + (hx * z - rx * x) / R; out.y = q.y + (hy * z - ry * x) / R; out.z = q.z + (hz * z - rz * x) / R; const l = hypot(out.x, out.y, out.z); out.x /= l; out.y /= l; out.z /= l; out.alt = q.alt + p[1] + q.sf * z - q.sr * x; return out; }
@@ -291,7 +301,7 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
         const hurt = 1 - clamp(b.hp / (b.max || 1), 0, 1), done = clamp(b.done ?? 1, 0, 1), run = done < 1 || b.off ? 0 : clamp(b.works ?? 1, 0, 1), foe = b.target ? things.get(b.target) : null;
         if (foe) { const dx = foe.x - x, dy = foe.y - y, dz = foe.z - z; let d = atan2(-(dx * rx + dy * ry + dz * rz), dx * hx + dy * hy + dz * hz) - q.tur; d -= floor(d / (2 * PI) + .5) * 2 * PI; q.tur += clamp(d, -dt * 1.6, dt * 1.6); q.bar += clamp((b.type === 'battery' ? .9 : .05) - q.bar, -dt, dt); }
         const wx = (hx + x * sf) * k, wy = (hy + y * sf) * k, wz = (hz + z * sf) * k, vx = (x - hx * sf - rx * sr) * k2, vy = (y - hy * sf - ry * sr) * k2, vz = (z - hz * sf - rz * sr) * k2, tint = tints[b.p] || tints[0], scheme = schemes[b.p] ?? SCHEMES.olive;
-        add(s, far, x, y, z, wx, wy, wz, vx, vy, vz, q.alt - .004, 1, tint, scheme, q.tur, q.bar, shared.uTime.value * run, run, min(hurt * .85, .92), done < 1 ? max(done, .03) : 1, q.seed);
+        add(s, far, x, y, z, wx, wy, wz, vx, vy, vz, q.alt, 1, tint, scheme, q.tur, q.bar, shared.uTime.value * run, run, min(hurt * .85, .92), done < 1 ? max(done, .03) : 1, q.seed);
         target(b.id, 1, ux, uy, uz, tall * .4, size * .8, ox + ux * tall * .4, oy + uy * tall * .4, oz + uz * tall * .4);
         if (done < .985 && px > 14) { const c = shelf('scaffold'); if (c) add(c, far, x, y, z, wx, wy, wz, vx, vy, vz, q.alt, size / .65, tint, scheme, 0, 0, 0, 1, 0, 1, q.seed); if (px > 30 && Math.random() < dt * 1.3) source(DUST, x + (Math.random() - .5) * size / R, y + (Math.random() - .5) * size / R, z + (Math.random() - .5) * size / R, q.alt, 0, 0, 0, 5, 0, q.alt); }
         if (px < 18) return; const { smoke, flare } = s.model.spots, puff = SMOKES[q.name] || 0;
@@ -378,7 +388,7 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
             }
             for (let i = 0; i < countB; i++) if (builds[i].hp > 0) building(builds[i], dt);
             for (const w of fallen) if (w?.on && w.down && w.kind === 0 && w.s.size * pixels / view.dist > 14) crowd(w.p, 0, .15); spread(dt);
-            wrecks(dt); rubble(dt); showGhost(view.ghost);
+            wrecks(dt); rubble(dt); showGhost(view.ghost); weigh(dt);
             for (const b of batches) { b.g.instanceCount = b.n; b.mesh.visible = b.n > 0; if (b.n) for (let i = 0; i < COPIES.length; i++) { const a = b.g.attributes[COPIES[i][0]]; a.clearUpdateRanges(); a.addUpdateRange(0, b.n * COPIES[i][1]); a.needsUpdate = true; } }
         },
         // The unit or building under a point of the screen. First whatever stands right there (small things are easy to hit), then your own force whose ground this is,

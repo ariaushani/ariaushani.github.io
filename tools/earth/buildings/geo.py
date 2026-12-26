@@ -252,7 +252,7 @@ def ground(g, R, m, n=30, q=0, seed=1, rough=.10, h=None, fade=.34, rim=0, shape
 # A soft patch of another ground lying on it, whose edge melts away.
 LOOSE = dict(coal='asphalt', ore='soil', ore_pale='sand', pale='sand', rock='gravel', spoil='gravel')     # what these leave on the ground: only 'ground' stuffs can melt away
 def blob(g, rx, rz, m, q=0, seed=1, n=20, y=.15, h=None, core=.35, power=1.0):
-    m = LOOSE.get(m, m); power *= .62 if m == 'grass' else 1
+    m = LOOSE.get(m, m); power *= .5 if m == 'grass' else 1
     y = y * LIFT[q]
     n = n if q == 0 else 9; c = g.v((0, y + (h(0, 0) if h else 0), 0), (0, 1, 0), m, power); last = None
     for k, s in ((core, power), (.62, power * .8), (.84, power * .38), (1.04, 0)) if q == 0 else ((core, power), (1, 0)):

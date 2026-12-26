@@ -9,7 +9,7 @@
 // Events (state.events, those of the last step), each { kind, x, y, z, p (whose), … }:
 //   shot { how, by (id), line (or building type), target, tx, ty, tz, shot }   land { how, line, by, id, alt, hit }   hurt { id, p, by (country), from (id), hp }   die { id, p, by (country or -1), from, what: 'unit' | 'building', line | type, hx, hy, hz, up, afloat, why }
 //   launch { by, how, shot, tx, ty, tz, days }   stopped { how, alt, shot, p, by, from }   nuke { by, city, size, dead }   build, built { id, type }   trained { id, line, at }   done { id, missile }   study { tech }   short { what, share }
-//   taking { city, p, by }   taken { city, from, to, force }   revolt { city, p, to }   fell { p, to }   war { a, b, quiet }   peace { a, b, quiet }   pact { a, b, pact }   ended { a, b, pact }   broke { a, b, pact }   offer, answer { a, b, act }   news { text, nations }   over { winner, why, won }
+//   taking { city, p, by }   taken { city, from, to, force }   revolt { city, p, to }   fell { p, to }   war { a, b, quiet }   peace { a, b, quiet }   pact { a, b, pact }   ended { a, b, pact }   broke { a, b, pact }   offer, answer { a, b, act }   news { text, nations }   lost { id, tx, ty, tz } (no way there)   over { winner, why, won }
 import { RES, TICK, UNITS } from './data.js';
 import { armed, attach, buildingsOf, live, sweep } from './sim-world.js';
 import { hooks } from './sim-pacts.js';

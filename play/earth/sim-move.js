@@ -2,14 +2,14 @@
 import { AFLOAT, BUILDINGS, CHASE, CITY, GROUND, MEND, NUKE, SUPPLY, TICK, UNITS } from './data.js';
 import { R, chord, east, far, gap2, north, unit } from './globe.js';
 import { sails, stats } from './sim-rules.js';
-import { SOILS, buildingsNear, cellOf, citiesNear, face, find, helped, hostile, live, mayCross, mayEnter, put, seen, unitsNear, xyz } from './sim-world.js';
+import { SOILS, buildingsNear, cellOf, citiesNear, face, find, helped, hostile, live, mayCross, mayEnter, put, seen, tell, unitsNear, xyz } from './sim-world.js';
 import { bite, fire, kill, pick, reaches } from './sim-fight.js';
 import { spend } from './sim-air.js';
 import { clear, nearestDry, nearestSea, route, work } from './nav.js';
 import { BRIDGE } from './world.js';
 
 const { min, max, sqrt } = Math, near = [], built = [], towns = [], line = [], NEAR = chord(.4);
-const ASKS = 2, WORK = 1500, MOST = 40000, SAME = 12;       // ways looked for in one step, and how many cells they may open before the rest has to wait; how close together a group must be to share one
+const ASKS = 2, WORK = 1500, MOST = 25000, SAME = 12;       // ways looked for in one step, and how many cells they may open before the rest has to wait; how close together a group must be to share one
 
 // ---- The way there. Orders that need one wait in turn, so that a big move never holds up the game. A group finds it once.
 export function seekWays(state) {
@@ -19,7 +19,7 @@ export function seekWays(state) {
     for (const u of line) {
         const t = u.task; if (!t.ask) continue; if (asked >= ASKS || done > WORK) return; asked++;
         const to = { x: t.x, y: t.y, z: t.z }, way = wayFor(state, u, to, t.kind === 'leave'); if (way?.length !== 1) done += tried;
-        if (!way) { t.ask = false; t.lost = true; t.path = []; continue; }
+        if (!way) { t.ask = false; t.lost = true; t.path = []; tell(state, 'lost', u, { id: u.id, p: u.p, tx: t.x, ty: t.y, tz: t.z }); continue; }
         give(state, u, t, way);
         // The rest of the group follow the same road, if they can get to it from where they stand.
         if (t.group) for (const v of unitsNear(state, u, SAME, near)) { const q = v.task; if (v !== u && v.p === u.p && q?.ask && q.group === t.group && sails(v) === sails(u) && v.afloat === u.afloat) { const from = way.length > 2 ? way.slice(join(v, way)) : way; if (clear(L.world, sails(v) || v.afloat ? 'sea' : 'land', v, from[0], sails(v) ? null : r => mayEnter(state, v.p, r))) give(state, v, q, from); } }
@@ -28,8 +28,15 @@ export function seekWays(state) {
 // Where on the road to get on it: the first place that is not behind.
 function join(u, way) { let k = 0; while (k < way.length - 2 && k < 4 && gap2(u, pt(way[k + 1])) < gap2(u, pt(way[k])) + chord(1)) k++; return k; }
 const pt = p => ({ x: p[0], y: p[1], z: p[2] }), limit = { most: MOST }; let tried = 0;
+// Null when nobody can get there, or not within CLOSE tiles. Finding that out can take a search of half the world, so it is remembered for a month.
+const CLOSE = 3, MONTH = 30 * TICK;
 export function wayFor(state, u, to, free = false) {
-    const L = live(state), { world, nav } = L, p = u.p; tried = 0; if (sails(u)) { const way = route(world, 'sea', u, to, null, { ...limit, shut: r => r >= 0 && hostile(state, state.cities[r].owner, p) }); tried = work(world); return way; }
+    const L = live(state), a = cellOf(L, u), b = cellOf(L, to), part = c => `${L.nav.region[c]}.${sails(u) ? 's' : L.nav.part[c]}`, key = `${u.p}:${u.afloat ? 's' : part(a)}:${part(b)}`, { blocked } = state; tried = 0;
+    if (!free && blocked[key] > state.t) return null; const way = search(state, u, to, free); if (!way?.short || far(pt(way[way.length - 1]), to) <= CLOSE || free) return way;
+    if (tried > WORK) { for (const k in blocked) if (blocked[k] <= state.t) delete blocked[k]; blocked[key] = state.t + MONTH; } return null;
+}
+function search(state, u, to, free) {
+    const L = live(state), { world, nav } = L, p = u.p; if (sails(u)) { const way = route(world, 'sea', u, to, null, { ...limit, shut: r => r >= 0 && hostile(state, state.cities[r].owner, p) }); tried = work(world); return way; }
     const here = regionAt(L, u), may = free ? () => true : r => r === here || mayEnter(state, p, r), a = nav.part[cellOf(L, u)], b = nav.part[cellOf(L, to)];
     if (!u.afloat && a && a === b) { const way = route(world, 'land', u, to, may, limit); tried = work(world); if (way && !way.short) return way; } const way = route(world, 'both', u, to, may, limit); tried += work(world); return way;
 }
@@ -106,7 +113,7 @@ export function think(state, L, u) {
     }
     if (t.off && !t.ask) { t.off = false; if (t.path && t.leg < t.path.length && far(u, pt(t.path[t.leg])) > 3) { t.ask = true; t.asked = state.t; } }
     const how = travel(state, L, u, s); if (how === 'going') return;
-    if (how === 'lost' || t.kind === 'leave' && how === 'there' && far(u, t) > 1) { if (t.kind === 'leave') return sentHome(state, L, u, t); u.stuckAt = state.t; next(state, u); return; }
+    if (how === 'lost' || t.kind === 'leave' && how === 'there' && far(u, t) > 1) { if (t.kind === 'leave') return sentHome(state, L, u, t); next(state, u); return; }
     if (t.kind === 'patrol' && far(pt(t.from), t) > 1) return turnBack(t);
     next(state, u);
 }

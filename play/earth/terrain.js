@@ -119,7 +119,7 @@ void main() {
     c *= 1. + (mid * .16 + small * .20 + tiny * .16) * (1. - .5 * bare) + big * .08; c = mix(c, c * vec3(1.10, .99, .84), clamp(mid * .9 + small * .5, 0., 1.) * .5);
     // Woods: dark tree tops with darker gaps.
     float tops = forest * (1. - smoothstep(.03, .10, fine)) * (1. - snow * .6), woods = smoothstep(-.18, .16, forest - .42 + mid * .55 + small * .30) * (1. - rock) * (1. - farm * .6) * (1. - smoothstep(.10, .30, fine));
-    c = mix(c, vec3(.030, .047, .018) * (.7 + 1.0 * clamp(lum * 9., .3, 1.4)) * (1. + .35 * big), woods * .62 * (1. - white)); if (tops > .02 && woods > .02) c *= 1. + woods * min(tops * 1.5, 1.) * .60 * clamp(abs(N1(P * 17.)) * 2.9 + abs(N1(P * 39. + 5.)) * 1.7 - 1.05, -1., 1.);
+    c = mix(c, vec3(.030, .047, .018) * (.7 + 1.0 * clamp(lum * 9., .3, 1.4)) * (1. + .35 * big + .45 * mid + .40 * small) * (1. + vec3(.35, .10, -.10) * (mid + small)), woods * .62 * (1. - white)); if (tops > .02 && woods > .02) c *= 1. + woods * min(tops * 1.5, 1.) * .44 * clamp(abs(N1(P * 17.)) * 2.9 + abs(N1(P * 39. + 5.)) * 1.7 - 1.05 + tiny * .5, -1., 1.);
 
     // Farmland: one field after another, each with its own crop, lanes between them; rounds of watered green in dry land.
     float fields = smoothstep(.10, .22, farm) * (1. - woods) * (1. - rock) * (1. - snow) * (1. - smoothstep(.035, .11, fine)) * smoothstep(.55, .28, slope);
@@ -318,7 +318,7 @@ export async function createTerrain({ world, look, shared = common, quality = 2,
     const land = new THREE.Mesh(geometry, material); land.frustumCulled = false; land.receiveShadow = quality > 0; land.customDepthMaterial = flat; land.renderOrder = -1; group.add(land);
 
     // ---- Which squares there are, and which are wanted. A square is known by one number: face, level, column, row.
-    const kept = new Map(), free = Array.from({ length: Q.keep }, (_, i) => Q.keep - 1 - i); let tick = 0, painted = 0, spent = 0;
+    const kept = new Map(), free = Array.from({ length: Q.keep }, (_, i) => Q.keep - 1 - i); let tick = 0, painted = 0, spent = 0, stale = 0;
     const nameOf = (f, L, i, j) => ((f * 16 + L) * 4096 + i) * 4096 + j, info = new Map();
     function describe(f, L, i, j) {                         // what never changes about a square
         const id = nameOf(f, L, i, j); let q = info.get(id); if (q) return q; if (info.size > 6000) info.clear();
@@ -365,14 +365,14 @@ export async function createTerrain({ world, look, shared = common, quality = 2,
         const under = bend.back(eyeAt.x, eyeAt.y, eyeAt.z), q = R / bend.k; eyeUp = under.p; eyeAlt = Math.max(under.alt, .01); horizon = Math.acos(clamp(q / (q + eyeAlt), -1, 1)) + Math.acos(q / (q + 1.8));
         split = height / (2 * Math.tan(camera.fov * Math.PI / 360)) / Q.split * strain; for (let f = 0; f < 6; f++) walk(describe(f, 0, 0, 0));
         // More squares in sight than there are layers for: make do with coarser ones until it eases.
-        if (touched > Q.keep * .92) strain = Math.max(.35, strain * .94); else if (touched < Q.keep * .7 && strain < 1) strain = Math.min(1, strain * 1.03);
+        if (touched > Q.keep * .92) strain = Math.max(.35, strain * .94); else if (touched < Q.keep * .7 && strain < 1) strain = Math.min(1, strain * (touched < Q.keep * .4 ? 1.12 : 1.03));
         let left = wanted.length;
         if (left && most) {
             const target = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate, was = renderer.shadowMap.enabled; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; wanted.sort((a, b) => a.L - b.L || a.l - b.l);
             for (const o of wanted) { if (!most) break; if (o.layer < 0 && make(o)) { most--; left--; } } renderer.setRenderTarget(target); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = shadows; renderer.shadowMap.enabled = was;
         } else if (!left && most) {                          // nothing missing: give a square that was painted long ago its new season
-            const day = shared.uDay.value, late = o => { const d = Math.abs(o.day - day); return Math.min(d, 365 - d); }; let old = null, d = 9; for (const o of shown) { const e = late(o); if (e > d) { d = e; old = o; } }
-            if (old) { const target = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; make(old); renderer.setRenderTarget(target); renderer.autoClear = auto; }
+            const day = shared.uDay.value, late = o => { const d = Math.abs(o.day - day); return Math.min(d, 365 - d); }, old = shown.filter(o => late(o) > (quality < 1 ? 14 : 6)).sort((a, b) => late(b) - late(a)); stale = old.length;
+            if (stale) { const target = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; for (const o of old.slice(0, late(old[0]) > 25 ? most : 1)) make(o); renderer.setRenderTarget(target); renderer.autoClear = auto; }
         }
         flush(); return left;
     }
@@ -403,7 +403,7 @@ export async function createTerrain({ world, look, shared = common, quality = 2,
         },
         // How much of the map is laid over the ground: fill 0..1 and border lines 0..1.
         setMap({ mode = 'none', strength = .55, lines = mode === 'none' ? 0 : .9 } = {}) { uMap.value.x = mode === 'none' ? 0 : strength; uMap.value.y = lines; },
-        stats: () => ({ kept: kept.size, strain, touched, shown: geometry.instanceCount, triangles: geometry.instanceCount * index.length / 3, painted, each: painted ? spent / painted : 0, missing: wanted.length, levels: shown.reduce((a, q) => (a[q.L] = (a[q.L] || 0) + 1, a), {}) }),
+        stats: () => ({ kept: kept.size, strain, touched, shown: geometry.instanceCount, triangles: geometry.instanceCount * index.length / 3, painted, each: painted ? spent / painted : 0, missing: wanted.length, stale, levels: shown.reduce((a, q) => (a[q.L] = (a[q.L] || 0) + 1, a), {}) }),
         peek: () => ({ colour, slopes, kinds, mesh, regions, kept }),   // for tests
         dispose() { for (const t of [colour, slopes, kinds, mesh, regions, work, detail, dents, owners, ...Object.values(maps).map(u => u.value).filter(v => v?.isTexture)]) t.dispose(); geometry.dispose(); material.dispose(); flat.dispose(); }
     };

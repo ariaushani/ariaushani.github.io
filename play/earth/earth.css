@@ -271,9 +271,9 @@ kbd { padding: 0 .4em; border: 1px solid rgb(255 255 255 / .28); border-radius: 
 .kind .bar { grid-column: 1 / -1; }
 .plant { border-top: 1px solid var(--edge); padding: 2px; }
 .makes { display: flex; flex-wrap: wrap; }
-#hud .make { display: grid; justify-items: center; align-content: start; gap: .1em; flex: 1 1 5.6em; min-width: 5.4em; max-width: 9em; padding: .45em .3em; }
+#hud .make { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: .1em; flex: 1 1 5.6em; min-width: 5.4em; max-width: 9em; padding: .45em .3em; }
 .make .icon { width: 2.5em; height: 2.5em; }
-.make .name { font: 500 .9em/1.25 'Geist', sans-serif; text-align: center; white-space: normal; }
+#chosen .make .name { font: 500 .9em/1.25 'Geist', sans-serif; text-align: center; white-space: normal; }
 .make .cost { font-size: .88em; color: var(--soft); font-variant-numeric: tabular-nums; }
 .make.off .icon { color: #8E98A3; }
 .make.off { color: var(--soft); }
@@ -719,7 +719,12 @@ th > .flag { margin-right: .3em; }
     .menu .acts.tall { grid-template-columns: 1fr 1fr; }
 }
 
-@media (max-height: 480px) and (min-width: 560px) and (max-width: 760px) { #hud .title .main .small, #hud #system button:first-child { display: none; } }
+/* The smallest of them: what you have chosen takes the place of what can wait. */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 780px) {
+    #hud .title .main .small, #hud #system button:first-child { display: none; }
+    #deck { --left: 53px; --right: 0px; }
+    #deck:has(#chosen:not([hidden])) :is(#offer, #needs) { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { #hud *, #hud *::before { animation: none !important; transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .glass { --glass: rgb(10 14 20 / .97) !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (forced-colors: active) { .bar i, .meter i, .beam i, .scale i, .tide i { background: CanvasText; } [aria-pressed='true'], .on { outline: 1px solid Highlight; } }

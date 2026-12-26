@@ -27,7 +27,7 @@ export function createPool(name, shape, material, { form = true, cast = true, re
         drop(id) { if (parts.delete(id)) dirty = true; },
         again() { dirty = true; idle = 99; },
         flush(now) {
-            if (!dirty || ++idle < 8 && !now) return; idle = 0; dirty = false; let want = 0; for (const p of parts.values()) want += p.show; if (want > room || want < room * .2 && room > 4096) { n = 0; grow(want); }
+            if (!dirty || ++idle < 8 && !now) return; idle = 0; dirty = false; if (!a && !parts.size) return; let want = 0; for (const p of parts.values()) want += p.show; if (want > room || want < room * .2 && room > 4096) { n = 0; grow(want); }
             n = 0; for (const p of parts.values()) { write(p.part, n, p.show); n += p.show; } a.clearUpdateRanges(); b.clearUpdateRanges(); if (n) sent(0, n); geometry.instanceCount = n; mesh.visible = n > 0;
         },
         dispose() { geometry.dispose(); }
@@ -38,7 +38,7 @@ const LAID = [['position', 3], ['alt', 1], ['normal', 3], ['run', 2], ['road', 2
 export function createStrips(name, material, order) {
     const parts = new Map(); let dirty = false, idle = 0; const geometry = new THREE.BufferGeometry(), mesh = onPlanet(new THREE.Mesh(geometry, material), { cast: false }); mesh.name = name; mesh.visible = false; mesh.renderOrder = order;
     return {
-        mesh, put(id, part) { if (parts.get(id) !== part) { parts.set(id, part); dirty = true; } }, drop(id) { if (parts.delete(id)) dirty = true; },
+        mesh, put(id, part) { if (parts.get(id) !== part) { parts.set(id, part); dirty = true; } }, drop(id) { if (parts.delete(id)) dirty = true; }, again() { dirty = true; idle = 99; },
         flush(now) {
             if (!dirty || ++idle < 10 && !now) return; idle = 0; dirty = false; let v = 0, t = 0; for (const p of parts.values()) { v += p.alt.length; t += p.index.length; }
             geometry.dispose(); mesh.visible = t > 0; if (!t) return; for (const [k, size] of LAID) { const all = new Float32Array(v * size); let at = 0; for (const p of parts.values()) { all.set(p[k], at); at += p[k].length; } geometry.setAttribute(k, new THREE.BufferAttribute(all, size)); }

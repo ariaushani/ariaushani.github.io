@@ -55,7 +55,7 @@ export function unpack(b) {
 }
 export async function loadRoads(world) {
     if (world.kind === 'earth') try { const r = unpack(await unzip('models/places-roads.gz')); if (r.every(q => q.b < world.cities.length)) { for (const q of r) { const a = world.cities[q.a], b = world.cities[q.b]; q.line[0] = [a.x, a.y, a.z]; q.line[q.line.length - 1] = [b.x, b.y, b.z]; } return r; } } catch { /* not there: found again below */ }
-    let last = []; for (const r of findRoads(world)) last = r; return last;
+    let last = [], t = performance.now(); for (const r of findRoads(world)) { last = r; if (performance.now() - t > 60) { await new Promise(go => setTimeout(go)); t = performance.now(); } } return last;
 }
 
 // Things that lie along lines (roads, rivers), found by the grid cell they run through.
