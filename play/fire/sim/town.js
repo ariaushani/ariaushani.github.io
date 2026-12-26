@@ -50,6 +50,8 @@ export const buildTime = (s, kind) => BUILDS[kind].time * Math.max(.3, 1 + sum(s
 export const open = (s, kind) => { const B = BUILDS[kind]; return !B.wild && B.age <= s.age && !s.shut[kind] && (B.free || !!s.open[kind]); };
 // Is `to` a later form of `kind`? (campfire → assembly court → royal hall …)
 const leadsTo = (kind, to) => (BUILDS[to]?.from || []).some(f => f === kind || leadsTo(kind, f));
+// Where a building may stand: on Earth, unless it says otherwise.
+export const fits = (B, T) => [B.body || 'earth'].flat().includes(T.body);
 export const newest = (s, kind) => { let k = kind; for (;;) { const next = Object.keys(BUILDS).find(n => BUILDS[n].from?.includes(k) && open(s, n)); if (!next) return k; k = next; } };
 export const missing = (s, T, cost) => Object.entries(cost).filter(([g, n]) => (T.goods[g] || 0) < n - 1e-6).map(([g, n]) => lack(s, T, g, n));
 // What to say when there is not enough of something: how much more, how long that takes at the present rate, and where it comes from.
@@ -86,12 +88,12 @@ export const eaten = (s, T) => T.people * Math.max(.3, 1 + sum(s, 'eat')), burnt
 export const rates = kept((s, T) => {
     const r = {}, row = g => r[g] ||= { make: 0, use: 0, net: 0, parts: [] }, part = (g, by, why, show) => { const o = row(g), old = o.parts.find(p => p.why === why); if (old) old.by += by; else o.parts.push({ why, by, show }); if (by > 0) o.make += by; else o.use -= by; };
     for (const g of goodsOf(s.age)) row(g); for (const p of T.places) { const o = output(s, T, p); for (const g in o.makes) if (o.makes[g]) part(g, o.makes[g], build(p).name, { kind: p.kind }); for (const g in o.uses) if (o.uses[g]) part(g, -o.uses[g] * (p.fed ?? 1), build(p).name, { kind: p.kind }); }
-    part('food', -eaten(s, T), 'Eaten by your people'); const b = burnt(s, T); if (b) part('wood', -b, 'Fires against the cold'); if (T.id === 0) for (const f of s.flows) for (const g in f.goods) if (inAge(g, s.age) && f.goods[g]) part(g, f.goods[g], f.why, f.show);
+    part('food', -eaten(s, T), 'Eaten by your people'); const b = burnt(s, T); if (b) part('wood', -b, 'Fires against the cold'); for (const f of T.id ? T.flows || [] : s.flows) for (const g in f.goods) if (inAge(g, s.age) && f.goods[g]) part(g, f.goods[g], f.why, f.show);
     const pay = T.places.reduce((n, p) => n + (working(p) ? build(p).upkeep || 0 : 0), 0) * Math.max(.2, 1 + sum(s, 'upkeep')); if (pay && inAge('coin', s.age)) part('coin', -pay, 'Upkeep of buildings');
     for (const g in r) r[g].net = r[g].make - r[g].use; return r;
 });
 // Food over a whole year at the present jobs: winter is long, and a good summer hides it.
-export const yearFood = kept((s, T) => { let sum4 = 0; for (const p of T.places) { const B = build(p), o = output(s, T, p); if (!o.makes.food) continue; const q = B.seasons && T.body === 'earth' ? B.seasons.reduce((a, b) => a + b, 0) / Math.max(.05, B.seasons[season(s)]) : 4; sum4 += o.makes.food * q; } for (const f of s.flows) if (T.id === 0) sum4 += (f.goods.food || 0) * 4; return sum4 - eaten(s, T) * 4; });
+export const yearFood = kept((s, T) => { let sum4 = 0; for (const p of T.places) { const B = build(p), o = output(s, T, p); if (!o.makes.food) continue; const q = B.seasons && T.body === 'earth' ? B.seasons.reduce((a, b) => a + b, 0) / Math.max(.05, B.seasons[season(s)]) : 4; sum4 += o.makes.food * q; } for (const f of T.id ? T.flows || [] : s.flows) sum4 += (f.goods.food || 0) * 4; return sum4 - eaten(s, T) * 4; });
 export const cap = kept((s, T, g) => { let n = 0; for (const p of T.places) if (working(p)) { const st = build(p).stores; if (typeof st === 'number') n += st; else if (st) n += nowGoods(st, s.age)[g] || 0; } return Math.round(n * (1 + sum(s, 'store', `store.${g}`))); });
 export const homes = kept((s, T) => T.places.reduce((n, p) => n + (working(p) && build(p).homes ? build(p).homes + Math.round(sum(s, 'homes', `homes@${p.kind}`)) : 0), 0));
 // How many people the middle of the town can hold together: a campfire fewer than a palace. (`gathers` of the hearth.)
@@ -106,7 +108,7 @@ export const ideas = kept(s => { const parts = []; let raw = 0; for (const T of 
 export const feelings = kept((s, T) => {
     const why = [{ by: 50, why: 'Life goes on' }], add = (by, text) => by && why.push({ by, why: text }); for (const e of list(s, 'spirits')) add(e.by, e.why); for (const p of T.places) if (usable(s, p) && build(p).spirits) add(build(p).spirits * (build(p).slots ? p.work / slots(s, p) : 1) * (build(p).unique ? 1 : 1), build(p).name);
     const seen = {}; for (let i = why.length - 1; i > 0; i--) { const w = why[i]; if (seen[w.why]) { seen[w.why].by += w.by * .5; seen[w.why].n++; why.splice(i, 1); } else seen[w.why] = Object.assign(w, { n: 1 }); }
-    const room = homes(s, T); if (T.people > room) add(-Math.min(30, 6 + (T.people - room) * 3), 'Not enough homes'); if (T.goods.food <= 0) add(-25, 'Hunger'); else if (T.goods.food > eaten(s, T) * 6) add(6, 'Full stores of food'); if (T.cold) add(-14, 'No wood for the fires');
+    const room = homes(s, T); if (T.people > room) add(-Math.min(30, 6 + (T.people - room) * 3), 'Not enough homes'); if (T.goods.food <= 0) add(-25, 'Hunger'); else if (T.goods.food > eaten(s, T) * 6) add(6, 'Full stores of food'); if (T.cold) add(-14, 'No wood for the fires'); if (T.halt) add(-10, T.halt.feel);
     return why.sort((a, b) => Math.abs(b.by) - Math.abs(a.by));
 });
 export const spirits = (s, T) => clamp(Math.round(feelings(s, T).reduce((n, w) => n + w.by, 0)), 0, 100);
@@ -136,7 +138,7 @@ command('steward', { act: (s, c) => { const T = town(s, c); T.steward = c.on; if
 
 export const sites = T => T.places.filter(p => p.built < 1 || p.next);
 export const limit = (s, kind) => { const B = BUILDS[kind]; return B.unique ? 1 : B.limit ? B.limit + Math.round(sum(s, `limit@${B.line}`)) : 99; };
-const need = (s, T, kind) => { const B = BUILDS[kind]; if (!B || B.wild) return [{ text: 'That cannot be built.' }]; if (B.age > s.age) return [{ text: 'That belongs to a later age.' }]; if (s.shut[kind]) return [{ text: s.shut[kind] }]; if (!open(s, kind)) return [{ text: 'Your people do not know how yet.', show: { opens: kind } }]; return []; };
+const need = (s, T, kind) => { const B = BUILDS[kind]; if (!B || B.wild) return [{ text: 'That cannot be built.' }]; if (B.age > s.age) return [{ text: 'That belongs to a later age.' }]; if (!fits(B, T)) return [{ text: T.body === 'earth' ? 'That is for other worlds.' : 'That is for Earth.' }]; if (s.shut[kind]) return [{ text: s.shut[kind] }]; if (!open(s, kind)) return [{ text: 'Your people do not know how yet.', show: { opens: kind } }]; return []; };
 command('build', {
     can: (s, c) => { const T = town(s, c), B = BUILDS[c.kind], no = need(s, T, c.kind); if (no.length) return no; const n = T.places.filter(p => build(p).line === B.line && (p.kind === c.kind || !B.unique) && !build(p).wild).length, most = limit(s, c.kind), out = [];
         if (B.unique && T.places.some(p => p.kind === c.kind)) return [{ text: 'You have one, and one is enough.', show: { kind: c.kind } }]; const old = (B.unique || B.ring) && T.places.find(p => (p.next || p).kind !== c.kind && leadsTo(p.kind, c.kind)); if (old) return [{ text: `Turn the ${build(old).name.toLowerCase()} into this. You need no second one.`, show: { upgrade: c.kind } }]; if (n >= most) out.push({ text: `You can have ${most} of these for now.`, show: B.more_ ? { tech: B.more_ } : undefined }); out.push(...missing(s, T, costOf(s, c.kind, T))); if (c.x !== undefined) { const p = siteProblem(s, T, c.kind, c.x, c.z); if (p) out.push({ text: p, spot: true }); } return out; },
@@ -151,15 +153,16 @@ command('close', { act: (s, c) => { const T = town(s, c), p = place(T, c.place);
 
 /* ---------- every second ---------- */
 
-export const leastPeople = s => [6, 14, 20, 24, 28, 32, 36, 40][s.age - 1];
+export const leastPeople = (s, T) => T?.id ? 4 : [6, 14, 20, 24, 28, 32, 36, 40][s.age - 1];
 // Seconds until one more person comes, or why nobody does: { wait } or { why, show }.
 export const growth = kept((s, T) => {
+    if (T.halt) return { rate: 0, why: T.halt.why, show: T.halt.show }; // no air or no power for more
     const room = homes(s, T) - T.people; if (T.goods.food <= 0) return { rate: 0, why: 'There is no food.', show: { good: 'food' } }; if (room <= 0) return { rate: 0, why: 'There is no home for anyone new.', show: { line: 'home' } }; if (T.people >= most(s, T)) return { rate: 0, full: true, why: `${build(T.places.find(p => build(p).line === 'hearth')).name}: it can bring ${most(s, T)} people together, and no more.`, show: { line: 'hearth' } }; if (T.cold) return { rate: 0, why: 'It is too cold without wood.', show: { good: 'wood' } }; if (rates(s, T).food.net < 0 && T.goods.food < eaten(s, T) * 1.5) return { rate: 0, why: 'Food is running low.', show: { good: 'food' } };
     const smoke = s.age > 1 ? 1 : T.people < 8 ? 3.4 : T.people < 12 ? 2 : T.people < 20 ? 1.4 : 1; // a new fire draws those who wander about: nobody should sit and wait in the first minutes
     const k = .5 * smoke * Math.sqrt(T.people / 8) * (.6 + T.spirits / 125) * (1 + sum(s, 'grow')) * (T.body === 'earth' ? 1 : .35) / s.pace ** .5; return { rate: k / SEASON, wait: SEASON / k };
 });
 function arrive(s, T, n = 1, why) { T.people += n; T.grown = 0; T.born = (T.born || 0) + n; news(s, { type: 'person', n, why, town: T.id }); assign(s, T); }
-export function leave(s, T, n, why) { n = Math.min(n, T.people - leastPeople(s)); if (n <= 0) return 0; T.people -= n; news(s, { type: 'lost', n, why, town: T.id }); assign(s, T); return n; }
+export function leave(s, T, n, why) { n = Math.min(n, T.people - leastPeople(s, T)); if (n <= 0) return 0; T.people -= n; news(s, { type: 'lost', n, why, town: T.id }); assign(s, T); return n; }
 export const join = arrive;
 
 everySecond(20, s => { for (const T of s.towns) {
@@ -172,7 +175,7 @@ everySecond(20, s => { for (const T of s.towns) {
     let hands = crews(s), done = false; for (const p of T.places) { if (!hands) break; const job = p.next || (p.built < 1 ? p : null); if (!job) continue; hands--; const t = buildTime(s, p.next ? p.next.kind : p.kind) / helping(T); if (p.next) p.next.done = Math.min(1, p.next.done + 1 / t); else p.built = Math.min(1, p.built + 1 / t); if ((p.next ? p.next.done : p.built) >= 1 - 1e-9) { if (p.next) { p.paid = p.next.paid; p.kind = p.next.kind; delete p.next; } p.built = 1; done = true; news(s, { type: 'built', place: p.id, kind: p.kind, town: T.id }); if (!s.first[p.kind]) { s.first[p.kind] = s.t; if (build(p).unique) remember(s, `${s.name} finished the ${/^The /.test(build(p).name) ? build(p).name.slice(4) : build(p).name[0].toLowerCase() + build(p).name.slice(1)}.`, 'build'); } } }
     if (done) { stir = true; assign(s, T); }
     // More people, or fewer.
-    const g = growth(s, T); T.grown = (T.grown || 0) + g.rate; if (T.grown >= 1) arrive(s, T); if (T.people < leastPeople(s) && s.t % 25 === 0) arrive(s, T, 1, T.id ? 'A new settler has landed.' : 'A family saw your fire and has come to stay.');
+    const g = growth(s, T); T.grown = (T.grown || 0) + g.rate; if (T.grown >= 1) arrive(s, T); if (T.people < leastPeople(s, T) && s.t % 25 === 0) arrive(s, T, 1, T.id ? 'A new settler has landed.' : 'A family saw your fire and has come to stay.');
     if (T.goods.food <= 0) { T.hungry = (T.hungry || 0) + 1; if (T.hungry % 30 === 0) leave(s, T, 1, 'Someone has left to look for food.'); } else T.hungry = 0;
     if (s.t % 3 === 0) { const to = spirits(s, T); if (to !== T.spirits) { T.spirits += Math.sign(to - T.spirits); stir = true; } } if (stir) touch(s); if (s.t % 10 === T.id % 10 && T.steward) assign(s, T);
 } });

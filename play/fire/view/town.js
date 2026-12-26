@@ -35,7 +35,7 @@ export function createTownView(px) {
     /* ---------- drawing lists ---------- */
 
     const lot = (name, args, all = lots) => { const key = name + JSON.stringify(args); let l = all.get(key); if (!l) { l = new Lot(model(name, args), solid, 4); all.set(key, l); town.add(l.mesh); } return l; }, every = fn => { for (const l of lots.values()) fn(l); for (const l of kept.values()) fn(l); for (const l of treeLots.values()) fn(l); }, cullOne = l => l.cull(view); // `kept`: bridges and small houses, which only change with the ways
-    const treeLot = (name, v, q, small) => { const key = `${name}${v}${q}`; let l = treeLots.get(key); if (!l) { l = new Lot(model(name, { v, season: q }), small ? low : solid, 16); treeLots.set(key, l); wood.add(l.mesh); } return l; };
+    const treeLot = (name, v, q, small) => { const key = `${name}${v}${q}${T.body}`; let l = treeLots.get(key); if (!l) { l = new Lot(model(name, { v, season: q, ...on() }), small ? low : solid, 16); treeLots.set(key, l); wood.add(l.mesh); } return l; };
     const put = (name, args, q, built, lit) => { const l = lot(name, args); return [l, l.add(q.x, q.y, q.z, q.turn * Q, 1, built, q.seed, 0, team[0], team[1], team[2], lit)]; };
 
     /* ---------- where things stand and which way they look ---------- */
@@ -50,7 +50,8 @@ export function createTownView(px) {
         const B = BUILDS[p.kind], [w, d] = B.ring ? [1, 1] : B.size, x = B.ring ? HUB : p.x + w / 2, z = B.ring ? HUB : p.z + d / 2, v = Math.floor(hash(p.id, p.x, 3) * 3), q = { p, B, id: p.id, kind: p.kind, w, d, x, z, v, seed: hash(p.id, 7), turn: facing(p.kind, p.x, p.z, p.turn || 0) };
         let y = 0; for (const [a, b] of [[0, 0], [.4, .4], [-.4, .4], [.4, -.4], [-.4, -.4]]) y += ground.before(x + a * w, z + b * d) / 5; q.y = B.shore && y < .3 ? Math.max(-.06, Math.min(y, .1)) : Math.max(y, B.wild ? -.04 : .02); return q;
     }
-    const shapeOf = (kind, v) => { const B = BUILDS[kind], q = light.now.season; if (B.line === 'farm' && kind !== 'garden' && has('crop') && B.age < 5) return ['crop', { kind: CROPS[(v + turnOf) % 5], step: cropAt, w: B.size[0] - .3, d: B.size[1] - .3 }]; if (kind === 'berries') return ['berries', { season: q }]; if (kind === 'herd') return ['herd', { empty: 1 }]; return [kind, { v }]; };
+    const on = () => T.body === 'earth' ? {} : { on: T.body }; // which world it stands on: other dust, other rocks
+    const shapeOf = (kind, v) => { const B = BUILDS[kind], q = light.now.season; if (B.line === 'farm' && B.age > 2 && has(kind)) return [kind, { v, step: cropAt }]; if (B.line === 'farm' && kind !== 'garden' && has('crop') && B.age < 5) return ['crop', { kind: CROPS[(v + turnOf) % 5], step: cropAt, w: B.size[0] - .3, d: B.size[1] - .3 }]; if (kind === 'berries') return ['berries', { season: q }]; if (kind === 'herd') return ['herd', { empty: 1 }]; return [kind, { v, ...on() }]; };
     const shape = q => { turnOf = q.id; return shapeOf(q.kind, q.v); };
     function spotAt(q, at, out = []) { const a = q.turn * Q, c = Math.cos(a), i = Math.sin(a); out[0] = q.x + c * at[0] + i * at[2]; out[1] = q.y + at[1]; out[2] = q.z - i * at[0] + c * at[2]; return out; }
 

@@ -9,18 +9,20 @@
 import * as THREE from '../lib/three.js';
 import { BUILDS } from '../data/index.js';
 import { firsts, standin } from './firsts.js';
-import { models as age1 } from './models/age1.js'; import { models as age2 } from './models/age2.js'; import { models as space } from './models/space.js'; import { models as nature } from './models/nature.js';
+import { models as age1 } from './models/age1.js'; import { models as age2 } from './models/age2.js'; import { models as age3 } from './models/age3.js'; import { models as age4 } from './models/age4.js'; import { models as age5 } from './models/age5.js'; import { models as age6 } from './models/age6.js'; import { models as age7 } from './models/age7.js'; import { models as age8 } from './models/age8.js';
+import { models as space } from './models/space.js'; import { models as nature } from './models/nature.js';
 import { models as folk } from './models/folk.js'; import { models as vehicles } from './models/vehicles.js'; import { models as extra } from './models/extra.js';
 import { kit } from './kit.js';
 
 // The one table: whoever comes first has the word. A new file of models needs one import above and its name here.
-const SETS = [nature, folk, vehicles, extra, age1, age2, space, firsts];
+const SETS = [nature, folk, vehicles, extra, age1, age2, age3, age4, age5, age6, age7, age8, space, firsts];
 
 export const has = name => SETS.some(m => m[name]);
 const made = new Map();
 export function model(name, args = {}) {
-    const key = `${name}|${JSON.stringify(args)}`; let m = made.get(key); if (m) return m; let g = kit(); const set = SETS.find(q => q[name]);
-    try { if (set) set[name](g, { v: 0, ...args }); } catch (e) { console.warn(`The model of ${name} does not work: ${e.message}`); g = kit(); }
+    const key = `${name}|${JSON.stringify(args)}`; let m = made.get(key); if (m) return m; let g = kit(); // what looks different in every age may have a model of its own for one of them: cottage5
+    const own = args.age && has(name + args.age) ? name + args.age : name, set = SETS.find(q => q[own]);
+    try { if (set) set[own](g, { v: 0, ...args }); } catch (e) { console.warn(`The model of ${name} does not work: ${e.message}`); g = kit(); }
     if (!g.triangles) standin(g, name, BUILDS[name], args.v || 0);
     m = g.done(); m.name = name; const q = m.geometry.boundingBox; m.reach = Math.hypot(Math.max(-q.min.x, q.max.x), Math.max(-q.min.z, q.max.z)); made.set(key, m); return m;
 }

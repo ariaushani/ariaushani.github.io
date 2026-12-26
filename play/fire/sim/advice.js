@@ -1,13 +1,13 @@
 // What a good friend would say, looking over your shoulder: what is wrong now, what soon will be, and what would help most. Never a secret, always with a way to do it.
 import { BUILDS, GOODS, OPENS, TECHS, WRITTEN, goodsOf, nowGoods } from '../data/index.js';
 import { SEASON, can, season, span, sum } from './core.js';
-import { most, build, cap, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, spirits, feelings, upgradeCost, usable, yearFood } from './town.js';
+import { most, build, cap, fits, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, spirits, feelings, upgradeCost, usable, yearFood } from './town.js';
 import { choices, cost, known, path, ready, wait } from './research.js';
 import { goals, turnNeeds } from './story.js';
 import { ask } from './ask.js';
 
 // The best building of a line that can be built now, or the idea that opens the first one.
-export const bestOf = (s, line) => Object.values(BUILDS).filter(b => b.line === line && open(s, b.id)).sort((a, b) => b.age - a.age || (b.homes || 0) - (a.homes || 0))[0]?.id;
+export const bestOf = (s, line, T = home(s)) => Object.values(BUILDS).filter(b => b.line === line && open(s, b.id) && fits(b, T)).sort((a, b) => b.age - a.age || (b.homes || 0) - (a.homes || 0))[0]?.id;
 // Would paying for this set back what a goal is saving for? No advice may do that.
 export const clashes = (s, cost) => { const save = saveFor(s), T = home(s); return !!save && Object.entries(cost).some(([g, n]) => save.cost[g] && (T.goods[g] || 0) - n < save.cost[g]); };
 const want = (s, T, kind) => { const c = { do: 'build', kind }, r = can(s, c), clash = clashes(s, costOf(s, kind)); return { label: `Build: ${BUILDS[kind].name}`, show: { build: kind }, ok: r.ok && !clash, clash, why: r.why }; };
@@ -37,7 +37,7 @@ export function advice(s) {
 // The building a goal asks for that is not paid for yet: what the people are saving up for. { kind, cost, goal }
 export function saveFor(s) { for (const g of goals(s)) { if (g.done) continue; const kind = aimOf(s, stepsOf(s, g).find(x => !x.done)?.show || g.show || {}); if (kind && open(s, kind) && !sites(home(s)).some(p => (p.next || p).kind === kind)) return { kind, cost: nowGoods(BUILDS[kind].cost, s.age), goal: g }; } return null; }
 // What gives more room for a good: a store that can be built, or the first one whose turn comes. → kind
-const roomier = (s, g) => { const T = home(s), all = Object.values(BUILDS).filter(b => open(s, b.id) && newest(s, b.id) === b.id && (typeof b.stores === 'number' || nowGoods(b.stores, s.age)[g]) && b.line !== 'hearth'), size = b => typeof b.stores === 'number' ? b.stores : nowGoods(b.stores, s.age)[g], free = b => T.places.filter(p => p.kind === b.id).length < limit(s, b.id); return all.sort((a, b) => free(b) - free(a) || size(b) - size(a))[0]?.id; };
+const roomier = (s, g) => { const T = home(s), all = Object.values(BUILDS).filter(b => open(s, b.id) && fits(b, T) && newest(s, b.id) === b.id && (typeof b.stores === 'number' || nowGoods(b.stores, s.age)[g]) && b.line !== 'hearth'), size = b => typeof b.stores === 'number' ? b.stores : nowGoods(b.stores, s.age)[g], free = b => T.places.filter(p => p.kind === b.id).length < limit(s, b.id); return all.sort((a, b) => free(b) - free(a) || size(b) - size(a))[0]?.id; };
 // The building behind a `show`: the one it names, or for a wonder the one that can be built.
 const aimOf = (s, S) => S.build || S.upgrade || (S.line === 'wonder' ? Object.values(BUILDS).find(b => b.wonder && b.age === s.age && open(s, b.id))?.id : undefined);
 // The three goals always in view: something small now, something for this chapter, and the next age.
@@ -45,9 +45,12 @@ export function compass(s) {
     const all = goals(s), left = all.filter(g => !g.done), now = left.map(g => ({ g, how: howTo(s, g) })).sort((a, b) => (a.how.wait ?? 1e9) - (b.how.wait ?? 1e9)); const needs = turnNeeds(s);
     return { near: now[0] || null, chapter: all, age: { needs, done: needs.reduce((n, x) => n + x.have / x.want, 0) / needs.length } };
 }
+// Other parts of the rules know the next step of goals of their own: (s, goal) → the same as howTo, or nothing.
+export const guides = [];
 // How to reach a goal from here: the very next thing to do for it, in words, with a place to tap and how long it takes.
 export function howTo(s, g) {
     if (g.done) return { text: 'Done.', wait: 0 }; const todo = stepsOf(s, g).find(x => !x.done); if (todo) { if (todo.tab) return { text: todo.text, wait: 0, show: { tab: todo.tab }, act: false }; g = { ...g, show: todo.show, steps: null }; }
+    for (const f of guides) { const way = f(s, g); if (way) return way; }
     const T = home(s), S = g.show || {}, kind = S.build || S.upgrade;
     if (kind) { const idea = (OPENS[kind] || []).filter(i => !known(s, i)); if (!open(s, kind) && idea.length) return learnStep(s, idea.find(i => !TECHS[i].not) || idea[0]); if (sites(T).some(p => (p.next || p).kind === kind)) return { text: 'Being built now.', wait: 30, show: { kind } }; const from = BUILDS[kind].from && T.places.find(p => BUILDS[kind].from.includes(p.kind) && !p.next); const c = S.upgrade && from ? { do: 'upgrade', place: from.id, to: kind } : { do: 'build', kind }, r = can(s, c); if (r.ok) return { text: `Build: ${BUILDS[kind].name}`, wait: 0, show: S, act: true }; const full = r.why.find(w => w.full), store = full && roomier(s, full.good); if (store && store !== kind) { const q = can(s, { do: 'build', kind: store }), going = sites(T).some(p => (p.next || p).kind === store); return { text: going ? `${BUILDS[store].name}: being built, for more room.` : q.ok ? `First more room. Build: ${BUILDS[store].name}` : `First more room. ${BUILDS[store].name}: ${q.why[0].text}`, wait: q.ok ? 0 : q.why[0].wait ?? 300, show: { build: store }, act: q.ok && !going, why: [full, ...q.why] }; } const w = r.why[0]; return { text: w.text, wait: w.wait ?? 600, show: w.show || S, why: r.why }; }
     if (S.tech && !known(s, S.tech)) return learnStep(s, S.tech);

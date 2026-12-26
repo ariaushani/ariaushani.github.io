@@ -21,11 +21,12 @@ const NAMES = { spirits: 'spirits', grow: 'growth', ideas: 'ideas', store: 'stor
 export const keyName = key => { const [a, b] = key.split(/[.@]/); if (b && BUILDS[b]) return key.startsWith('slots') ? `room to work: ${BUILDS[b].name}` : `${BUILDS[b].name}`; if (b && GOODS[b]) return key.startsWith('store') ? `room for ${GOODS[b].name.toLowerCase()}` : GOODS[b].name.toLowerCase(); return NAMES[key] || KEYNAMES[key] || key; };
 export const KEYNAMES = {};     // other parts add names for their own keys
 export const amount = (key, by) => POINTS.has(key) || /^(slots|limit|homes)/.test(key) ? `${by > 0 ? '+' : '−'}${Math.abs(by)}` : `${by > 0 ? '+' : '−'}${Math.round(Math.abs(by) * 100)}%`;
+const span = t => { const n = Math.round(t / YEAR * 2) / 2; return n === 1 ? 'a year' : n === 1.5 ? 'a year and a half' : `${n} years`; };
 // Every effect in plain words: [{ text, good: true | false | null }].
 export const tell = (s, effects) => (effects || []).map(e => {
     if (e.call) { const t = acts[e.call]?.says?.(s, e); return t ? { text: t, good: e.nice ?? null } : null; }
     if (e.good) return { text: `${e.add > 0 ? '+' : '−'}${Math.abs(Math.round(e.add))} ${GOODS[e.good].name.toLowerCase()}`, good: e.add > 0 }; if (e.people) return { text: `${e.people > 0 ? '+' : '−'}${Math.abs(e.people)} ${Math.abs(e.people) === 1 ? 'person' : 'people'}`, good: e.people > 0 }; if (e.ideas) return { text: `+${e.ideas} ideas`, good: true }; if (e.tech) return { text: `Learn ${TECHS[e.tech].name}`, good: true };
-    if (e.key) { const bad = /^(cost|buildtime|eat|cold|use|upkeep|risk|unrest)/.test(e.key) ? e.by > 0 : e.by < 0; return { text: `${amount(e.key, e.by)} ${keyName(e.key)}${e.for ? ` for ${e.for >= YEAR ? `${Math.round(e.for / YEAR * 2) / 2} ${e.for >= YEAR * 1.5 ? 'years' : 'year'}` : 'a season or so'}` : ''}`, good: !bad }; } if (e.trust) return { text: `${e.by > 0 ? '+' : '−'}${Math.abs(e.by)} trust ${e.trust === 'met' ? 'with everyone you know' : `with ${s.peoples.find(p => p.id === e.trust)?.name || 'them'}`}`, good: e.by > 0 }; return null;
+    if (e.key) { const bad = /^(cost|buildtime|eat|cold|use|upkeep|risk|unrest)/.test(e.key) ? e.by > 0 : e.by < 0; return { text: `${amount(e.key, e.by)} ${keyName(e.key)}${e.for ? ` for ${e.for >= YEAR ? span(e.for) : 'a season or so'}` : ''}`, good: !bad }; } if (e.trust) return { text: `${e.by > 0 ? '+' : '−'}${Math.abs(e.by)} trust ${e.trust === 'met' ? 'with everyone you know' : `with ${s.peoples.find(p => p.id === e.trust)?.name || 'them'}`}`, good: e.by > 0 }; return null;
 }).filter(Boolean);
 
 /* ---------- chapters and goals ---------- */

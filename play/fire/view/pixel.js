@@ -52,6 +52,9 @@ void main() {
     else if (part == 9) p.y += sin(t * 1.4 + seed * 6.28) * .03;
     else if (part == 11) { float a = L.w * 6.2832; vec2 q = spin(p.zy - pivot.zy, -a); p.zy = q + pivot.zy; n.zy = spin(n.zy, -a); } /* wheels, on an axle along x */
     else if (part == 12) p.y += sin(floor(uTime * 14.) / 14. * 9. + seed * 6.28) * abs(p.x - pivot.x) * .75; /* wings */
+    else if (part == 13) { float a = t * .35 * pivot.y + seed * 6.28; p.xz = spin(p.xz - pivot.xz, a) + pivot.xz; n.xz = spin(n.xz, a); } /* round an upright axis; the height of the pivot is the speed */
+    else if (part == 14) p += pivot * (.5 - .5 * cos(t * .2 + seed * 6.28)); /* to and fro along the pivot */
+    else if (part == 15) { vec2 q = spin(p.xy - pivot.xy, sin(t * 1.3 + seed * 6.28) * .26); p.xy = q + pivot.xy; } /* the beam of a pump */
     else if (part == 10) { float k = p.y - pivot.y, f = floor(uTime * 9.), far = k > 0. ? k : k * -.35; p.x += (hash11(f + seed * 9. + floor(p.y * 7.)) - .5) * .22 * far; p.z += (hash11(f * 1.7 + seed * 5. + floor(p.y * 7.)) - .5) * .22 * far; /* flames point up, and those of a rocket down */ p.y = pivot.y + k * (.75 + .5 * hash11(f + 3. + seed)); }
     if (L.w > 0. && part != 2) p.y += abs(walk) * .03;
     p *= L.x; vOwn = p; p.xz = spin(p.xz, A.w); n.xz = spin(n.xz, A.w); p += A.xyz;

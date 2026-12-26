@@ -1,5 +1,5 @@
 // The thread of the game on the page: all goals, things that happen and their answers, the scenes between chapters and ages, and the turn to a new age.
-import { AGES, BUILDS, GOODS, LEANINGS, WRITTEN, goodsOf, inAge } from '../data/index.js';
+import { AGES, BUILDS, ENDINGS, GOODS, LEANINGS, WRITTEN, goodsOf, inAge } from '../data/index.js';
 import { year } from '../sim/core.js';
 import { headcount, home } from '../sim/town.js';
 import { answers, chapter, chapters, showing, traditions, turnNeeds } from '../sim/story.js';
@@ -79,6 +79,12 @@ export function openScene(app, which) {
 function pauseScene(app) {
     const s = app.s, T = home(s), lands = Object.keys(s.world.held).length + 1, wonders = T.places.filter(p => BUILDS[p.kind].wonder && p.built >= 1).map(p => BUILDS[p.kind].name), friends = s.peoples.filter(p => p.alive !== false && p.met && p.opinion >= 30).length, facts = [['people', `${num(headcount(s))} people`, `${count(T.people, 'worker')} in ${T.name || s.name}`], ['idea', `${count(Object.keys(s.tech.done).length, 'idea')} learned`, 'From keeping a fire to writing things down.'], ['world', `${count(lands, 'land')} of your own`, `${count(Object.keys(s.world.seen).length, 'land')} known`], friends && ['envoy', `${count(friends, 'people', 'peoples')} who like you`, 'They will remember you in the next age.'], wonders.length && ['crown', wonders.join(' and '), wonders.length > 1 ? 'They will still stand in a thousand years.' : 'It will still stand in a thousand years.']].filter(Boolean);
     stage('age', `${s.name} is ready for iron`, (d, h, close) => add(d, make('p', 'over', `Year ${year(s)}. End of age ${s.age} of ${AGES.length}`), h, make('p', 'says', 'You have finished every age that is ready so far. The next one is being written.'), make('ul', 'opens', ...facts.map(([i, a, b]) => make('li', '', icon(i), make('span', 'words', make('b', '', a), make('small', '', b))))), make('p', 'muted', 'Your game is kept as it is. When the next age is there, you go on from this very moment.'), make('div', 'keys', button('btn', 'Stay a while', close), button('btn quiet', 'To the title', () => { close(); app.leave(); }))), { esc: close => close() });
+}
+
+// The end of the whole story. One can stay, or begin again: a new people may tell the story of this one, and take one of its traditions along.
+export function endingScene(app, n) {
+    const s = app.s, E = ENDINGS[n.id]; if (!E) return; const said = typeof E.text === 'function' ? E.text(s) : E.text;
+    stage('age ending', E.name, (d, h, close) => { add(d, make('p', 'over', `Year ${year(s)}. The story of ${s.name}`), h, ...[said].flat().map((t, i) => make('p', i ? '' : 'says', t)), make('p', 'muted', 'You can stay as long as you like. A new people can take one of your traditions along.'), make('div', 'keys', button('btn', 'Stay with them', close), button('btn quiet', 'Begin again', () => { close(); app.title.again(s); }))); }, { esc: close => close() });
 }
 
 // A battle that has already been decided: watch it, or go straight to how it ended.
