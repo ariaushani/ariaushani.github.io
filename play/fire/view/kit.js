@@ -33,8 +33,8 @@ export const COLORS = Object.fromEntries(Object.entries({
 // The patterns the shader knows; their numbers are its business (see pixel.js).
 export const PATTERNS = ['plain', 'planks', 'logs', 'thatch', 'brick', 'blocks', 'rubble', 'tiles', 'slates', 'plaster', 'hide', 'leaves', 'windows', 'sheet', 'panels', 'rows', 'earth', 'bark', 'cells', 'lattice', 'stripes', 'grid'];
 export const PAT = Object.fromEntries(PATTERNS.map((n, i) => [n, i]));
-export const PARTS = ['STILL', 'SWAY', 'SPIN', 'LEGL', 'LEGR', 'ARML', 'ARMR', 'HEAD', 'FLAG', 'BOB', 'FIRE'];
-export const [STILL, SWAY, SPIN, LEGL, LEGR, ARML, ARMR, HEAD, FLAG, BOB, FIRE] = PARTS.map((_, i) => i);
+export const PARTS = ['STILL', 'SWAY', 'SPIN', 'LEGL', 'LEGR', 'ARML', 'ARMR', 'HEAD', 'FLAG', 'BOB', 'FIRE', 'ROLL', 'FLAP'];
+export const [STILL, SWAY, SPIN, LEGL, LEGR, ARML, ARMR, HEAD, FLAG, BOB, FIRE, ROLL, FLAP] = PARTS.map((_, i) => i);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], size = v => Math.hypot(...v), one = v => { const l = size(v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
 export function kit() {
