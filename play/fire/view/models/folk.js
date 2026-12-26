@@ -15,10 +15,11 @@ import { ARML, ARMR, COLORS, FIRE, LEGL, LEGR } from '../kit.js';
 import { S, dot, loft, spike } from './nature.js';
 
 const SKINS = ['skin2', 'skin3', 'skin1', 'skin4', [168, 112, 76], [226, 176, 132]], HAIRS = ['hair1', 'hair1', 'hair2', 'hair1', [58, 38, 34], 'hair3'], soft = c => [c, 'leaves'];
-// Four walls that lean, and a lid: a skirt, a tunic, a cloak. z0 and z1 push the lower and the upper edge forward.
+// Walls that lean and go round, and a lid: a skirt, a tunic, a cloak. z0 and z1 push the lower and the upper edge forward.
+const AROUND = [[-.5, 1], [.5, 1], [1, .5], [1, -.5], [.5, -1], [-.5, -1], [-1, -.5], [-1, .5]];
 const cut = (g, y0, y1, w0, d0, w1, d1, skin, { z0 = 0, z1 = 0, lid = true } = {}) => {
-    const P = (w, d, y, z) => [[-w / 2, y, z + d / 2], [w / 2, y, z + d / 2], [w / 2, y, z - d / 2], [-w / 2, y, z - d / 2]], a = P(w0, d0, y0, z0), b = P(w1, d1, y1, z1), s = S(skin);
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.quad(a[i], a[j], b[j], b[i], s); } if (lid) g.quad(...b, s);
+    const P = (w, d, y, z) => AROUND.map(([p, q]) => [p * w / 2, y, z + q * d / 2]), a = P(w0, d0, y0, z0), b = P(w1, d1, y1, z1), s = S(skin), N = AROUND.map(([p, q]) => [p, (w0 - w1) / (y1 - y0) / 2, q]), h = y1 - y0;
+    for (let i = 0; i < 8; i++) { const j = (i + 1) % 8, u = a[i][0] + 1; g.face([a[i], a[j], b[j], b[i]], s, [[u, 0], [u + a[j][0] - a[i][0] || .06, 0], [u + a[j][0] - a[i][0] || .06, h], [u, h]], [N[i], N[j], N[j], N[i]]); } if (lid) g.face(b, s);
 };
 
 // Cuts of clothes. `c` main cloth, `t` trim, `k` skin, `n` how far the shoulders lean forward.
@@ -121,8 +122,8 @@ export function person(g, { v = 0, age = 2, who = 'man', look = wear(age, who, v
         arm(1, ARML); arm(-1, ARMR); if (where === 'front' && !load) TOOLS[hold](g, { age });
         // head, a little big, as in all small pictures
         const h = small ? 1.18 : 1; g.at(0, .50 - .50 * h, n * 1.7, 0, h, g => {
-            g.box(0, .495, 0, .15, .16, .145, S(k), { open: true }); for (const s of [-1, 1]) g.quad([s * .035 - .014, .548, .0735], [s * .035 + .014, .548, .0735], [s * .035 + .014, .581, .0735], [s * .035 - .014, .581, .0735], 'ink');
-            const style = look.hair || 'short'; if (style === 'bald') g.quad([-.075, .655, .0725], [.075, .655, .0725], [.075, .655, -.0725], [-.075, .655, -.0725], S(k)); else { g.box(0, .615, -.012, .17, .062, .172, S(hair)); g.box(0, style === 'long' ? .39 : .53, -.076, .168, style === 'long' ? .24 : .10, .036, S(hair), { open: true }); if (style === 'bun') g.box(0, .625, -.115, .085, .085, .07, S(hair)); if (style === 'braids') for (const s of [-1, 1]) g.beam([s * .088, .60, 0], [s * .10, .38, .05], .042, S(hair)); }
+            g.tube(0, .48, n * .4, .036, .05, S(k), { sides: 5, lid: false }); g.ball(0, .582, 0, .083, .096, .080, S(k), { across: 8, down: 5 }); for (const s of [-1, 1]) g.quad([s * .034 - .013, .556, .0765], [s * .034 + .013, .556, .0765], [s * .034 + .013, .592, .0765], [s * .034 - .013, .592, .0765], 'ink');
+            const style = look.hair || 'short'; if (style !== 'bald') { g.ball(0, .598, -.014, .094, .088, .092, S(hair), { across: 8, down: 3, cut: .5 }); g.ball(0, .574, -.030, .090, style === 'long' ? .10 : .072, .072, S(hair), { across: 8, down: 4 }); if (style === 'long') cut(g, .37, .57, .15, .05, .165, .09, hair, { z0: -.082, z1: -.056, lid: false }); if (style === 'bun') g.ball(0, .655, -.105, .046, .046, .046, S(hair), { across: 6, down: 4 }); if (style === 'braids') for (const s of [-1, 1]) g.beam([s * .088, .60, 0], [s * .10, .38, .05], .042, S(hair)); }
             if (look.beard && who !== 'woman') cut(g, .455, .535, .09, .03, .152, .04, aged ? 'hair4' : hair, { z0: .075, z1: .066, lid: false });
             if (look.hat && where !== 'head') HATS[look.hat[0]](g, team(look.hat[1]), team(look.hat[2]));
         });

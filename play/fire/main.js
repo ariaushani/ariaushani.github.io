@@ -18,7 +18,7 @@ function read() { try { const o = JSON.parse(localStorage.getItem('first-fire-se
 /* ---------- pictures: each is loaded on its own, and the game goes on without it ---------- */
 
 const VIEWS = { town: ['town', 'createTownView'], world: ['globe', 'createWorldView'], battle: ['battle', 'createBattleView'], flight: ['flight', 'createFlightView'], star: ['stars', 'createStarView'] }, coming = {};
-let px = null; const phone = matchMedia('(pointer: coarse)').matches, LEVEL = () => settings.quality === 'fine' ? 2 : settings.quality === 'light' ? 0 : phone ? 1 : 2;
+let px = null; const LEVEL = () => settings.quality === 'light' ? 0 : 2; // `auto` begins with everything and lets go of some of it where the frames are slow
 async function pixels() { try { const m = await import('./view/pixel.js'); px = m.createPixels(canvas, { quality: LEVEL() }); px.auto = settings.quality === 'auto'; size(); } catch (e) { console.warn('No fine picture on this device; a plain map instead.', e); px = null; } }
 export const loadView = name => coming[name] ||= (async () => { let v = null; if (px) try { v = await import(`./view/${VIEWS[name][0]}.js`).then(m => m[VIEWS[name][1]](px)); } catch (e) { console.warn(`The picture "${name}" is not there.`, e); } if (!v && name === 'town') v = createFlat(canvas, app); if (v) { const focus = v.focus?.bind(v); if (focus) v.focus = w => { v.wanted = { w, at: performance.now() }; return focus(w); }; app.views[name] = v; } return v; })();
 function size() { app.w = canvas.clientWidth; app.h = canvas.clientHeight; if (px) px.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio); for (const v of Object.values(app.views)) v?.resize?.(); app.shell?.measure(); }
@@ -33,7 +33,7 @@ const app = {
     set(name, v) { settings[name] = v; try { localStorage.setItem('first-fire-settings', JSON.stringify(settings)); } catch { /* a private window */ } if (name === 'quality' && px) { px.auto = v === 'auto'; px.setQuality?.(LEVEL()); size(); } apply(); },
     // Which picture is in front.
     // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
-    look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { app.picture = name; app.flight = options?.flight || null; app.drawn = 0; app.views.town?.front?.(name === 'town'); v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
+    look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { app.picture = name; app.flight = options?.flight || null; app.drawn = 0; px?.sharpen(name === 'town' || name === 'battle'); app.views.town?.front?.(name === 'town'); v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
     // To another of our towns: the page, the picture and every command are about that one from now on. `build` opens the building page there; `stay` keeps the page that is open.
     visit(id, { build, stay } = {}) {
         const T = app.s.towns[id] || app.s.towns[0]; if (stay && app.townId === T.id) return; app.townId = T.id; if (!stay) app.shell.close(); if (stay && app.picture !== 'town') return app.shell.refresh(true);

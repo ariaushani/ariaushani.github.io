@@ -4,6 +4,7 @@
 //   px.solid({ instanced })   the one material all models share       px.ground, px.water made by their own files with px.common(glsl)
 //   px.cam: { x, z, y, turn (quarter turns), pitch, zoom (picture dots to a square of the grid) }   px.light: { sun, colour, … } (see `light`)
 //   px.render(scene)   px.resize()   px.screen(x, y, z) → { x, y } in css pixels   px.ray(x, y) → { from, to }   px.dot: css pixels to one dot of the picture
+//   px.scale: how many dots now stand where the design has one; zooms and lengths in dots go up with it   px.sharpen(yes): fine dots, or those of the design
 //   px.setQuality(0 | 1 | 2)   px.auto = true: chooses the quality by itself from how long frames take; px.stats says what it found
 //   px.picture(scene, { w, h, x, y, z, turn, pitch, zoom }) → { w, h, data }: a small picture with nothing behind it, for menus
 //
@@ -25,9 +26,9 @@ float shadeAt(vec3 p, vec3 n) { vec4 q = uShadeAt * vec4(p + n * .05, 1.); vec3 
 float cloudAt(vec3 p) { if (uCloud.z <= 0.) return 1.; vec2 q = p.xz * .05 + uCloud.xy; return 1. - uCloud.z * smoothstep(.53, .60, noise(q) * .62 + noise(q * 2.6 + 7.) * .38); }
 // Darker steps lean towards blue, brighter ones towards the sun.
 vec3 lit(vec3 c, vec3 p, vec3 n, float glow, float soft) {
-    float d = max(dot(n, uSun), 0.), s = d > 0. ? shadeAt(p, n) : 0., k = s > 0. ? d * s * cloudAt(p) : 0., steps = 5.; k = floor(k * steps + .5 + bayer(gl_FragCoord.xy) * soft) / steps;
+    float d = max(dot(n, uSun), 0.), s = d > 0. ? shadeAt(p, n) : 0., k = s > 0. ? d * s * cloudAt(p) : 0., steps = 7.; k = floor(k * steps + .5 + bayer(gl_FragCoord.xy) * soft) / steps;
     vec3 sky = mix(uGroundLight, uSky, n.y * .5 + .5), l = sky + uSunColor * k;
-    for (int i = 0; i < uLampCount; i++) { vec3 v = uLamps[i].xyz - p; float r = uLamps[i].w, f = 1. - length(v) / r; if (f > 0.) { f *= .45 + .55 * max(dot(normalize(v), n), 0.); f = floor(f * 5. + .5 + bayer(gl_FragCoord.xy) * .9) / 5.; l += uLampColor[i] * f; } }
+    for (int i = 0; i < uLampCount; i++) { vec3 v = uLamps[i].xyz - p; float r = uLamps[i].w, f = 1. - length(v) / r; if (f > 0.) { f *= .45 + .55 * max(dot(normalize(v), n), 0.); f = floor(f * 11. + .5 + bayer(gl_FragCoord.xy) * .9) / 11.; l += uLampColor[i] * f; } }
     vec3 o = mix(c * l, c * 1.25, glow); if (uReach.w > 0.) { float e = max(abs(p.x - uReach.x), abs(p.z - uReach.y)) - uReach.z; if (e > 0.) o = mix(o, uFog, floor(min(e / uReach.w, 1.) * 9. + .5 + bayer(gl_FragCoord.xy)) / 9.); }
     return o;
 }`;
@@ -65,48 +66,61 @@ const SOLID_F = /* glsl */`
 in vec3 vAt, vN, vColor, vOwn; in vec2 vUv; flat in vec4 vHow; flat in float vSeed, vLit; in float vBuilt; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge;
 uniform float uGhost; uniform vec3 uGhostColor;
 void main() {
-    vec3 c = vColor * vColor, n = normalize(vN); if (!gl_FrontFacing) n = -n; float glow = vHow.w; int m = int(vHow.x + .5); vec2 u = floor(vUv * 16.) / 16.; float k = 0., r = hash(floor(vUv * 16.) + vSeed * 31.), part = vHow.y;
+    vec3 c = vColor * vColor, n = normalize(vN); float bend = dot(fwidth(vN), vec3(1.)); if (!gl_FrontFacing) n = -n; vec3 face = n; float glow = vHow.w; int m = int(vHow.x + .5); float T = uDots > 19. ? 32. : 16.; vec2 cell = floor(vUv * T), u = cell / T; float k = 0., r = hash(cell + vSeed * 31.), part = vHow.y;
     // The fine drawing: each pattern moves the colour a step lighter or darker.
-    if (m == 1) { float b = floor(u.x * 5.); k = (hash(vec2(b, 3. + vSeed)) - .5) * .30; if (fract(u.x * 5.) < .19) k -= .28; if (r > .95) k -= .15; }
-    else if (m == 2) { float b = fract(u.y * 5.333); k = b < .32 ? -.30 : b > .7 ? .14 : 0.; k += (hash(vec2(floor(u.y * 5.333), floor(u.x * 2.))) - .5) * .12; }
-    else if (m == 3) { k = (hash(vec2(floor(vUv.x * 16.), floor(vUv.y * 5.))) - .5) * .34; if (fract(u.y * 2.667) < .13) k -= .26; }
-    else if (m == 4) { float row = floor(u.y * 8.), x = u.x * 4. + mod(row, 2.) * .5; k = (hash(vec2(floor(x), row)) - .5) * .30; if (fract(u.y * 8.) < .45 && fract(x) < .2) k -= .16; if (fract(x) < .13) k -= .14; }
-    else if (m == 5) { float row = floor(u.y * 4.), x = u.x * 2. + mod(row, 2.) * .5; k = (hash(vec2(floor(x), row)) - .5) * .22; if (fract(u.y * 4.) < .24 || fract(x) < .12) k -= .24; else if (fract(u.y * 4.) > .74) k += .08; }
-    else if (m == 6) { vec2 q = vUv * vec2(4.2, 5.2); q.x += .5 * mod(floor(q.y), 2.) + .3 * noise(q * 2.); k = (hash(floor(q)) - .5) * .42; vec2 f = fract(q); if (f.y < .2 || f.x < .17) k -= .26; }
-    else if (m == 7) { float row = floor(u.y * 5.333), x = u.x * 5.333 + mod(row, 2.) * .5; k = (hash(vec2(floor(x), row)) - .5) * .24; if (fract(u.y * 5.333) < .32) k -= .26; else if (fract(x) < .3) k -= .10; }
-    else if (m == 8) { float row = floor(u.y * 5.333), x = u.x * 4. + mod(row, 2.) * .5; k = (hash(vec2(floor(x), row)) - .5) * .30; if (fract(u.y * 5.333) < .3) k -= .18; }
-    else if (m == 9) { k = (noise(vUv * 3.3 + vSeed * 9.) - .5) * .16; if (r > .93) k -= .10; if (vUv.y < .12) k -= .12; }
-    else if (m == 10) { k = (noise(vUv * 4.7 + vSeed * 7.) - .5) * .5; k = floor(k * 5.) / 5. * .8; if (r > .96) k -= .2; }
-    else if (m == 11) { vec3 q = floor(vAt * 9.); k = (hash3(q + vSeed) - .5) * .62; k += n.y * .10; if (hash3(floor(vAt * 16.)) > .86) k += .2; }
+    if (m == 1) { float b = floor(u.x * 5.), own = hash(vec2(b, 3. + vSeed)), f = fract(u.x * 5.); k = (own - .5) * .30 + (hash(vec2(cell.x, floor(vUv.y * 2.6 + own * 9.))) - .5) * .20; if (f < .19) k -= .30; else if (f > .82) k += .08; if (fract(u.y * .8 + own) < 1.6 / T) k -= .24; if (r > .97) k -= .16; }
+    else if (m == 2) { float b = fract(u.y * 5.333); k = b < .32 ? -.30 : b > .7 ? .14 : 0.; k += (hash(vec2(floor(u.y * 5.333), floor(u.x * 2.))) - .5) * .12 + (hash(vec2(floor(vUv.x * 5. + b * 2.), cell.y)) - .5) * .18; }
+    else if (m == 3) { float straw = hash(vec2(cell.x, 7. + vSeed)), f = fract(vUv.y * 2.667 + (straw - .5) * .30); k = (hash(vec2(cell.x, floor(vUv.y * 5. + straw * 3.))) - .5) * .40; if (f < .15) k -= .30; else if (f > .80) k += .12; if (r > .96) k += .18; }
+    else if (m == 4) { float row = floor(u.y * 8.), x = u.x * 4. + mod(row, 2.) * .5; float one = hash(vec2(floor(x), row)), f = fract(vUv.y * 8.); k = (one - .5) * .34; if (f < .22 || fract(x) < .10) k -= .24; else if (f > .74) k += .09; if (one > .94) k -= .16; if (r > .95) k -= .12; }
+    else if (m == 5) { float row = floor(u.y * 4.), x = u.x * 2. + mod(row, 2.) * .5; vec2 f = vec2(fract(x), fract(u.y * 4.)); k = (hash(vec2(floor(x), row)) - .5) * .24 + (noise(vUv * 9. + vSeed * 5.) - .5) * .14; if (f.y < .14 || f.x < .07) k -= .30; else if (f.y > .80 || f.x > .92) k += .12; if (abs(noise(vUv * 3.1 + vSeed * 3.) - .5) < .016) k -= .16; if (r > .97) k -= .14; }
+    else if (m == 6) { vec2 q = vUv * vec2(4.2, 5.2); q.x += .5 * mod(floor(q.y), 2.) + .3 * noise(q * 2.); k = (hash(floor(q)) - .5) * .42; vec2 f = fract(q); if (f.y < .16 || f.x < .13) k -= .30; else if (f.y > .74 && f.x > .2) k += .13; if (r > .93) k -= .12; }
+    else if (m == 7) { float row = floor(u.y * 5.333), x = u.x * 5.333 + mod(row, 2.) * .5; float f = fract(vUv.y * 5.333); k = (hash(vec2(floor(x), row)) - .5) * .28; if (f < .20) k -= .32; else if (fract(x) < .22) k -= .16; else if (f > .72 && fract(x) > .4) k += .12; }
+    else if (m == 8) { float row = floor(u.y * 5.333), x = u.x * 4. + mod(row, 2.) * .5; k = (hash(vec2(floor(x), row)) - .5) * .30; if (fract(vUv.y * 5.333) < .2) k -= .24; if (fract(x) < .10) k -= .16; }
+    else if (m == 9) { // plaster over mud bricks: a few cracks, and here and there a piece has come off
+        float off = noise(vUv * 1.7 + vSeed * 17.) * .75 + noise(vUv * 5.3 + vSeed * 5.) * .25; k = (noise(vUv * 3.3 + vSeed * 9.) - .5) * .18; if (r > .94) k -= .09; else if (r < .03) k += .08;
+        if (off > .69) { float row = floor(u.y * 8.), x = u.x * 4. + mod(row, 2.) * .5; c *= vec3(.80, .68, .58); k = (hash(vec2(floor(x), row)) - .5) * .30; if (fract(vUv.y * 8.) < .24 || fract(x) < .11) k -= .22; } else if (off > .672) k -= .22; else if (abs(noise(vUv * 1.9 + vSeed * 7.) - .5) < .008) k -= .16; if (vUv.y < .12) k -= .10; }
+    else if (m == 10) { k = (noise(vUv * 4.7 + vSeed * 7.) - .5) * .5; k = floor(k * 5.) / 5. * .7; if (r > .96) k -= .2; else if (r < .05) k += .10; float s = abs(fract(vUv.x * 1.15 + vSeed) - .5); if (s < .7 / T) k -= .20; else if (s < 2.6 / T && fract(vUv.y * 7.) < .3) k += .22; } // hides, sewn together
+    else if (m == 11) { // leaves hang in bunches, and each bunch is round to the light
+        vec3 q = vOwn * 4.2 + vSeed * 9.; q.y += .5 * mod(floor(q.x) + floor(q.z), 2.) + .8 * sin(q.x * 1.3 + q.z * 1.7); q.x += .37 * floor(q.y); vec3 b = floor(q), d = fract(q) - .5; float leaf = hash3(floor(vAt * T * .72) + vSeed), bunch = hash3(b); n = normalize(n + (d + .35 * (vec3(bunch, fract(bunch * 7.3), fract(bunch * 13.1)) - .5)) * 1.5); k = (bunch - .5) * .22 + (leaf - .5) * .40 + d.y * .20; if (leaf > .90) k += .20; else if (leaf < .12) k -= .24; }
     else if (m == 12) { vec2 q = vec2(u.x * 2.667, u.y * 2.286), f = fract(q); bool alone = dot(c, vec3(1.)) < .13, pane = alone || f.x > .26 && f.x < .78 && f.y > .28 && f.y < .82; if (pane) { float on = step(1. - vLit * .8, hash((alone ? floor(vOwn.xy * 1.7) + 5. : floor(q)) + vSeed * 13. + floor(uTime * .02 + vSeed))); c = mix(vec3(.10, .15, .22) + .10 * step(.5, f.x + f.y - .6), vec3(1.30, .70, .20), on * uNight); glow = max(glow, on * uNight); } else k = (hash(floor(q)) - .5) * .06; }
     else if (m == 13) { k = fract(u.x * 8.) < .5 ? -.12 : .10; if (fract(u.y * 1.) < .07) k -= .16; if (noise(vUv * 2.) > .72) c = mix(c, vec3(.32, .13, .07), .35); }
     else if (m == 14) { if (fract(u.x * 1.) < .07 || fract(u.y * 1.) < .07) k -= .22; k += (noise(vUv * 2.3 + vSeed) - .5) * .10; }
     else if (m == 15) { float x = fract(u.x * 4.); k = x < .3 ? -.34 : (hash(floor(vUv * vec2(4., 12.))) - .4) * .4; }
-    else if (m == 16) { k = (noise(vAt.xz * 5.) - .5) * .28 + (r > .92 ? -.16 : 0.); }
-    else if (m == 17) { k = (hash(vec2(floor(vUv.x * 16.), floor(vUv.y * 4.))) - .5) * .4; }
+    else if (m == 16) { k = (noise(vAt.xz * 5.) - .5) * .28 + (r > .94 ? -.16 : r < .045 ? .20 : 0.); if (abs(noise(vAt.xz * 1.7 + 9.) - .5) < .012) k -= .16; }
+    else if (m == 17) { k = (hash(vec2(cell.x, floor(vUv.y * 4. + hash(vec2(cell.x, 2.)) * 3.))) - .5) * .46; if (r > .97) k -= .2; }
     else if (m == 18) { vec2 f = fract(u * 4.); k = (f.x < .26 || f.y < .26) ? .35 : (u.x + u.y) * .1; }
     else if (m == 19) { vec2 f = fract(vUv * 2.); if (!(f.x < .16 || f.y < .16 || abs(f.x - f.y) < .1 || abs(1. - f.x - f.y) < .1)) discard; }
     else if (m == 20) { k = fract(u.x * 2.) < .5 ? -.26 : .16; }
     else if (m == 21) { if (fract(u.x * 4.) < .26 || fract(u.y * 4.) < .26) k += .22; }
     else if (r > .965) k -= .07;
-    k = floor(k * 9. + .5) / 9.; c *= 1. + k;
-    if (uSnow > 0. && part != 10. && n.y > .35 && glow < .1 && vLit > -1.5) { float s = smoothstep(.0, .5, uSnow + (noise(vAt.xz * 3.1) - .5) * .6 - (1. - n.y) * .4); c = mix(c, vec3(.80, .86, .95), step(.5, s)); }
+    if (part == 10.) { float f = hash(vec2(cell.x, cell.y - floor(uTime * 11.))); if (f < vUv.y * 1.5 - .42) discard; k = f > .78 ? .35 : f < .25 ? -.25 : 0.; c = mix(c, c * vec3(1.1, .55, .4), clamp(vUv.y * 1.3 - .25, 0., 1.)); } // flames tear apart as they rise
+    k = floor(k * 9. + .5) / 9.; c *= 1. + k; if (part == 0. && vLit > -1.5 && n.y < .5 && m != 11 && m != 12 && glow < .1) { float low = vOwn.y + (noise(vec2(vOwn.x + vOwn.z, vOwn.y) * 6. + vSeed) - .5) * .22; if (low < .16) c = mix(c, vec3(.20, .14, .08), low < .07 ? .42 : .24); } // earth splashes up on whatever stands on it
+    if (uSnow > 0. && part != 10. && face.y > .35 && glow < .1 && vLit > -1.5) { float s = smoothstep(.0, .5, uSnow + (noise(vAt.xz * 3.1) - .5) * .5 + (r - .5) * (m == 11 ? .05 : .12) - (1. - face.y) * .4); c = mix(c, vec3(.80, .86, .95), step(.5, s)); }
     // A thing being built rises out of its scaffold, with a bright line where the work is.
     if (vBuilt != 1.) { float top = vBuilt < 0. ? -vBuilt : vBuilt < 1. ? vBuilt * 2.6 : vBuilt - 1., over = vOwn.y - top - (hash(floor(vOwn.xz * 6.)) - .5) * .25; if (vBuilt > 1. ? over < 0. : over > 0.) discard; if (abs(vOwn.y - top) < .12) c = mix(c, vec3(.9, .6, .25), .5); }
-    vec3 o = lit(c, vAt, n, glow, m == 11 ? 1.4 : .5); if (uGhost > 0.) { if (bayer(gl_FragCoord.xy) > (uGhost > 1.5 ? .0 : .34)) discard; o = mix(o, uGhostColor, uGhost > 1.5 ? .7 : .42); }
-    oColor = vec4(o, glow); oEdge = vec4(n * .5 + .5, part == 10. ? 0. : m == 11 ? .35 : 1.);
+    vec3 o = lit(c, vAt, n, glow, m == 11 ? 1.4 : bend > .004 ? .55 : 0.); if (uGhost > 0.) { if (bayer(gl_FragCoord.xy) > (uGhost > 1.5 ? .0 : .34)) discard; o = mix(o, uGhostColor, uGhost > 1.5 ? .7 : .42); }
+    oColor = vec4(o, glow); oEdge = vec4(face * .5 + .5, part == 10. ? 0. : m == 11 ? .35 : 1.);
 }`;
 const SHADE_F = 'in vec3 vAt, vN, vColor, vOwn; in vec2 vUv; flat in vec4 vHow; in float vBuilt; out vec4 o; void main() { if (abs(vHow.y - 10.) < .5 || vBuilt < 0. && vOwn.y > -vBuilt || vBuilt >= 0. && vBuilt < 1. && vOwn.y > vBuilt * 2.6) discard; if (int(vHow.x + .5) == 19) { vec2 f = fract(vUv * 2.); if (!(f.x < .2 || f.y < .2 || abs(f.x - f.y) < .12)) discard; } o = vec4(1.); }';
 const FULL_V = 'in vec3 position; out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 // Outlines: a dark dot where something ends in front of something further off, a light one along the edges that face us.
 const INK_F = /* glsl */`
-in vec2 vUv; out vec4 o; uniform sampler2D uColor, uEdge; uniform highp sampler2D uDepth; uniform vec2 uSize; uniform float uSpan, uNight, uTime, uRain, uSnowing, uInk, uRush; uniform vec3 uFog; uniform vec4 uGrade;
+in vec2 vUv; out vec4 o; uniform sampler2D uColor, uEdge; uniform highp sampler2D uDepth; uniform vec2 uSize; uniform float uSpan, uNight, uTime, uRain, uSnowing, uInk, uRush; uniform vec3 uFog, uRight, uUp, uFront; uniform vec4 uGrade; uniform float uDots; uniform vec2 uFrom;
 float dep(ivec2 p) { return texelFetch(uDepth, clamp(p, ivec2(0), ivec2(uSize) - 1), 0).r * uSpan; } vec4 edge(ivec2 p) { return texelFetch(uEdge, clamp(p, ivec2(0), ivec2(uSize) - 1), 0); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-    ivec2 p = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uColor, p, 0), e = edge(p); float d = dep(p); vec3 n = e.xyz * 2. - 1.; float out1 = 0., in1 = 0.; ivec2 S[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+    ivec2 p = ivec2(gl_FragCoord.xy), here = p; vec4 e = edge(p); vec2 at = gl_FragCoord.xy + uFrom;
+    // Leaves have no smooth outline: every dot of a crown, and every dot beside one, looks a dot or two to the side.
+    { float far = uDots > 19. ? 2.4 : 1.4; ivec2 q = p + ivec2(floor((vec2(hash(at), hash(at + 57.)) - .5) * 2. * far + .5)); vec4 f = edge(q); if (abs(e.w - .35) < .05 || abs(f.w - .35) < .05) { p = q; e = f; } }
+    vec4 c = texelFetch(uColor, clamp(p, ivec2(0), ivec2(uSize) - 1), 0); float d = dep(p); vec3 n = e.xyz * 2. - 1.; float out1 = 0., in1 = 0.; ivec2 S[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
     for (int i = 0; i < 4; i++) { float q = dep(p + S[i]); vec4 f = edge(p + S[i]); out1 = max(out1, step(.34, q - d) * e.w); vec3 m = f.xyz * 2. - 1.; float bend = 1. - dot(n, m); if (abs(q - d) < .3 && bend > .25 && f.w > .5) in1 = max(in1, step(0., dot(n - m, vec3(.35, 1., .5))) * step(.5, e.w)); }
     vec3 col = c.rgb; float g = c.a; col = mix(col, col * vec3(.42, .40, .52), out1 * uInk * (1. - g)); col += col * in1 * (1. - out1) * .30 * (1. - g);
+    // Where things stand close together less of the sky reaches them. What rises out of the plane of this dot, a third of a square and two thirds away, takes a part of it.
+    if (uInk > .5 && c.a < .5 && uDots > 9.) {
+        float nf = min(dot(n, uFront), -.2), nr = dot(n, uRight), nu = dot(n, uUp), sum = 0.; float turn = hash(at) * 1.5708;
+        for (int i = 0; i < 8; i++) { float a = turn + float(i) * .7854, l = (i & 1) == 0 ? .28 : .62; vec2 v = vec2(cos(a), sin(a)) * l; ivec2 s = ivec2(floor(v * uDots + .5)); vec2 w = vec2(s) / uDots; float rise = d - (nr * w.x + nu * w.y) / nf - dep(p + s); sum += smoothstep(.05, .22, rise) * (1. - smoothstep(.9, 2.2, rise)); }
+        col *= mix(vec3(1.), vec3(.46, .44, .60), floor(min(sum / 6., 1.) * 5. + .5) / 5.);
+    }
     if (uRain > 0.) for (int i = 0; i < 2; i++) { // two curtains of rain: the near one in long bright streaks, the far one short and faint
         float near = float(1 - i), len = 7. + 9. * near, fall = floor(uTime * 24. * uRush) * (6. + 5. * near), col0 = floor(float(p.x) + float(p.y) * .22 + near * 31.), y = float(p.y) + fall + hash(vec2(col0, near * 5. + 3.)) * 97.;
         if (hash(vec2(col0, floor(y / (len * 3.)))) > 1. - (.05 + .05 * near) * uRain && mod(y, len * 3.) < len) col = mix(col, vec3(.70, .80, .92) * (1. - uNight * .35), .20 + .22 * near);
@@ -133,14 +147,14 @@ export function createPixels(canvas, { quality = 2 } = {}) {
     const easel = out => { const main = new THREE.WebGLRenderTarget(4, 4, { ...near, count: 2, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4) }); main.textures[1].type = THREE.UnsignedByteType; return { W: 4, H: 4, big: 1, main, inked: new THREE.WebGLRenderTarget(4, 4, { ...near, type: THREE.HalfFloatType, depthBuffer: false }), glow1: new THREE.WebGLRenderTarget(4, 4, soft), glow2: new THREE.WebGLRenderTarget(4, 4, soft), out: out ? new THREE.WebGLRenderTarget(4, 4, { ...near, depthBuffer: false }) : null }; };
     const fit = (e, w, h, big) => { e.W = w; e.H = h; e.big = big; e.main.setSize(w, h); e.inked.setSize(w, h); e.glow1.setSize(w >> 1, h >> 1); e.glow2.setSize(w >> 1, h >> 1); e.out?.setSize(w, h); };
     const screen = easel(false); let small = null, on = screen, span = quality > 1 ? 2048 : 1024; const shade = new THREE.WebGLRenderTarget(span, span, { ...near, depthTexture: new THREE.DepthTexture(span, span, THREE.UnsignedIntType) }); uniforms.uShade.value = shade.depthTexture;
-    const ink = raw(FULL_V, INK_F, { uColor: { value: null }, uEdge: { value: null }, uDepth: { value: null }, uSize: { value: new THREE.Vector2() }, uSpan: { value: 200 }, uNight: uniforms.uNight, uTime: uniforms.uTime, uRain: { value: 0 }, uSnowing: { value: 0 }, uInk: { value: 1 }, uRush: { value: 1 }, uFog: uniforms.uFog, uGrade: { value: new THREE.Vector4(1, 1, 1, 1) } }, { depthTest: false, depthWrite: false });
+    const ink = raw(FULL_V, INK_F, { uColor: { value: null }, uEdge: { value: null }, uDepth: { value: null }, uSize: { value: new THREE.Vector2() }, uSpan: { value: 200 }, uNight: uniforms.uNight, uTime: uniforms.uTime, uRain: { value: 0 }, uSnowing: { value: 0 }, uInk: { value: 1 }, uRush: { value: 1 }, uFog: uniforms.uFog, uDots: uniforms.uDots, uFrom: { value: new THREE.Vector2() }, uRight: { value: V() }, uUp: { value: V() }, uFront: { value: V() }, uGrade: { value: new THREE.Vector4(1, 1, 1, 1) } }, { depthTest: false, depthWrite: false });
     const blur = raw(FULL_V, GLOW_F, { uColor: { value: null }, uStep: { value: new THREE.Vector2() }, uFirst: { value: 1 } }, { depthTest: false, depthWrite: false });
     const show = raw(FULL_V, SHOW_F, { uColor: { value: null }, uGlow: { value: null }, uDepth: ink.uniforms.uDepth, uSize: ink.uniforms.uSize, uShift: { value: new THREE.Vector2() }, uBig: { value: 2 }, uGlowing: { value: .55 }, uFade: { value: 1 }, uCut: { value: 0 }, uGrade: ink.uniforms.uGrade, uScreen: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false });
-    const cam = { x: 0, y: 0, z: 0, turn: .5, pitch: .5236, zoom: 16 }, basis = { r: V(), u: V(), f: V() }; let cssW = 1, cssH = 1, ratio = 1, fine = 1, fx = 0, fy = 0; const depth = 200, casts = [], own = [], rest = [], up = V(0, 1, 0), sr = V(), su = V();
-    let shadeAge = 99, shadeKey = 0, last = 0, seen = 0, sum = 0, calm = 0, fell = 0; const coarse = !!globalThis.matchMedia?.('(pointer: coarse)').matches, sort = o => { if (!o.isMesh) return; const s = o.material.userData.shade; if (s) { casts.push(o); own.push(o.material); } else rest.push(o); };
+    const cam = { x: 0, y: 0, z: 0, turn: .5, pitch: .5236, zoom: 16 }, basis = { r: V(), u: V(), f: V() }; let cssW = 1, cssH = 1, ratio = 1, fine = 1, sharp = true, scale = 1, fx = 0, fy = 0; const depth = 200, casts = [], own = [], rest = [], up = V(0, 1, 0), sr = V(), su = V();
+    let shadeAge = 99, shadeKey = 0, last = 0, seen = 0, sum = 0, calm = 0, bad = 0, falls = 0, fell = 0; const coarse = !!globalThis.matchMedia?.('(pointer: coarse)').matches, sort = o => { if (!o.isMesh) return; const s = o.material.userData.shade; if (s) { casts.push(o); own.push(o.material); } else rest.push(o); };
     const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(stage, eye); }, along = v => cam.x * v.x + cam.y * v.y + cam.z * v.z;
     const px = {
-        renderer, uniforms, cam, basis, ink: ink.uniforms, show: show.uniforms, stats: { calls: 0, triangles: 0, ms: 0, cpu: 0 }, auto: false, get quality() { return quality; }, get width() { return on.W; }, get height() { return on.H; }, get big() { return screen.big; }, get dot() { return screen.big / ratio; }, get cssWidth() { return cssW; }, get cssHeight() { return cssH; },
+        renderer, uniforms, cam, basis, ink: ink.uniforms, show: show.uniforms, stats: { calls: 0, triangles: 0, ms: 0, cpu: 0 }, auto: false, get quality() { return quality; }, get width() { return on.W; }, get height() { return on.H; }, get big() { return screen.big; }, get dot() { return screen.big / ratio; }, get scale() { return scale; }, get cssWidth() { return cssW; }, get cssHeight() { return cssH; },
         // Anything else that is solid: give it a vertex and a fragment shader that write oColor (with the glow) and oEdge (normal, how strongly it is outlined).
         common: (vertex, fragment, own, more) => raw(vertex, LIGHT + fragment, shared(own), more),
         solid({ instanced = true, ghost = false } = {}) {
@@ -148,14 +162,16 @@ export function createPixels(canvas, { quality = 2 } = {}) {
             m.userData.shade = raw(def + SOLID_V, SHADE_F, { ...shared(own), uView: uniforms.uShadeAt }, { colorWrite: false, side: THREE.DoubleSide }); return m;
         },
         resize(w = canvas.clientWidth, h = canvas.clientHeight, dpr = globalThis.devicePixelRatio || 1, size = fine) {
-            cssW = Math.max(1, w); cssH = Math.max(1, h); ratio = Math.min(dpr, 3); fine = size; renderer.setPixelRatio(1); const cw = Math.round(cssW * ratio), ch = Math.round(cssH * ratio); renderer.setSize(cw, ch, false); const big = Math.max(2, Math.round(ratio * 1.35 * fine * (quality ? 1 : 1.2))); fit(screen, Math.ceil(cw / big) + 1, Math.ceil(ch / big) + 1, big);
+            cssW = Math.max(1, w); cssH = Math.max(1, h); ratio = Math.min(dpr, 3); fine = size; renderer.setPixelRatio(1); const cw = Math.round(cssW * ratio), ch = Math.round(cssH * ratio); renderer.setSize(cw, ch, false); let big = Math.max(2, Math.round(ratio * (sharp ? [1.6, 1.35, 1][quality] : quality ? 1.35 : 1.6) * fine)); while (cw * ch / big / big > 2.2e6) big++; scale = Math.max(2, Math.round(ratio * 1.35)) / big; fit(screen, Math.ceil(cw / big) + 1, Math.ceil(ch / big) + 1, big);
         },
+        // The town and what happens in it are drawn with finer dots than the maps, whose letters and signs are so many dots high.
+        sharpen(yes) { if (yes === sharp) return; sharp = yes; px.resize(cssW, cssH, ratio); },
         // 2: everything. 1: shadows half as fine and drawn every other frame. 0: shadows now and then, larger dots, no glow of its own.
         setQuality(q) { q = Math.max(0, Math.min(2, q)); if (q === quality) return; quality = q; span = q > 1 ? 2048 : 1024; shade.setSize(span, span); shadeAge = 99; px.resize(cssW, cssH, ratio); },
         // Where we look, held to whole dots so that nothing shimmers; what is left over is given back when the picture is enlarged.
         aim() {
             const a = cam.turn * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); basis.r.set(c, 0, -s); basis.f.set(-s * cp, -sp, -c * cp); basis.u.set(-s * sp, cp, -c * sp);
-            const k = cam.zoom, X = along(basis.r) * k, Y = along(basis.u) * k, gx = Math.floor(X), gy = Math.floor(Y); fx = X - gx; fy = Y - gy; show.uniforms.uShift.value.set(on === screen ? fx : 0, on === screen ? fy : 0);
+            const k = cam.zoom, X = along(basis.r) * k, Y = along(basis.u) * k, gx = Math.floor(X), gy = Math.floor(Y); fx = X - gx; fy = Y - gy; show.uniforms.uShift.value.set(on === screen ? fx : 0, on === screen ? fy : 0); { const I = ink.uniforms; I.uFrom.value.set(gx % 4096, gy % 4096); I.uRight.value.copy(basis.r); I.uUp.value.copy(basis.u); I.uFront.value.copy(basis.f); }
             const Z = along(basis.f), sx = 2 * k / on.W, sy = 2 * k / on.H, m = uniforms.uView.value; m.set(basis.r.x * sx, basis.r.y * sx, basis.r.z * sx, -gx * 2 / on.W, basis.u.x * sy, basis.u.y * sy, basis.u.z * sy, -gy * 2 / on.H, basis.f.x * 2 / depth, basis.f.y * 2 / depth, basis.f.z * 2 / depth, -Z * 2 / depth, 0, 0, 0, 1); uniforms.uDots.value = k; uniforms.uScreen.value.set(on.W, on.H);
         },
         light() {
@@ -184,10 +200,11 @@ export function createPixels(canvas, { quality = 2 } = {}) {
         ray(x, y, to = { from: V(), to: V() }) { const dx = x * ratio / screen.big + fx, dy = (cssH - y) * ratio / screen.big + fy, k = cam.zoom, X = (dx - screen.W / 2 + Math.floor(along(basis.r) * k)) / k, Y = (dy - screen.H / 2 + Math.floor(along(basis.u) * k)) / k; to.from.set(0, 0, 0).addScaledVector(basis.r, X).addScaledVector(basis.u, Y).addScaledVector(basis.f, along(basis.f) - depth / 2); to.to.copy(basis.f); return to; },
         dispose() { for (const e of [screen, small]) if (e) for (const t of [e.main, e.inked, e.glow1, e.glow2, e.out]) t?.dispose(); shade.dispose(); renderer.dispose(); }
     };
-    // Two seconds of slow frames: one step down. Half a minute of quick ones: one step up, but never again once that has failed. If even the lowest step is no quicker, something else holds the frames back (a saving mode, say) and the middle one is kept.
+    // Slow frames twice in a row, a few seconds: one step down. Half a minute of quick ones: one step up, but never again once that has failed twice. If even the lowest step is no quicker, something else holds the frames back (a saving mode, say) and the middle one is kept.
     function judge(gap) {
         sum += gap; if (++seen < 60 && sum < 2000) return; const mean = sum / seen, slow = coarse ? 37 : 25; seen = sum = 0;
-        if (mean > slow) { calm = 0; if (quality > 0) { if (!fell) fell = mean; px.setQuality(quality - 1); } else if (mean > fell * .92 && fell < 40) { px.auto = false; px.setQuality(1); } } else if (mean < 19) { if (++calm > 30 && quality < 2 && !fell) { calm = 0; px.setQuality(quality + 1); } } else calm = 0;
+        bad = mean > slow ? bad + 1 : 0; if (bad === 1) return;
+        if (bad) { calm = bad = 0; if (quality > 0) { falls++; if (!fell) fell = mean; px.setQuality(quality - 1); } else if (mean > fell * .92 && fell < 40) { px.auto = false; px.setQuality(1); } } else if (mean < 19) { if (++calm > 30 && quality < 2 && falls < 2) { calm = 0; px.setQuality(quality + 1); } } else calm = 0;
     }
     return px;
 }
