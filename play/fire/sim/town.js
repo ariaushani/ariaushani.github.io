@@ -41,7 +41,10 @@ const roomRound = (T, kind, x, z) => { const [w, d] = BUILDS[kind].size; return 
 /* ---------- what things cost ---------- */
 
 // What a building costs in goods of today. Every age has its own level of prices (`price` of its data file).
-const priced = (s, B) => { const k = B.body && B.body !== 'earth' ? 1 : AGES[B.age - 1]?.price || 1, c = nowGoods(B.cost, s.age); return k === 1 ? c : Object.fromEntries(Object.entries(c).map(([g, n]) => [g, n * k])); };
+const level = B => B.body && B.body !== 'earth' ? 1 : AGES[B.age - 1]?.price || 1;
+const priced = (s, B) => { const k = level(B), c = nowGoods(B.cost, s.age); return k === 1 ? c : Object.fromEntries(Object.entries(c).map(([g, n]) => [g, n * k])); };
+// What a building has room for, a number for everything or one for each good: it grows with the prices of its age.
+export const storesOf = (s, B) => { const k = level(B); return !B.stores ? null : typeof B.stores === 'number' ? Math.round(B.stores * k) : Object.fromEntries(Object.entries(nowGoods(B.stores, s.age)).map(([g, n]) => [g, Math.round(n * k)])); };
 export const costOf = (s, kind, T = home(s)) => { const B = BUILDS[kind], n = B.wild ? 0 : T.places.filter(p => build(p).line === B.line && !build(p).wild).length, more = B.unique ? 1 : (B.more || (B.line === 'home' ? 1.05 : 1.12)) ** Math.max(0, n - (B.line === 'home' ? 2 : 1)), k = Math.max(.4, 1 + sum(s, 'cost', `cost@${B.line}`)) * more; return Object.fromEntries(Object.entries(priced(s, B)).map(([g, n]) => [g, Math.max(1, Math.round(n * k))])); };
 export const upgradeCost = (s, p, to, T = home(s)) => { const next = priced(s, BUILDS[to]), old = priced(s, build(p)), k = Math.max(.4, 1 + sum(s, 'cost', `cost@${build(p).line}`)); return Object.fromEntries(Object.entries(next).map(([g, n]) => [g, Math.max(1, Math.round((n - (old[g] || 0) * .5) * k))])); };
 // People without a place of work help the builders: each makes building 5% faster, up to twelve of them.
@@ -88,29 +91,35 @@ const powerShare = (s, T) => { const { give, ask } = power(s, T); return ask <= 
 export const helpNow = (s, p) => { const H = build(p).helps; return H ? H.by * (build(p).slots ? p.work / Math.max(1, slots(s, p)) * (p.fed ?? 1) : 1) : 0; };
 export const eaten = (s, T) => T.people * Math.max(.3, 1 + sum(s, 'eat')), burnt = (s, T) => T.body === 'earth' && inAge('wood', s.age) && winter(s) ? T.people * .34 * Math.max(.1, 1 + sum(s, 'cold')) * ({ cold: 1.4, desert: .4, hot: .3, wet: .6, dry: .8 }[T.site.climate] || 1) : 0;
 // All that comes and goes, a season: { food: { make, use, net, parts: [{ why, by }] }, … }. What the world outside sends (routes, provinces) comes from s.flows, which other parts of the rules fill.
+// From the third age on people want more than bread: what one person uses in a season, age by age. They take what the stores can spare, and more of what there is plenty of.
+const DAILY = [{}, {}, { cloth: .16, luxury: .06 }, { cloth: .24, luxury: .08, books: .12 }, { wares: .5, luxury: .1, coal: .7 }, { wares: .9, oil: .5 }, { wares: 1.2, electronics: .4 }, { wares: 1.5, electronics: .6 }];
+export const wants = kept((s, T) => T.body !== 'earth' ? [] : Object.entries(DAILY[s.age - 1]).map(([good, n]) => { const need = T.people * n, have = T.goods[good] || 0, share = clamp(have / (need * 1.5), 0, 1); return { good, need, share, uses: need * share * (1 + 2 * clamp((have / Math.max(1, cap(s, T, good)) - .8) / .2, 0, 1)) }; }));
 export const rates = kept((s, T) => {
     const r = {}, row = g => r[g] ||= { make: 0, use: 0, net: 0, parts: [] }, part = (g, by, why, show) => { const o = row(g), old = o.parts.find(p => p.why === why); if (old) old.by += by; else o.parts.push({ why, by, show }); if (by > 0) o.make += by; else o.use -= by; };
     for (const g of goodsOf(s.age)) row(g); for (const p of T.places) { const o = output(s, T, p); for (const g in o.makes) if (o.makes[g]) part(g, o.makes[g], build(p).name, { kind: p.kind }); for (const g in o.uses) if (o.uses[g]) part(g, -o.uses[g] * (p.fed ?? 1), build(p).name, { kind: p.kind }); }
-    part('food', -eaten(s, T), 'Eaten by your people'); const b = burnt(s, T); if (b) part('wood', -b, 'Fires against the cold'); for (const f of T.id ? T.flows || [] : s.flows) for (const g in f.goods) if (inAge(g, s.age) && f.goods[g]) part(g, f.goods[g], f.why, f.show);
+    part('food', -eaten(s, T), 'Eaten by your people'); for (const w of wants(s, T)) if (w.uses) part(w.good, -w.uses, 'Used by your people'); const b = burnt(s, T); if (b) part('wood', -b, 'Fires against the cold'); for (const f of T.id ? T.flows || [] : s.flows) for (const g in f.goods) if (inAge(g, s.age) && f.goods[g]) part(g, f.goods[g], f.why, f.show);
     const pay = T.places.reduce((n, p) => n + (working(p) ? build(p).upkeep || 0 : 0), 0) * Math.max(.2, 1 + sum(s, 'upkeep')); if (pay && inAge('coin', s.age)) part('coin', -pay, 'Upkeep of buildings');
     for (const g in r) r[g].net = r[g].make - r[g].use; return r;
 });
 // Food over a whole year at the present jobs: winter is long, and a good summer hides it.
 export const yearFood = kept((s, T) => { let sum4 = 0; for (const p of T.places) { const B = build(p), o = output(s, T, p); if (!o.makes.food) continue; const q = B.seasons && T.body === 'earth' ? B.seasons.reduce((a, b) => a + b, 0) / Math.max(.05, B.seasons[season(s)]) : 4; sum4 += o.makes.food * q; } for (const f of T.id ? T.flows || [] : s.flows) sum4 += (f.goods.food || 0) * 4; return sum4 - eaten(s, T) * 4; });
-export const cap = kept((s, T, g) => { let n = 0; for (const p of T.places) if (working(p)) { const st = build(p).stores; if (typeof st === 'number') n += st; else if (st) n += nowGoods(st, s.age)[g] || 0; } return Math.round(n * (1 + sum(s, 'store', `store.${g}`))); });
+export const cap = kept((s, T, g) => { let n = 0; for (const p of T.places) if (working(p)) { const st = storesOf(s, build(p)); if (typeof st === 'number') n += st; else if (st) n += st[g] || 0; } return Math.round(n * (1 + sum(s, 'store', `store.${g}`))); });
 export const homes = kept((s, T) => T.places.reduce((n, p) => n + (working(p) && build(p).homes ? build(p).homes + Math.round(sum(s, 'homes', `homes@${p.kind}`)) : 0), 0));
 // How many people the middle of the town can hold together: a campfire fewer than a palace. (`gathers` of the hearth.)
 export const most = kept((s, T) => Math.round(T.places.reduce((n, p) => Math.max(n, working(p) ? build(p).gathers || 0 : 0), 0) + sum(s, 'gathers')));
 export const total = kept((s, T, key) => T.places.reduce((n, p) => n + (usable(s, p) && build(p)[key] ? build(p)[key] * (build(p).slots ? p.work / slots(s, p) : 1) : 0), sum(s, key)));
 // Ideas a season, with where they come from.
-export const ideas = kept(s => { const parts = []; let raw = 0; for (const T of s.towns) for (const p of T.places) { const i = output(s, T, p).ideas; if (i) { const o = parts.find(q => q.why === build(p).name); o ? o.by += i : parts.push({ why: build(p).name, by: i, show: { kind: p.kind } }); raw += i; } } let sent = 0; for (const f of s.flows) if (f.ideas) { parts.push({ why: f.why, by: f.ideas, show: f.show, sent: true }); sent += f.ideas; } const k = 1 + sum(s, 'ideas'); return { net: raw * k + sent, parts, boosts: list(s, 'ideas') }; });
+export const ideas = kept(s => { const parts = []; let raw = 0; for (const T of s.towns) for (const p of T.places) { const i = output(s, T, p).ideas; if (i) { const o = parts.find(q => q.why === build(p).name); o ? o.by += i : parts.push({ why: build(p).name, by: i, show: { kind: p.kind } }); raw += i; } } if (s.age > 2) for (const T of s.towns) { const i = Math.min(free(T), T.people * .4) * .25; if (i > 0) { parts.push({ why: 'People with time to think', by: i, show: { busy: true } }); raw += i; } } let sent = 0; for (const f of s.flows) if (f.ideas) { parts.push({ why: f.why, by: f.ideas, show: f.show, sent: true }); sent += f.ideas; } const k = 1 + sum(s, 'ideas'); return { net: raw * k + sent, parts, boosts: list(s, 'ideas') }; });
 
 /* ---------- spirits ---------- */
 
 // How people feel, 0 to 100, and every reason for it.
+const USED = [0, 0, .4, .5, .55, .6, .64, .67];
 export const feelings = kept((s, T) => {
     const why = [{ by: 50, why: 'Life goes on' }], add = (by, text) => by && why.push({ by, why: text }); for (const e of list(s, 'spirits')) add(e.by, e.why); for (const p of T.places) if (usable(s, p) && build(p).spirits) add(build(p).spirits * (build(p).slots ? p.work / slots(s, p) : 1) * (build(p).unique ? 1 : 1), build(p).name);
     const seen = {}; for (let i = why.length - 1; i > 0; i--) { const w = why[i]; if (seen[w.why]) { seen[w.why].by += w.by * .5; seen[w.why].n++; why.splice(i, 1); } else seen[w.why] = Object.assign(w, { n: 1 }); }
+    // What was a joy once is nothing special to the grandchildren; and what everybody has, everybody wants.
+    const used = USED[s.age - 1], good = why.reduce((n, w, i) => n + (i && w.by > 0 ? w.by : 0), 0); if (used) add(-good * used, 'People get used to good things'); for (const { good: g, share } of wants(s, T)) add(Math.round(14 * share - 10), share > .7 ? `${GOODS[g].name} for everyone` : `Not enough ${GOODS[g].name.toLowerCase()}`);
     const room = homes(s, T); if (T.people > room) add(-Math.min(30, 6 + (T.people - room) * 3), 'Not enough homes'); if (T.goods.food <= 0) add(-25, 'Hunger'); else if (T.goods.food > eaten(s, T) * 6) add(6, 'Full stores of food'); if (T.cold) add(-14, 'No wood for the fires'); if (T.halt) add(-10, T.halt.feel);
     return why.sort((a, b) => Math.abs(b.by) - Math.abs(a.by));
 });

@@ -8,7 +8,7 @@ import { path } from '../sim/research.js';
 import { attr, block, button, count, deed, each, icon, lower, make, mark, panel, picture, price, show, text, whys } from './dom.js';
 import { doing, doings } from './place.js';
 
-const GROUPS = [['Homes', ['hearth', 'home']], ['Food', ['forage', 'fish', 'hunt', 'farm', 'herds', 'larder', 'harbour']], ['Wood, stone and what is made of them', ['wood', 'stone', 'clay', 'vein', 'metal', 'kiln', 'weave', 'mill', 'saw', 'forge', 'factory', 'machine', 'oil', 'refine', 'chips', 'isotope']], ['Stores and tools', ['store', 'tools']], ['Thinking, health and spirits', ['learn', 'press', 'health', 'faith', 'fun', 'culture', 'park', 'union']], ['Trade and travel', ['market', 'carts', 'port', 'rail', 'air']], ['Power', ['power']], ['Safety', ['watch', 'guard', 'wall']], ['Space', ['launch', 'space', 'pad']], ['Great works', ['wonder']]];
+const GROUPS = [['Homes', ['hearth', 'home']], ['Food', ['forage', 'fish', 'hunt', 'farm', 'herds', 'larder', 'harbour']], ['Wood, stone and what is made of them', ['wood', 'stone', 'clay', 'vein', 'metal', 'kiln', 'weave', 'mill', 'saw', 'forge', 'factory', 'machine', 'powder', 'well', 'oil', 'refine', 'chips', 'isotope', 'ice', 'ore', 'heliumdust', 'craft']], ['Stores and tools', ['store', 'tools']], ['Thinking, health and spirits', ['learn', 'press', 'health', 'faith', 'fun', 'culture', 'park', 'union', 'air', 'airworks', 'council']], ['Trade and travel', ['market', 'carts', 'port', 'rail', 'metro']], ['Power', ['power', 'nuclear']], ['Safety', ['watch', 'guard', 'wall', 'silo']], ['Space', ['launch', 'rockets', 'control', 'dish', 'crew', 'space', 'pad']], ['Great works', ['wonder']]];
 const groupOf = B => GROUPS.find(g => g[1].includes(B.line))?.[0] || 'More';
 
 panel('build', {

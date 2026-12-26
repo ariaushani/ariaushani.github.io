@@ -2,7 +2,7 @@
 import { BUILDS, GOODS, OPENS, TECHS, WRITTEN, goodsOf, nowGoods } from '../data/index.js';
 import { VALUE } from '../data/earth.js';
 import { SEASON, can, kept, season, span, sum } from './core.js';
-import { most, build, cap, elder, fits, leadsTo, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, spirits, feelings, upgradeCost, usable, worth, yearFood } from './town.js';
+import { most, build, cap, elder, fits, leadsTo, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, storesOf, spirits, feelings, upgradeCost, usable, worth, yearFood } from './town.js';
 import { choices, cost, known, path, ready, wait } from './research.js';
 import { goals, turnNeeds } from './story.js';
 import { ask } from './ask.js';
@@ -54,7 +54,7 @@ const workplace = kept((s, T) => {
 export function saveFor(s) { for (const g of goals(s)) { if (g.done) continue; const kind = aimOf(s, stepsOf(s, g).find(x => !x.done)?.show || g.show || {}); if (kind && open(s, kind) && !sites(home(s)).some(p => (p.next || p).kind === kind)) return { kind, cost: costOf(s, kind), goal: g }; } return null; }
 // What gives more room for a good: a store that can be built, or the first one whose turn comes. → kind
 const stores = kept(s => Object.values(BUILDS).filter(b => b.stores && b.line !== 'hearth' && open(s, b.id) && fits(b, home(s)) && newest(s, b.id) === b.id));
-const roomier = (s, g) => { const T = home(s), all = stores(s).filter(b => typeof b.stores === 'number' || nowGoods(b.stores, s.age)[g]), size = b => typeof b.stores === 'number' ? b.stores : nowGoods(b.stores, s.age)[g], free = b => T.places.filter(p => p.kind === b.id).length < limit(s, b.id); return all.sort((a, b) => free(b) - free(a) || size(b) - size(a))[0]?.id; };
+const roomier = (s, g) => { const T = home(s), size = b => { const n = storesOf(s, b); return typeof n === 'number' ? n : n[g] || 0; }, all = stores(s).filter(size), free = b => T.places.filter(p => p.kind === b.id).length < limit(s, b.id); return all.sort((a, b) => free(b) - free(a) || size(b) - size(a))[0]?.id; };
 // The building behind a `show`: the one it names, or for a wonder the one that can be built.
 const aimOf = (s, S) => S.build || S.upgrade || (S.line === 'wonder' ? Object.values(BUILDS).find(b => b.wonder && b.age === s.age && open(s, b.id))?.id : undefined);
 // The three goals always in view: something small now, something for this chapter, and the next age.

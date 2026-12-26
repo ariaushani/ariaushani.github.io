@@ -9,6 +9,10 @@ const MANY = 14, LONG = 420, PI = Math.PI, rnd = Math.random, some = list => lis
 // [model, what to give it, how fast, how long, from which idea or building on]
 const STREET = {
     5: [['motorcar', { v: 0 }, 1.7, .5, 'smallengine'], ['lorry', { v: 0 }, 1.4, .7, 'smallengine'], ['motorcar', { v: 1 }, 1.8, .5, 'smallengine'], ['tram', { v: 0 }, 1.2, .8, 'dynamo'], ['motorcar', { v: 2 }, 1.6, .5, 'smallengine'], ['lorry', { v: 1 }, 1.3, .7, 'smallengine']],
+    7: [['robocab', { v: 0 }, 2.4, .5], ['robotruck', { v: 0 }, 1.8, .75], ['robocab', { v: 1 }, 2.3, .5], ['bus', { v: 0 }, 1.8, .8], ['robocab', { v: 2 }, 2.5, .5], ['robotruck', { v: 1 }, 1.7, .75], ['drone', { v: 0, y: 1.7 }, 2.8, .4], ['robocab', { v: 0 }, 2.4, .5]],
+    8: [['robocab', { v: 1 }, 2.5, .5], ['drone', { v: 1, y: 1.8 }, 3, .4], ['robotruck', { v: 2 }, 1.9, .75], ['robocab', { v: 2 }, 2.5, .5], ['drone', { v: 2, y: 2.3 }, 3.2, .4], ['robocab', { v: 0 }, 2.4, .5]],
+    // On the other worlds: slowly, and all of it on the paths between the domes.
+    far: [['buggy', { crew: 1 }, 1.3, .7], ['haulbot', { v: 0 }, .8, .5], ['cabinrover', {}, 1.0, .95], ['haulbot', { v: 1 }, .8, .5], ['rover', {}, .6, .7], ['haulbot', { v: 2 }, .8, .5]],
     6: [['car', { v: 0 }, 2.3, .5], ['bus', { v: 0 }, 1.6, .8], ['taxi', {}, 2.4, .5], ['car', { v: 1 }, 2.2, .5], ['truck', { v: 0 }, 1.7, 1], ['car', { v: 2 }, 2.5, .5], ['police', {}, 2.4, .5], ['bus', { v: 1 }, 1.6, .8]]
 };
 const SKY = [['airliner', {}, 5, 7.5, 'airport'], ['helicopter', { fly: 1 }, 3, 3.2, 'airbase'], ['biplane', { fly: 1 }, 3.4, 2.4, 'flight']];
@@ -24,8 +28,8 @@ export function createTraffic(solid, { ground, ways }) {
     const enter = c => { c.on = drive(c, c.to); if (c.on) { const q = c.trail[0]; c.x = ways.x[q]; c.z = ways.z[q]; c.turn = heading(c); } };
     const heading = c => { const a = c.trail[Math.floor(c.at)], b = c.trail[Math.min(c.m - 1, Math.floor(c.at) + 3)]; return a === b ? c.turn : Math.atan2(ways.x[b] - ways.x[a], ways.z[b] - ways.z[a]); };
     function plan(s, T, spots) {
-        const known = what => !what || s.tech.done[what] || T.places.some(p => p.kind === what && p.built >= 1), on = T.body === 'earth' && s.age > 4; fleet = on ? (STREET[Math.min(6, s.age)] || []).filter(f => has(f[0]) && known(f[4])) : []; wings = on ? SKY.filter(f => has(f[0]) && known(f[4])) : [];
-        doors = spots.filter(p => !p.wild && !p.site).map(p => p.node); const want = fleet.length && doors.length > 3 ? Math.min(MANY, 2 + Math.floor(T.people / 14)) : 0;
+        const known = what => !what || s.tech.done[what] || T.places.some(p => p.kind === what && p.built >= 1), home = T.body === 'earth', on = home && s.age > 4; fleet = on || !home ? (home ? STREET[s.age] || STREET[6] : STREET.far).filter(f => has(f[0]) && known(f[4])) : []; wings = on ? SKY.filter(f => has(f[0]) && known(f[4])) : [];
+        doors = spots.filter(p => !p.wild && !p.site).map(p => p.node); const want = fleet.length && doors.length > 3 ? home ? Math.min(MANY, 2 + Math.floor(T.people / 14)) : Math.min(5, 1 + Math.floor(T.people / 12)) : 0;
         for (let i = 0; i < want; i++) { const f = fleet[i % fleet.length], c = cars[i] ||= { trail: new Int32Array(LONG), m: 0, at: 0, x: 0, z: 0, turn: 0, to: 0, wait: 0, on: false, go: 0, seed: i * .137 % 1 }, fresh = i >= n; c.lot = lot(f[0], f[1]); c.fast = f[2]; c.long = f[3]; if (fresh) { c.to = some(doors); enter(c); if (c.on) c.at = rnd() * c.m * .8; } else if (c.on) { const from = ways.node(c.x, c.z); if (!drive(c, from)) { c.on = false; c.to = from; } } else c.to = some(doors); } n = want;
     }
     function step(dt, view, now) {
