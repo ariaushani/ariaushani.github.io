@@ -18,7 +18,7 @@ export function apply(s, effects) {
 }
 source(s => s.lasting);
 const NAMES = { spirits: 'spirits', grow: 'growth', ideas: 'ideas', store: 'storage', cost: 'building costs', buildtime: 'building time', strength: 'strength', carriers: 'traders', trust: 'trust', eat: 'food eaten', cold: 'winter fires', winterfood: 'winter food', guard: 'safety', health: 'health', crews: 'building crews' }, POINTS = new Set(['spirits', 'guard', 'health', 'carriers', 'crews', 'trust', 'reach', 'ships', 'homes', 'laws', 'envoys', 'scouts']);
-export const keyName = key => { const [a, b] = key.split(/[.@]/); if (b && BUILDS[b]) return key.startsWith('slots') ? `room to work: ${BUILDS[b].name}` : `${BUILDS[b].name}`; if (b && GOODS[b]) return key.startsWith('store') ? `room for ${GOODS[b].name.toLowerCase()}` : GOODS[b].name.toLowerCase(); return NAMES[key] || KEYNAMES[key] || key; };
+export const keyName = key => { const b = key.split(/[.@]/)[1]; if (b && BUILDS[b]) return key.startsWith('slots') ? `room to work: ${BUILDS[b].name}` : `${BUILDS[b].name}`; if (b && GOODS[b]) return key.startsWith('store') ? `room for ${GOODS[b].name.toLowerCase()}` : GOODS[b].name.toLowerCase(); return NAMES[key] || KEYNAMES[key] || key; };
 export const KEYNAMES = {};     // other parts add names for their own keys
 export const amount = (key, by) => POINTS.has(key) || /^(slots|limit|homes)/.test(key) ? `${by > 0 ? '+' : '−'}${Math.abs(by)}` : `${by > 0 ? '+' : '−'}${Math.round(Math.abs(by) * 100)}%`;
 const span = t => { const n = Math.round(t / YEAR * 2) / 2; return n === 1 ? 'a year' : n === 1.5 ? 'a year and a half' : `${n} years`; };

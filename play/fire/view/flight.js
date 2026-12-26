@@ -20,15 +20,15 @@ import { place as placeOn } from './globe-map.js';
 import { createSky } from './flight-sky.js';
 import { JETS, createFire } from './flight-fire.js';
 import { assemble, ground, hall, station } from './models/rocket.js';
+import { TAU, clamp, mix, smooth, still as quiet } from './maths.js';
 
-const { PI, abs, asin, atan2, cos, exp, floor, hypot, max, min, random, sin, sqrt, tanh } = Math, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), near = (v, to, dt, quick) => v + (to - v) * (1 - exp(-dt * quick));
+const { PI, abs, asin, atan2, cos, exp, floor, hypot, max, min, random, sin, sqrt, tanh } = Math, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), near = (v, to, dt, quick) => v + (to - v) * (1 - exp(-dt * quick));
 const HIGH = 1.1;   // how high the table of the pad is
 // Where on the other worlds they come down (latitude, longitude), how high the Sun stands there, and what shines in the sky.
 const SITES = { moon: [-18, -12, .26, .040], mars: [-9, -48, .42, 0], belt: [18, 30, .30, 0], europa: [-12, 60, .34, .17], jupiter: [0, 0, .4, 0] };
 
 export function createFlightView(px) {
-    const scene = new THREE.Scene(), body = new THREE.Group(), props = new THREE.Group(), room = new THREE.Group(), sky = createSky(px), fire = createFire(px), keep = createKeep(px), U = px.uniforms, calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); scene.add(sky.mesh, props, room, body, fire.group);
-    const quiet = () => view.quiet ?? !!(calm?.matches || globalThis.document?.body?.classList.contains('still'));
+    const scene = new THREE.Scene(), body = new THREE.Group(), props = new THREE.Group(), room = new THREE.Group(), sky = createSky(px), fire = createFire(px), keep = createKeep(px), U = px.uniforms; scene.add(sky.mesh, props, room, body, fire.group);
 
     /* ---------- things that can be tipped over ---------- */
 
@@ -51,7 +51,7 @@ export function createFlightView(px) {
         P = next.pieces.map(p => { const id = `${p.name}${p.i}`, sig = `${p.model.triangles}|${p.h.toFixed(2)}|${p.r.toFixed(2)}`, q = thing(p.model); q.own = true; q.p = p; q.id = id; q.sig = sig; q.state = 0; q.come = 0; q.vx = q.vy = q.vz = q.n = q.b = q.wn = q.wb = q.age = 0; q.life = 60; q.turn = p.name === 'fairing' ? PI / 2 : 0; q.fresh = by.get(id)?.sig !== sig; return q; }); for (const q of was) drop(q);
         c = cGoal = R.tall * .5; top = R.tall; man = clamp(R.k * 2.7, .5, 2.6); /* people are as large as they should be beside this rocket */ return P;
     }
-    const alive = (name, i) => { for (const q of P) if (q.p.name === name && q.state === 0 && (i === undefined || q.p.i === i)) return q; return null; };
+    const alive = name => P.find(q => q.p.name === name && q.state === 0) || null;
     // What is still together, from its lowest to its highest point.
     function measure() { let lo = 1e9, hi = 0; for (const q of P) if (q.state === 0 && ['stage', 'payload', 'fairing', 'booster'].includes(q.p.name)) { lo = min(lo, q.p.y); hi = max(hi, q.p.y + q.p.h); } if (hi <= 0) return; cGoal = (lo + hi) / 2; top = hi - lo; }
     function pose(dt, t) {
@@ -77,10 +77,10 @@ export function createFlightView(px) {
     const herd = px.solid(), distant = px.solid(); delete distant.userData.shade; const things = [], lots = [], folk = []; let set = '';
     const put = (m, x, z, o = {}) => { const q = thing(m, o.to || props); q.X = x; q.Z = z; q.Y = o.y || 0; q.turnTo = o.turn || 0; q.S = o.s || 1; q.kind = o.kind || ''; q.own = !!o.own; if (o.far) { q.mesh.material = distantOf(q); } things.push(q); return q; };
     const distantOf = q => { const m = q.mesh.material; q.shade = m.userData.shade; m.userData.shade = null; return m; };
-    const many = (name, args, list, parent = props) => { const l = new Lot(model(name, args), herd, max(1, list.length)); l.list = list; parent.add(l.mesh); lots.push(l); return l; };
+    const many = (name, args, list) => { const l = new Lot(model(name, args), herd, max(1, list.length)); l.list = list; props.add(l.mesh); lots.push(l); return l; };
     function empty() { for (const q of things) { if (q.shade) { q.mesh.material.userData.shade = q.shade; q.shade = null; } drop(q); } things.length = 0; for (const l of lots) l.dispose(); lots.length = 0; folk.length = 0; set = ''; }
     // seen(X, Y, Z in units from the pad) → where it is drawn (o) and how large
-    const cam = px.cam, target = V3(), W = { x: 0, y: 0, k: 1, gx: 0 }; let D = 60; const groundY = () => -(W.y + HIGH * pad + c * (pad ? 1 : cos(nose.n)) + 0);
+    const cam = px.cam, W = { x: 0, y: 0, k: 1, gx: 0 }; let D = 60; const groundY = () => -(W.y + HIGH * pad + c * (pad ? 1 : cos(nose.n)) + 0);
     let pad = 1; // 1 while the table is under it
     function far(X, Y, Z, o) { const b = px.basis, x = X - W.x - cam.x, y = groundY() + Y - cam.y, z = Z - cam.z, df = x * b.f.x + y * b.f.y + z * b.f.z, d = D + df; if (d < 5) return 0; const k = D / d, sx = (x * b.r.x + y * b.r.y + z * b.r.z) * k, sy = (x * b.u.x + y * b.u.y + z * b.u.z) * k, e = df < 60 ? df : 60 + 36 * (1 - exp((60 - df) / 300)); o.set(cam.x + b.r.x * sx + b.u.x * sy + b.f.x * e, cam.y + b.r.y * sx + b.u.y * sy + b.f.y * e, cam.z + b.r.z * sx + b.u.z * sy + b.f.z * e); return k; }
 
@@ -93,14 +93,14 @@ export function createFlightView(px) {
             put(build(ground.ballTank), 10.5, -4.8, { own: 1 }); put(build(ground.ballTank), 13.4, -6.2, { own: 1, far: 1 }); put(build(ground.waterTower), -16, -14, { own: 1, far: 1 }); put(build(ground.bunker), 17, 9, { own: 1, far: 1, turn: .4 }); put(build(ground.hall), -44, -62, { own: 1, far: 1, turn: .35, s: 1.25 });
             const crowd = [[], [], [], [], []], names = [['man', 0], ['woman', 1], ['child', 2], ['man', 3], ['woman', 4]]; for (let i = 0; i < (px.quality ? 46 : 24); i++) { const a = i * 2.39996, u = (i * .618) % 1; crowd[i % 5].push([(u - .5) * (22 + 7 * man) + sin(a) * .8, 14.6 + ((i % 4) * .85 + cos(a) * .5) * man, PI + sin(a * 3) * .5, man * (i % 5 === 2 ? .8 : 1) * (.94 + .1 * ((i * .37) % 1))]); } names.forEach(([n, v], i) => { const l = many(n, { v, age: s?.age || 7 }, crowd[i]); l.crowd = true; });
             // The own town, far away on the left.
-            const seen = new Map(); for (const p of home?.places || []) if (p.built >= 1 && !seen.has(p.kind) && seen.size < 9 && has(p.kind) && BUILDS[p.kind]?.homes) seen.set(p.kind, 1); if (seen.size < 4) for (const k of ['house', 'cottage', 'townhouse', 'school', 'market', 'temple', 'university', 'factory', 'tower']) if (has(k) && BUILDS[k]) seen.set(k, 1); let i = 0; for (const k of seen.keys()) { const list = []; for (let j = 0; j < 4; j++) { const a = (i * 4 + j) * 2.4, d = 5 + sqrt(i * 4 + j) * 5.2; list.push([-70 + cos(a) * d * 1.5, -150 + sin(a) * d, floor(a) * PI / 2, 1.25]); } const l = new Lot(model(k, { v: i % 3, age: s?.age || 7 }), distant, 4); l.list = list; l.far = true; l.mat = distant; props.add(l.mesh); lots.push(l); i++; } kinds.push(i);
+            const seen = new Map(); for (const p of home?.places || []) if (p.built >= 1 && !seen.has(p.kind) && seen.size < 9 && has(p.kind) && BUILDS[p.kind]?.homes) seen.set(p.kind, 1); if (seen.size < 4) for (const k of ['house', 'townhouse', 'school', 'market', 'temple', 'university', 'factory', 'tower']) if (has(k) && BUILDS[k]) seen.set(k, 1); let i = 0; for (const k of seen.keys()) { const list = []; for (let j = 0; j < 4; j++) { const a = (i * 4 + j) * 2.4, d = 5 + sqrt(i * 4 + j) * 5.2; list.push([-70 + cos(a) * d * 1.5, -150 + sin(a) * d, floor(a) * PI / 2, 1.25]); } const l = new Lot(model(k, { v: i % 3, age: s?.age || 7 }), distant, 4); l.list = list; l.far = true; l.mat = distant; props.add(l.mesh); lots.push(l); i++; } kinds.push(i);
         } else if (name === 'land') {
             const list = { habitat: [[-15, -17, .3, 1], [-21, -24, .8, 1], [16, -34, 0, 1]], growdome: [[-26, -15, 0, 1], [9, -30, 0, 1.1]], solar: [[-10, -27, .2, 1], [-6, -29, .2, 1], [22, -26, .2, 1]], dish: [[25, -38, -.6, 1.2]] }; for (const n in list) if (has(n)) many(n, { v: 0, age: 8 }, list[n].map(([x, z, a, k]) => [x * 1.5, z * 1.5, a, k * man]));
         } else if (name === 'home') { const crowd = [[], [], []]; for (let i = 0; i < 12; i++) crowd[i % 3].push([-4 - (2 + (i % 5) * .7) * man, 1.5 - ((i % 4) * .8 + i * .1) * man, PI / 2, man]); ['man', 'woman', 'child'].forEach((n, i) => { many(n, { v: i, age: s?.age || 7 }, crowd[i]).crowd = true; }); if (has('truck')) many('truck', { v: 0 }, [[-6 - 5.5 * man, -2 * man, PI * .4, man]]); }
     }
     function stand(t, wild) { // puts what belongs to the ground where it is now
         for (const q of things) { const k = far(q.X, q.Y, q.Z, v1); q.mesh.visible = k > .02; q.at.copy(v1); q.look.x = k * q.S; q.place.w = q.kind === 'arm' ? armTurn : q.turnTo; if (q.kind === 'flood' || q.kind === '') q.u.uTint.value.w = U.uNight.value; }
-        for (const l of lots) { l.clear(); let i = 0; for (const [x, z, turn, size] of l.list) { const hop = l.crowd && wild > 0 ? abs(sin(t * 5.2 + x * 3.1 + z)) * .16 * wild : 0, k = far(x, l.far ? 0 : hop, z, v1), seed = (x * 7.3 + z * 3.7) % 1; i++; if (k <= 0) continue; l.add(v1.x, v1.y, v1.z, turn, size * k, 1, abs(seed), l.crowd ? wild > 0 ? -(.05 + (t * 1.6 + seed) % 1) : 0 : 0, team[0], team[1], team[2], U.uNight.value * (l.crowd ? 0 : .9) - (l.crowd ? 2 : 0)); } l.all(); }
+        for (const l of lots) { l.clear(); for (const [x, z, turn, size] of l.list) { const hop = l.crowd && wild > 0 ? abs(sin(t * 5.2 + x * 3.1 + z)) * .16 * wild : 0, k = far(x, l.far ? 0 : hop, z, v1), seed = (x * 7.3 + z * 3.7) % 1; if (k <= 0) continue; l.add(v1.x, v1.y, v1.z, turn, size * k, 1, abs(seed), l.crowd ? wild > 0 ? -(.05 + (t * 1.6 + seed) % 1) : 0 : 0, team[0], team[1], team[2], U.uNight.value * (l.crowd ? 0 : .9) - (l.crowd ? 2 : 0)); } l.all(); }
         for (const f of folk) f.step?.(t);
     }
 
@@ -149,7 +149,7 @@ export function createFlightView(px) {
 
     /* ---------- the flight ---------- */
 
-    const open = { panels: 0, legs: 0, chute: 0, sail: 0 }, shake = { x: 0, y: 0 }, was = { phase: '', stage: 0, boosters: false, fairing: false, body: '', h: 0, way: 0, throttle: 0, id: -1, theta: 0, docked: false }; let F = null, mode = '', design = null, t = 0, clock = 0, yaw = 0, tilt = 0, zoomBy = 1, chuteSize = 3, sway = 0, sway2 = 0, armTurn = 0, fade = 1, boomT = -1, quietEnd = false, lit2 = 0, relit = 0, cheer = 0, since = 0, smokeDue = 0, dustDue = 0, bigDue = 0, sonic = false, flash = 0, homeLat = 40, homeLon = 0, home = [1, 0, 0], landingWay = 0, landed = 0, port = null, walkers = null, vX = 0, vY = 0, speed = 0, hang = 0;
+    const open = { panels: 0, legs: 0, chute: 0, sail: 0 }, shake = { x: 0, y: 0 }, was = { phase: '', stage: 0, boosters: false, fairing: false, body: '', h: 0, way: 0, throttle: 0, id: -1, theta: 0, docked: false }; let F = null, mode = '', design = null, t = 0, clock = 0, yaw = 0, tilt = 0, zoomBy = 1, chuteSize = 3, sway = 0, sway2 = 0, armTurn = 0, fade = 1, boomT = -1, quietEnd = false, lit2 = 0, relit = 0, cheer = 0, smokeDue = 0, dustDue = 0, bigDue = 0, sonic = false, flash = 0, homeLat = 40, homeLon = 0, home = [1, 0, 0], landingWay = 0, landed = 0, port = null, walkers = null, vX = 0, vY = 0, speed = 0, hang = 0;
     const shot = { zoom: 0, pitch: .075, turn: .13, x: 0, y: 0, z: 0, fl: 2.4, w: 0, zoom0: 16, jump: false, at: 0, fresh: true };
     const siteOf = b => SITES[b] || SITES.moon, onGround = () => F.h < 2 && (F.phase === 'landed' || F.phase === 'home' || F.phase === 'lost');
     function arrive(s, id, down) { // the world under us changes
@@ -166,13 +166,13 @@ export function createFlightView(px) {
     const lonely = () => !!F && (alone || stageNow() >= (F.design.stages?.length || 0) && (['entry', 'down', 'dock', 'landed'].includes(F.phase) || F.phase === 'home' && F.h < 5e4) || !F.design.stages?.length);
 
     function begin(s, f) {
-        hallOut(); mode = 'flight'; F = f; design = f.design; alone = false; for (const k of ['panels', 'legs', 'chute', 'sail']) open[k] = 0; boomT = -1; quietEnd = false; landed = 0; cheer = 0; sonic = false; relit = 0; lit2 = 0; flash = 0; since = 0; hang = 0; port && port.mesh && (port.mesh.visible = false); walkers = null; nose.turn = 0; nose.b = 0; roll = dawn = rising = 0; theta = atan2(F.x || 0, F.y || 1); pad = F.phase === 'pad' || F.phase === 'count' || F.phase === 'up' && F.body === 'earth' && F.h < 3e4 ? 1 : 0; fire.clear();
+        hallOut(); mode = 'flight'; F = f; design = f.design; alone = false; for (const k of ['panels', 'legs', 'chute', 'sail']) open[k] = 0; boomT = -1; quietEnd = false; landed = 0; cheer = 0; sonic = false; relit = 0; lit2 = 0; flash = 0; hang = 0; port && port.mesh && (port.mesh.visible = false); walkers = null; nose.turn = 0; nose.b = 0; roll = dawn = rising = 0; theta = atan2(F.x || 0, F.y || 1); pad = F.phase === 'pad' || F.phase === 'count' || F.phase === 'up' && F.body === 'earth' && F.h < 3e4 ? 1 : 0; fire.clear();
         rebuild(design, lonely()); for (const q of P) { q.come = 0; if (q.p.name === 'stage' && !alone && q.p.i < stageNow() || q.p.name === 'stilts' && stageNow() > 0 || q.p.name === 'booster' && !F.boosters || q.p.name === 'fairing' && !F.fairing) q.state = 2; } measure(); c = cGoal;
         landingWay = 0; armTurn = pad && F.phase === 'pad' ? 0 : pad ? 0 : 0; theta0 = 0; arrive(s, F.body, F.phase === 'down' || F.phase === 'entry'); if (pad) { const h = hour(s), a = (h - 6) / 12 * PI; S0.set(cos(a) * .85, sin(a), .46).normalize(); theta0 = 0; } empty(); dress(s, pad ? 'pad' : F.near && (F.phase === 'down' || F.phase === 'landed') ? 'land' : ''); cut(); fade = pad ? .3 : 0; shot.w = pad ? 0 : 1; shot.at = pad; remember(); exposure = pad ? mix(1, .62, smooth(-.16, .22, S0.y)) : .74;
     }
     function remember() { was.phase = F.phase; was.stage = stageNow(); was.boosters = F.boosters; was.fairing = F.fairing; was.body = F.body; was.h = F.h; was.way = F.way; was.throttle = F.throttle; was.theta = theta; was.id = F.id; was.docked = !!F.docked; }
 
-    const ringPuff = (y, r, n, v, grey, life, heat = 0) => { const cn = cos(nose.n), sn = sin(nose.n); fire.tied = 0; for (let i = 0; i < n; i++) { const a = i / n * TAU + random() * .4, x = cos(a) * r, z = sin(a) * r, X = cn * x + sn * (y - c), Y = -sn * x + cn * (y - c); fire.puff(X, Y, z, cn * cos(a) * v, -sn * cos(a) * v, sin(a) * v, r * .5, v * .5, life * (.7 + random() * .6), grey, heat, 1.2, 0); } };
+    const ringPuff = (y, r, n, v, grey, life) => { const cn = cos(nose.n), sn = sin(nose.n); fire.tied = 0; for (let i = 0; i < n; i++) { const a = i / n * TAU + random() * .4, x = cos(a) * r, z = sin(a) * r, X = cn * x + sn * (y - c), Y = -sn * x + cn * (y - c); fire.puff(X, Y, z, cn * cos(a) * v, -sn * cos(a) * v, sin(a) * v, r * .5, v * .5, life * (.7 + random() * .6), grey, 0, 1.2, 0); } };
     function part() { // stages that fall away
         const air = F.air; for (const q of P) { if (q.state || q.p.name !== 'stage' || q.p.i >= stageNow()) continue; const back = -(1.7 + random() * .5); push(q, back, 0, 0, (random() - .5) * .16, .22 * (random() < .5 ? 1 : -1), 16); q.vy -= air * 2; const y = q.p.y + q.p.h; ringPuff(y, q.p.r, 14, 2.4, .75, .9); for (let i = 0; i < 18; i++) { const a = random() * TAU; where(q, cos(a) * q.p.r, q.p.h, sin(a) * q.p.r, v2); fire.spark(v2.x, v2.y, v2.z, cos(a) * 3 * random(), (random() - .5) * 2, sin(a) * 3 * random(), .5 + random() * .6, .045, 2.2, 1.6, .8, 0); } const st = q.p.i === 0 && alive('stilts'); if (st) { push(st, back, 0, 0, q.wn, q.wb, 16); st.x = q.x; st.y = q.y; st.vx = q.vx; st.vy = q.vy; st.state = 2; } }
         relit = .85; lit2 = 1; measure();
@@ -213,7 +213,7 @@ export function createFlightView(px) {
     }
 
     function flightFrame(dt, s) {
-        const k = R.k, still = quiet(); since += dt; if (F.over?.ok && F.phase === 'orbit' && !still) roll = (roll + dt * mix(.32, .035, rising)) % TAU; theta = atan2(F.x || 0, F.y || 1) + roll; // we made it: let the world go by until the Sun comes up
+        const k = R.k, still = quiet(); if (F.over?.ok && F.phase === 'orbit' && !still) roll = (roll + dt * mix(.32, .035, rising)) % TAU; theta = atan2(F.x || 0, F.y || 1) + roll; // we made it: let the world go by until the Sun comes up
         if (F.body !== was.body) { pad = 0; dress(s, ''); rebuildFor(s); arrive(s, F.body, F.phase === 'down' || F.phase === 'entry'); cut(); was.h = F.h; was.way = F.way; }
         if (F.phase !== was.phase) {
             if ((F.phase === 'down' || F.phase === 'entry') && was.phase !== 'entry') { pad = 0; dress(s, F.phase === 'down' && F.near ? 'land' : ''); rebuildFor(s); arrive(s, F.body, true); cut(); was.h = F.h; was.way = F.way; } else if (F.phase === 'down') { const v = F.site?.way; if (v !== undefined) landingWay = v; if (F.near) dress(s, 'land'); rebuildFor(s); shot.jump = true; for (let i = 0; i < 30; i++) { const a = random() * TAU; fire.tied = 0; fire.puff(cos(a), -1, sin(a), cos(a) * 5, -2, sin(a) * 5, .4, 1, 1.2, .8, .4, 1, 0); } }

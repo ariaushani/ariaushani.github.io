@@ -12,7 +12,7 @@ import * as K from '../kit.js';
 import { banner, palm } from './age2.js';
 import { flames } from './age1.js';
 import { S, loft, models as nature, wheel } from './nature.js';
-const { FLAG, SPIN, SWAY } = K, SLOW = K.SLOW ?? K.SPIN, TURN = K.TURN ?? K.STILL;
+const { FLAG, SPIN, SWAY } = K, SLOW = K.SLOW ?? K.SPIN;
 
 export const by = (a, b = 0) => { const q = Math.sin(a * 91.7 + b * 47.3 + 1.7) * 9301.5; return q - Math.floor(q); };
 export const TEAM = ['white', 'plain', { team: 1 }], CLOTH = ['white', 'plain', { team: 1, thin: 1 }], SHINE = ['lamp', 'plain', { glow: .9 }];
@@ -394,17 +394,13 @@ export const models = {
         // the garden
         for (const s of [-1, 1]) { g.box(s * 1.04, .06, 1.52, 1.3, .04, .62, ['leaf3', 'leaves']); for (const [x, c] of [[.68, 'berry'], [1.04, 'flower'], [1.4, 'pink']]) g.box(s * x, .1, 1.62, .26, .05, .3, [c, 'leaves']); tree(g, s * 1.74, 1.3, .7, .24, s + 3, .06); g.at(0, .06, 0, 0, 1, g => palm(g, s * 1.68, .2, .8, .34)); statue(g, s * .5, 1.3, .3, .06); } basin(g, 0, 1.62, .26, .06); g.at(0, .06, 0, 0, 1, g => { for (const s of [-1, 1]) gaslamp(g, s * .34, 1.84, .72); }); g.spot('lamp', 0, .9, 1.3, { r: 5 }); g.spot('lamp', 0, 1.6, .5, { r: 4 }); g.spot('door', 0, 0, 1.95);
     },
-    rails(g) { track(g, 0, 0, 1, 'z', 0); },
     railtrack(g) { g.box(0, -.3, 0, .74, .31, 1.02, ['ash', 'rubble']); track(g, 0, 0, 1.02, 'z', 0, .56); },
     trestle(g) { g.box(0, -.06, 0, .7, .08, 1.02, ['wood', 'planks']); track(g, 0, 0, 1.02, 'z', 0, .56); for (const q of [-1, 1]) g.box(q * .28, -1.4, 0, .1, 1.36, .12, ['wood', 'planks']); },
     locomotive(g) { engine(g, .25); },
     railcar(g, a) { railcar(g, 0, a); },
-    steamtrain(g, { load: good, cars = 2, seats = !good, v = 1 }) { let z = (2.02 + cars * 1.12) / 2 - .78; engine(g, z); z -= 1.82; for (let i = 0; i < cars; i++, z -= 1.12) railcar(g, z, { load: good, seats, v }); },
     tram(g, { v = 0 }) { pairs(g, .16, [-.26, .26], .09, { n: 6 }); g.box(0, .12, 0, .38, .07, 1.3, 'ink'); g.box(0, .19, 0, .46, .24, 1.24, v === 1 ? RED : v === 2 ? LOCO : TEAM); g.box(0, .43, 0, .44, .26, 1.2, CREAM); sidelights(g, .22, .47, 0, 1.08, .18, 6, 3 + v, { skin: CREAM[0] }); for (const s of [0, 2]) pane(g, wall(0, 0, .44, 1.2, s), 0, .47, .36, .18, 9 + s + v, { cols: 2, skin: CREAM[0], out: .012 }); g.box(0, .69, 0, .52, .06, 1.42, 'ash'); g.box(0, .75, 0, .26, .06, .9, 'bone'); g.beam([0, .8, -.1], [0, 1.24, -.62], .03, 'ink'); g.box(0, .27, .635, .08, .08, .03, SHINE); g.box(0, .75, .56, .24, .12, .03, 'ink'); },
     motorcar(g, { v = 0 }) { AUTO(g, v); },
     lorry(g, { v = 0, load: good }) { LORRY(g, { v, good }); },
-    tractor(g) { tractor(g); },
-    steamship(g, { v = 0 }) { steamer(g, v); },
     ship5(g, { v = 0 }) { steamer(g, v % 3); },
     ironclad(g) {
         const c = [[104, 112, 122], 'panels'], d = [[128, 136, 144], 'panels'], turret = (z, s, k = 1, y = .42) => { g.tube(0, y, z, .24 * k, .16 * k, d, { sides: 10 }); for (const x of [-.07, .07]) g.beam([x * k, y + .1 * k, z + s * .16 * k], [x * k, y + .14 * k, z + s * .62 * k], .05 * k, 'gun'); }; hull(g, [[-1.7, .22, .42, .12], [-1.2, .4, .38, .28], [-.4, .48, .36, .4], [.6, .46, .38, .36], [1.3, .26, .46, .16], [1.72, .04, .5, .1]], c, { edge: 'ash', belt: 'rust' });

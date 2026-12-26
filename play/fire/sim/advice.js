@@ -2,7 +2,7 @@
 import { BUILDS, GOODS, OPENS, TECHS, goodsOf, nowGoods, AGES } from '../data/index.js';
 import { VALUE } from '../data/earth.js';
 import { SEASON, can, kept, season, span, sum } from './core.js';
-import { most, build, cap, elder, fits, leadsTo, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, storesOf, spirits, feelings, upgradeCost, usable, worth, yearFood, older, winterWood } from './town.js';
+import { most, build, cap, elder, fits, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, storesOf, spirits, feelings, upgradeCost, usable, worth, yearFood, older, winterWood } from './town.js';
 import { choices, cost, known, path, ready, wait } from './research.js';
 import { goals, turnNeeds } from './story.js';
 import { ask } from './ask.js';

@@ -95,7 +95,7 @@ const LOADS = {
 // Wings of glass that unfold: [half the width of one wing, height, how high up, pairs], in the measures of the load.
 const WINGS = { eyes: [1.3, .62, .7, 1], relay: [1.7, .5, .62, 1], mapper: [1.2, .8, .8, 1], capsule: [.95, .34, .28, 1], hull: [1.9, .7, 1.15, 1], lab: [2.0, .7, .9, 1], telescope: [1.5, 1.1, 1.0, 1], shade: [0, 0, 0, 0], beltprobe: [2.0, .6, .6, 1], marsship: [1.7, .7, 1.2, 1], tug: [1.4, .5, .6, 1], guests: [.9, .4, .25, 1], diver: [.9, .4, .6, 1] };
 const LEGS = { hub: [.55, .8, 1.05], cargo: [.5, .55, .85], moonship: [.55, .9, 1.05], marsship: [.44, .5, .78], rover: [0] };
-export const looks = Object.keys(LOADS), SAME = { marshub: 'hub', marscargo: 'cargo', farhub: 'hub', farcargo: 'cargo' }, lookOf = id => { const n = id.replace(/^p_/, ''); return SAME[n] || n; };
+export const SAME = { marshub: 'hub', marscargo: 'cargo', farhub: 'hub', farcargo: 'cargo' }, lookOf = id => { const n = id.replace(/^p_/, ''); return SAME[n] || n; };
 const BROAD = { hub: .74, moonship: .64, cargo: .62, rover: .56, moonprobe: .5, diver: .5, tour: .75, relay: .62, beltprobe: .5, tug: .7 }, fit = (look, d, h, open) => open ? h / (LOADS[look] || LOADS.eyes).tall : min(h / (LOADS[look] || LOADS.eyes).tall, d / 2 / (BROAD[look] || .5));
 function load(g, look, s) { g.at(0, 0, 0, 0, s, (LOADS[look] || LOADS.eyes).on); }
 export const bare = new Set(['capsule', 'ark', 'guests', 'marsship']);

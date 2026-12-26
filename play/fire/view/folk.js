@@ -6,7 +6,7 @@
 //   f.step(dt, view, speed, now)    once a picture        f.cheer(x, z, r) people near look up and clap        f.come(n) the next n newcomers walk in from outside
 import * as THREE from '../lib/three.js';
 import { N } from '../sim/land.js';
-import { Lot, has, model } from './stock.js';
+import { Lot, has, lotsOf, model } from './stock.js';
 import { DYES, WORK_TOOL } from './models/folk.js';
 import { M } from './ways.js';
 
@@ -63,7 +63,7 @@ export function createFolk(px, solid, { ground, ways }) {
     /* ---------- animals ---------- */
 
     const BEASTS = 40, bx = new Float32Array(BEASTS), bz = new Float32Array(BEASTS), bd = new Float32Array(BEASTS), bt = new Float32Array(BEASTS), bp = new Float32Array(BEASTS), hx = new Float32Array(BEASTS), hz = new Float32Array(BEASTS), hr = new Float32Array(BEASTS), tx = new Float32Array(BEASTS), tz = new Float32Array(BEASTS), going = new Uint8Array(BEASTS), kind = new Array(BEASTS).fill(null), beast = new Map(); let b = 0;
-    const lotFor = (who, args) => { const key = who + JSON.stringify(args); let l = beast.get(key); if (!l) { l = new Lot(model(who, args), solid, 8); beast.set(key, l); group.add(l.mesh); } return l; };
+    const lotFor = lotsOf(group, solid, beast, 8);
     function add(who, v, cx, cz, r, calm = 1) { if (b >= BEASTS) return; const a = hash(b, 31) * 6.283, d = Math.sqrt(hash(b, 32)) * r; hx[b] = cx; hz[b] = cz; hr[b] = r; bx[b] = tx[b] = cx + Math.cos(a) * d; bz[b] = tz[b] = cz + Math.sin(a) * d; bd[b] = hash(b, 33) * 6.283; bt[b] = hash(b, 34) * 9; going[b] = 0; kind[b] = { walk: lotFor(who, { v }), graze: ['deer', 'sheep', 'goat', 'cattle', 'horse', 'donkey'].includes(who) ? lotFor(who, { v, graze: 1 }) : null, calm, fast: who === 'chicken' ? .5 : who === 'dog' ? 1.5 : .7, swim: who === 'duck' }; b++; }
     function herds(s, T, list) {
         b = 0; if (T.body !== 'earth') return; if (!has('deer')) return; for (const p of list) if (p.kind === 'herd') for (let k = 0; k < (p.work > 2 ? 4 : 6); k++) add('deer', k === 0 ? 0 : k % 3 === 2 ? 2 : 1, p.x, p.z, 3.1); add('dog', 0, fire[0], fire[1], 5, .5); if (n > 10) add('dog', 1, fire[0], fire[1], 7, .5);
@@ -128,7 +128,6 @@ export function createFolk(px, solid, { ground, ways }) {
     }
     const f = {
         group, plan, step, onback: null, get count() { return n; }, colour(r, g, b) { own[0] = r; own[1] = g; own[2] = b; }, come(k) { coming += k; }, cheer(cx, cz, r) { for (let i = 0; i < n; i++) if (Math.hypot(x[i] - cx, z[i] - cz) < r && state[i] !== HID && state[i] !== WALK) glad[i] = 1.8 + rnd(); },
-        trips: () => Array.from({ length: trips }, (_, t) => ({ sea: team[t].sea, phase: phaseT[t], at: where[t], long: tl[t], p: [...along(t, where[t])] })), debug: () => Array.from({ length: n }, (_, i) => ({ x: x[i], z: z[i], state: state[i], body: body[i], job: job[i]?.kind, home: home[i]?.kind, goal: goal[i]?.kind })), // for tests
         reset() { first = true; n = 0; tripKey = ''; }, dispose() { for (const l of [...lots.values(), ...beast.values()]) l.dispose(); lots.clear(); beast.clear(); }
     };
     return f;

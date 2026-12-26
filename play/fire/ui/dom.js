@@ -4,7 +4,7 @@
 // A panel:   panel('trade', { title, icon, says, size, view, open(box, app, show) → { refresh(s), follow(show), tap(what), back(), close() } })
 // The setters remember what they wrote and touch the page only when something is different, so `refresh` may run four times a second.
 import { span } from '../sim/core.js';
-import { BUILDS, GOODS, TECHS } from '../data/index.js';
+import { BUILDS, GOODS } from '../data/index.js';
 import { goodIcon, icon } from './icons.js';
 export { goodIcon, icon, span };
 
@@ -46,7 +46,7 @@ export const share = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.round(Math.
 export const count = (n, one, many = `${one}s`) => `${EN.format(n)} ${n === 1 ? one : many}`;
 export const lower = s => s && !/^[A-Z][A-Z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s || '';
 export const upper = s => s ? s[0].toUpperCase() + s.slice(1) : '';
-export const listed = all => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+export { listed } from '../sim/core.js';
 export const soon = seconds => seconds === null || seconds === undefined || seconds === Infinity || seconds > 86400 ? '' : `in about ${span(seconds)}`;
 
 /* ---------- panels ---------- */
@@ -97,4 +97,3 @@ export function price(app) {
 export function switcher(all, pick, label = 'View') { const el = make('div', 'switch'), by = {}; el.setAttribute('role', 'group'); el.setAttribute('aria-label', label); for (const [id, name] of all) el.append(by[id] = button('', name, () => { set(id); pick(id); })); const set = id => { for (const k in by) attr(by[k], 'aria-pressed', String(k === id)); }; set(all[0][0]); return { el, set }; }
 // On or off: const t = toggle('Steward', on => …); t.set(true)
 export function toggle(label, change, says) { const box = document.createElement('input'), el = make('label', 'toggle', make('span', '', make('b', '', label), says && make('small', '', says)), box, make('i')); box.type = 'checkbox'; box.setAttribute('role', 'switch'); box.addEventListener('change', () => change(box.checked)); return { el, box, set(on) { if (box.checked !== !!on) box.checked = !!on; } }; }
-export const techName = id => TECHS[id]?.name || id, buildName = id => BUILDS[id]?.name || id, goodName = g => GOODS[g]?.name || g;

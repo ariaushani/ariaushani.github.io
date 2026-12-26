@@ -1,7 +1,7 @@
 // The panels about the town itself: a place, a good, the people, their spirits, and who works where (which is also the way to play without the picture).
 import { BUILDS, GOODS, OPENS, TECHS } from '../data/index.js';
-import { SEASONS, clamp, list, season, span, sum, winter } from '../sim/core.js';
-import { becomes, build, buildTime, cap, crews, eaten, burnt, feelings, free, growth, homes, most, newest, open as openKind, output, place, rates, sites, slots, spirits, storesOf, upgradeCost, usable, wants, working, yearFood, winterWood } from '../sim/town.js';
+import { SEASONS, clamp, list, span, sum } from '../sim/core.js';
+import { becomes, build, buildTime, cap, crews, eaten, feelings, free, growth, homes, most, newest, open as openKind, output, place, rates, sites, slots, spirits, storesOf, upgradeCost, usable, wants, working, yearFood, winterWood } from '../sim/town.js';
 import { moreOf, saveFor } from '../sim/advice.js';
 import { known } from '../sim/research.js';
 import { opened } from '../sim/story.js';

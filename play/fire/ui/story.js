@@ -1,12 +1,10 @@
 // The thread of the game on the page: all goals, things that happen and their answers, the scenes between chapters and ages, and the turn to a new age.
-import { AGES, BUILDS, ENDINGS, GOODS, LEANINGS, goodsOf, inAge } from '../data/index.js';
-import { year } from '../sim/core.js';
-import { headcount, home } from '../sim/town.js';
+import { AGES, ENDINGS, GOODS, LEANINGS, goodsOf, inAge } from '../data/index.js';
 import { answers, chapter, chapters, showing, traditions, turnNeeds } from '../sim/story.js';
 import { compass, howTo, stepsOf } from '../sim/advice.js';
-import { UNITS } from '../data/units.js';
+import { troops } from '../data/units.js';
 import { plain, told } from './plain.js';
-import { add, block, button, count, deed, each, goodIcon, icon, lower, make, mark, meter, num, panel, refill, show, soon, text, uid } from './dom.js';
+import { add, block, button, deed, each, goodIcon, icon, lower, make, mark, meter, num, panel, refill, show, soon, text, uid } from './dom.js';
 
 /* ---------- all goals on one page ---------- */
 
@@ -31,7 +29,7 @@ panel('story', {
 function stage(cls, title, fill, { aside = null, esc = null } = {}) {
     const d = make('dialog', cls), h = make('h2', '', title), close = () => { if (d.open) d.close(); d.remove(); const at = document.activeElement; if (!at || at === document.body) ['.goal .btn', '#picture'].map(q => document.querySelector(q)).find(e => e?.offsetWidth)?.focus({ preventScroll: true }); }; h.id = uid('scene'); h.tabIndex = -1; d.setAttribute('aria-labelledby', h.id); fill(d, h, close); const born = performance.now(); d.addEventListener('click', e => { if (e.detail && performance.now() - born < 400) { e.preventDefault(); e.stopPropagation(); } }, true); /* a tap that was meant for what lay here before */ d.addEventListener('cancel', e => { e.preventDefault(); esc?.(close); }); d.addEventListener('aside', () => { close(); aside?.(); }); document.body.append(d); d.showModal(); h.focus({ preventScroll: true }); d.scrollTop = 0; d.style.setProperty('--from', `${Math.round(d.firstElementChild.getBoundingClientRect().top)}px`); return { d, close };
 }
-const signs = (all, age, cls = 'tells') => all.length ? make('ul', cls, ...all.map(t => make('li', t.good === true ? 'good' : t.good === false ? 'bad' : '', told(t, age)))) : null;
+const signs = (all, age) => all.length ? make('ul', 'tells', ...all.map(t => make('li', t.good === true ? 'good' : t.good === false ? 'bad' : '', told(t, age)))) : null;
 const odds = p => p >= .85 ? 'Almost certain to go well' : p >= .65 ? 'Will probably go well' : p >= .45 ? 'Could go either way' : p >= .25 ? 'Will probably go wrong' : 'Will almost certainly go wrong';
 
 // Something happens, and wants an answer. Time stands still. One can look round the town first: later(stuck) is called then, and `stuck` lets time run on when no answer is possible yet.
@@ -65,7 +63,7 @@ export function beginScene(app) { const s = app.s; stage('age', AGES[0].era || A
 
 // The first look at a new age.
 export function ageScene(app, n) {
-    const s = app.s, A = AGES[n.age - 1], from = n.age - 1, gone = Object.keys(GOODS).filter(g => GOODS[g].ages[1] === from && GOODS[g].into && (n.old?.[g] || 0) >= 1), fresh = goodsOf(n.age).filter(g => !inAge(g, from));
+    const A = AGES[n.age - 1], from = n.age - 1, gone = Object.keys(GOODS).filter(g => GOODS[g].ages[1] === from && GOODS[g].into && (n.old?.[g] || 0) >= 1), fresh = goodsOf(n.age).filter(g => !inAge(g, from));
     stage('age', A.name, (d, h, close) => { add(d, make('p', 'over', `Age ${n.age} of 8${A.era ? `. ${A.era}` : ''}`), h, make('p', 'says', A.dawn), fresh.length || gone.length ? make('ul', 'opens', ...(n.age === 3 ? [opening('wants')] : []), ...fresh.map(g => make('li', '', goodIcon(g), make('span', 'words', make('b', '', `New: ${lower(GOODS[g].name)}`), make('small', '', GOODS[g].says)))), ...gone.map(g => make('li', '', goodIcon(GOODS[g].into[0]), make('span', 'words', make('b', '', `${GOODS[g].name} ${/s$/.test(GOODS[g].name) ? 'are' : 'is'} now counted as ${lower(GOODS[GOODS[g].into[0]].name)}`), make('small', '', GOODS[g].into[1] === 1 ? `You keep all ${num(Math.floor(n.old[g]))}.` : `Your ${num(Math.floor(n.old[g]))} became ${num(Math.floor(n.old[g] * GOODS[g].into[1]))}.`))))) : null, make('p', 'muted', 'What you built still stands. Much of it can now become something better.'), make('div', 'keys', button('btn', 'Go on', close))); }, { esc: close => close() });
 }
 
@@ -87,7 +85,7 @@ export function endingScene(app, n) {
 
 // A battle that has already been decided: watch it, or go straight to how it ended.
 export function battleScene(app, b) {
-    const [us, them] = b.sides || [], side = x => x && make('li', '', make('span', 'words', make('b', '', x.name), make('small', '', (x.units || []).map(u => `${num(u.n)} ${lower(UNITS[u.kind]?.name || u.name || u.role || '')}`).join(', '))));
+    const [us, them] = b.sides || [], side = x => x && make('li', '', make('span', 'words', make('b', '', x.name), make('small', '', troops(x.units))));
     const end = () => stage('battle', b.win === 0 ? 'You won' : 'You lost', (d, h, close) => { add(d, make('p', 'over', b.name), h, b.after?.length ? make('ul', 'plain', ...b.after.map(x => make('li', '', typeof x === 'string' ? x : x.text))) : null, make('div', 'keys', button('btn', 'Go on', close))); }, { esc: close => close() });
     stage('battle', b.name || 'A battle', (d, h, close) => {
         add(d, make('p', 'over', { raid: 'Raiders are here', siege: 'A siege', field: 'A battle' }[b.kind] || 'A battle'), h, make('ul', 'list', side(us), side(them)), make('div', 'keys', button('btn', 'Watch it', async () => { close(); await app.play('battle', { battle: b }); end(); }), button('btn quiet', 'See how it ended', () => { close(); end(); })));

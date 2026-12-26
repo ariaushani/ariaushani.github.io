@@ -5,7 +5,6 @@ import { LEGS, MISSIONS } from '../data/missions.js';
 import { PARTS } from '../data/parts.js';
 import * as S from '../sim/space.js';
 import { costOfDesign, verdict } from '../sim/design.js';
-import { windowOf } from '../sim/sky.js';
 import { homes, most, rates } from '../sim/town.js';
 import { attr, block, button, count, deed, each, fact, facts, goodIcon, icon, listed, lower, make, mark, meter, num, panel, price, refill, show, signed, span, text, toggle, whys, reasons } from './dom.js';
 import { landShip, practise, takeOff } from './cockpit.js';

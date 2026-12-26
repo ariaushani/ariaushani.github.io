@@ -5,7 +5,7 @@
 //   r.near(x, z) → true where the track lies (no tree and no cottage there)        r.step(dt, view, now)        r.clear()  r.dispose()
 import * as THREE from '../lib/three.js';
 import { KIND, N } from '../sim/land.js';
-import { Lot, has, model } from './stock.js';
+import { has, lotsOf } from './stock.js';
 import { OUT } from './ground.js';
 
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]], FAR = OUT - 4, STOP = 11, AWAY = 26, TOP = 4.6;
@@ -17,8 +17,8 @@ const TRAINS = {
 };
 
 export function createRails(solid, { ground, fx }) {
-    const group = new THREE.Group(), lots = new Map(); let line = null, train = [], long = 0, at = 0, go = 0, wait = 0, trip = 0, sets = [], puff = 0;
-    const lot = (name, args, room = 6) => { const key = name + JSON.stringify(args); let l = lots.get(key); if (!l) { l = new Lot(model(name, args), solid, room); lots.set(key, l); group.add(l.mesh); } return l; };
+    const group = new THREE.Group(), lots = new Map(); let line = null, train = [], at = 0, go = 0, wait = 0, trip = 0, sets = [], puff = 0;
+    const lot = lotsOf(group, solid, lots, 6);
     // The straight way out that meets no house. Water costs something, so it is crossed only where it must be.
     function seek(q, others, L) {
         let best = null, least = 60; for (const [dx, dz] of DIRS) for (const side of [0, -1, 1, -2, 2]) {
@@ -30,10 +30,10 @@ export function createRails(solid, { ground, fx }) {
     function plan(s, T, stations, others, L) {
         for (const l of lots.values()) l.clear(); sets = TRAINS[Math.min(7, s.age)] || []; const was = line; line = null; if (T.body !== 'earth' || s.age < 5 || !stations.length || !has('railtrack')) return;
         for (const q of stations) { line = seek(q, others.filter(o => o !== q), L); if (line) break; } if (!line) return; if (!was || was.x !== line.x || was.z !== line.z || was.a !== line.a) { at = line.len + 9; go = 0; wait = 5; }
-        for (let i = 0; i < line.len; i++) { const x = line.x + line.dx * (i + .5), z = line.z + line.dz * (i + .5), y = ground.y(x, z), over = ground.wet(x, z) || y < .02; lot(over ? 'trestle' : 'railtrack', {}, 48).add(x, over ? .1 : y + .03, z, line.a, 1, 1, i * .37 % 1, 0, 1, 1, 1, 0); }
+        for (let i = 0; i < line.len; i++) { const x = line.x + line.dx * (i + .5), z = line.z + line.dz * (i + .5), y = ground.y(x, z), over = ground.wet(x, z) || y < .02; lot(over ? 'trestle' : 'railtrack', {}, lots, 48).add(x, over ? .1 : y + .03, z, line.a, 1, 1, i * .37 % 1, 0, 1, 1, 1, 0); }
     }
     const height = d => { const x = line.x + line.dx * d, z = line.z + line.dz * d; return Math.max(.1, ground.y(x, z) + .03); };
-    const make = () => { train = sets[trip++ % sets.length] || []; long = train.reduce((n, c) => n + c[2], 0); };
+    const make = () => { train = sets[trip++ % sets.length] || []; };
     function step(dt, view, now) {
         for (const [k, l] of lots) if (!k.startsWith('railtrack') && !k.startsWith('trestle')) l.clear(); if (!line || !sets.length) return; if (!train.length) make();
         // `at` is where its nose stands, counted from the station; it runs towards 0, waits, and runs back out again.

@@ -14,7 +14,7 @@
 import { BUILDS, EVENTS, GOODS, LAWS, OPENS, TECHS, goodsOf, inAge } from '../data/index.js';
 import { CRAFTS, FINDS, FOCUS, GROUND, GROWTH, LAND, LANDS, LEVELS, SEA, SHARE, STARTS, STREAMS, VALUE, WARMTH, findGives, nextUse } from '../data/earth.js';
 import { SEASON, YEAR, can, clamp, command, everySecond, kept, lasting, list, listed, news, plural, remember, setFlows, source, span, sum, touch, act } from './core.js';
-import { build, cap, home, homes, join, lack, leadsTo, leastPeople, leave, newest, open, working, worth, older } from './town.js';
+import { build, cap, home, homes, join, lack, leastPeople, leave, newest, open, working, worth, older } from './town.js';
 import { KEYNAMES, acts, goals, happen, turning } from './story.js';
 import { questions } from './ask.js';
 import { advisers, clashes, guides } from './advice.js';
@@ -40,7 +40,9 @@ export function footPath(a, b) { const m = footFrom(b), out = [a]; if (!m.has(a)
 export const ports = id => { const l = LAND[id], out = l.sea.map(s => [s, 0]); for (const r of l.stream) if (!out.some(([s]) => s === STREAMS[r].sea)) out.push([STREAMS[r].sea, 1]); return out; };
 const seaSteps = new Map(); function seaFrom(a, ocean) { const key = `${a}|${ocean ? 1 : 0}`; let m = seaSteps.get(key); if (!m) { m = new Map([[a, [0, null]]]); const go = [a]; for (let i = 0; i < go.length; i++) for (const b of SEA[go[i]].near) if (!m.has(b) && (ocean || !SEA[b].open)) { m.set(b, [m.get(go[i])[0] + 1, go[i]]); go.push(b); } seaSteps.set(key, m); } return m; }
 // The way by ship: { steps, seas } or null. The same sea is one step, every further sea one more, a river at either end one more.
-export function voyage(s, a, b) { let best = null; const ocean = !!s.flags.ocean, to = ports(b); for (const [p, up] of ports(a)) { if (SEA[p].open && !ocean) continue; const m = seaFrom(p, ocean); for (const [q, up2] of to) { const h = m.get(q); if (!h) continue; const n = 1 + h[0] + up + up2; if (!best || n < best.steps) { const seas = [q]; let at = q; while (m.get(at)[1]) seas.unshift(at = m.get(at)[1]); best = { steps: n, seas }; } } } return best; }
+const voyages = new Map();
+export function voyage(s, a, b) { const ocean = !!s.flags.ocean, key = `${a}|${b}|${ocean ? 1 : 0}`; let v = voyages.get(key); if (v === undefined) voyages.set(key, v = sail(a, b, ocean)); return v; }
+function sail(a, b, ocean) { let best = null; const to = ports(b); for (const [p, up] of ports(a)) { if (SEA[p].open && !ocean) continue; const m = seaFrom(p, ocean); for (const [q, up2] of to) { const h = m.get(q); if (!h) continue; const n = 1 + h[0] + up + up2; if (!best || n < best.steps) { const seas = [q]; let at = q; while (m.get(at)[1]) seas.unshift(at = m.get(at)[1]); best = { steps: n, seas }; } } } return best; }
 
 export const homeLand = s => s.world.home, myLands = s => [s.world.home, ...Object.keys(s.world.held)], ownerOf = (s, id) => s.world.owner[id] || null, freeLand = (s, id) => !s.world.owner[id] && !s.world.going.some(g => g.to === id);
 // From which of our lands a land is nearest on foot, and how far.
@@ -74,7 +76,7 @@ const learnFirst = (s, B, by, out) => { const id = (OPENS[B.id] || []).find(i =>
 
 const REACH = [2, 2, 3, 4, 6, 9, 14, 20];
 source(s => s.world ? [{ key: 'reach', by: REACH[s.age - 1], why: ['What your people know of the paths', 'What your people know of the paths', 'Old roads', 'Good maps', 'Rails and telegraph', 'Engines and radio', 'Satellites', 'Satellites'][s.age - 1] }, ...(s.age > 2 ? [{ key: 'limit@provinces', by: s.age - 2, why: 'Long practice in ruling' }] : [])] : []);
-export const reach = kept(s => { const sources = sourcesOf(s, 'reach'), n = Math.floor(sources.reduce((a, x) => a + x.by, 0)); return { n, text: `Traders and settlers go ${plural(n, 'land')} far, scouts one more.`, sources, more: moreFor(s, 'reach') }; });
+export const reach = kept(s => { const sources = sourcesOf(s, 'reach'), n = Math.floor(sources.reduce((a, x) => a + x.by, 0)); return { n, text: `Traders and settlers go ${plural(n, 'land')} far, scouts one more.`, sources, get more() { return moreFor(s, 'reach'); } }; });
 
 /* ---------- the start ---------- */
 
@@ -99,7 +101,9 @@ export function sends(s, id, { focus, level, road } = {}) {
     const give = (g, share, text) => { if (!inAge(g, s.age)) return; const n = share * k * m / VALUE[g]; if (n < .05) return; goods[g] = (goods[g] || 0) + n; parts.push({ text, by: n, good: g }); };
     for (const f of L.finds) { const G = findGives(f, s.age); if (!G) continue; for (const g in G.gives) give(g, G.gives[g] * VALUE[g] / (SHARE * GROWTH[s.age - 1]) * (isHome ? .5 : 1) * (focus === 'finds' ? 2 : 1), FINDS[f].name); for (const [key, by] of G.boost) keys.push({ key, by: focus === 'finds' && !isHome ? by * 1.5 : by, why: FINDS[f].name }); }
     if (!isHome) { const [food, wood, stone] = GROUND[L.land], big = SIZE[L.size - 1]; if (focus === 'food') give('food', food * WARMTH[L.climate] * big, FOCUS.food.name); if (focus === 'build') { if (s.age < 5) { give('wood', wood * .75 * big, FOCUS.build.name); give('stone', stone * .75 * big, FOCUS.build.name); } else give('materials', (wood + stone) * .75 * big, FOCUS.build.name); } if (focus === 'craft') for (const g in CRAFTS[s.age - 1]) give(g, CRAFTS[s.age - 1][g], FOCUS.craft.name); if (focus === 'coin') give('coin', .85 * big, FOCUS.coin.name); if (focus === 'learn') { ideas = .9 * GROWTH[s.age - 1] * LEVELS[level - 1] * m; parts.push({ text: FOCUS.learn.name, by: ideas }); } if (focus === 'guard') { keys.push({ key: 'guard', by: 3 + 3 * level, why: FOCUS.guard.name }, { key: 'risk', by: -.04 - .03 * level, why: FOCUS.guard.name }); } }
-    const words = [...Object.entries(goods).sort((a, b) => b[1] * VALUE[b[0]] - a[1] * VALUE[a[0]]).map(([g, n]) => `${r1(n) || .5} ${low(g)}`), ...(ideas ? [`${r1(ideas)} ideas`] : [])], extra = Object.entries(keys.filter(x => x.key !== 'risk').reduce((o, x) => (o[x.key] = (o[x.key] || 0) + x.by, o), {})).map(([key, by]) => keyWords({ key, by })); return { goods, ideas, keys, parts, why, words, text: `${words.length ? `Sends about ${listed(words)} a season.` : 'Sends nothing for now.'}${extra.length ? ` Also ${listed(extra)}.` : ''}` };
+    // The words are put together only when somebody reads them.
+    const say = () => { const words = [...Object.entries(goods).sort((a, b) => b[1] * VALUE[b[0]] - a[1] * VALUE[a[0]]).map(([g, n]) => `${r1(n) || .5} ${low(g)}`), ...(ideas ? [`${r1(ideas)} ideas`] : [])], extra = Object.entries(keys.filter(x => x.key !== 'risk').reduce((o, x) => (o[x.key] = (o[x.key] || 0) + x.by, o), {})).map(([key, by]) => keyWords({ key, by })); return { words, text: `${words.length ? `Sends about ${listed(words)} a season.` : 'Sends nothing for now.'}${extra.length ? ` Also ${listed(extra)}.` : ''}` }; };
+    return { goods, ideas, keys, parts, why, get words() { return say().words; }, get text() { return say().text; } };
 }
 const keyWords = ({ key, by }) => ['spirits', 'guard'].includes(key) ? `+${Math.round(by)} ${key === 'guard' ? 'safety' : 'spirits'}` : `+${Math.round(by * 100)}% ${{ 'store.food': 'room for food', 'make.bronze': 'bronze', load: 'on every trade', ideas: 'ideas' }[key] || KEYNAMES[key] || key}`;
 const offered = (s, id, f) => s.age >= FOCUS[f].from && (f !== 'finds' || LAND[id].finds.some(x => findGives(x, s.age))) && (f !== 'coin' || inAge('coin', s.age));
@@ -111,7 +115,7 @@ export const focuses = (s, id) => { const h = s.world.held[id], best = bestFocus
 
 /* ---------- settling and looking after lands ---------- */
 
-export const room = kept(s => { const sources = sourcesOf(s, 'limit@provinces'); return { have: Object.keys(s.world.held).length + s.world.going.length, most: Math.max(0, Math.floor(sources.reduce((n, x) => n + x.by, 0))), sources, more: moreFor(s, 'limit@provinces') }; });
+export const room = kept(s => { const sources = sourcesOf(s, 'limit@provinces'); return { have: Object.keys(s.world.held).length + s.world.going.length, most: Math.max(0, Math.floor(sources.reduce((n, x) => n + x.by, 0))), sources, get more() { return moreFor(s, 'limit@provinces'); } }; });
 export const most = s => 1 + room(s).most;     // how many lands may be ours, home among them
 const nice = n => n < 20 ? Math.max(1, Math.round(n)) : Math.round(n / 5) * 5, basics = (s, wood, stone) => s.age < 5 ? { wood: nice(wood), stone: nice(stone) } : { materials: nice((wood * 1.2 + stone * 1.5) / 1.7) }, G = s => GROWTH[s.age - 1];
 // How one gets there: on foot, or by ship if that is shorter or the only way. { n, way } or null.
@@ -257,9 +261,8 @@ guides.push((s, g) => {
 
 const hasFind = (s, find) => myLands(s).filter(id => LAND[id].finds.includes(find)).length;
 Object.assign(questions, {
-    seen: s => Object.keys(s.world.seen).length - 1, provinces: s => 1 + Object.keys(s.world.held).length, lands: (s, find) => hasFind(s, find), far: s => Object.keys(s.world.held).filter(id => !Number.isFinite(dist(id, s.world.home)) || (voyage(s, s.world.home, id)?.steps || 99) < dist(id, s.world.home) / 2).length, roads: s => Object.values(s.world.held).filter(h => h.road).length, loyal: s => Object.values(s.world.held).reduce((n, h) => Math.min(n, h.loyalty), 100), level: s => Object.values(s.world.held).reduce((n, h) => Math.max(n, h.level), 0), reach: s => reach(s).n, scouts: s => scoutCount(s)
+    seen: s => Object.keys(s.world.seen).length - 1, provinces: s => 1 + Object.keys(s.world.held).length, lands: (s, find) => hasFind(s, find), far: s => Object.keys(s.world.held).filter(id => !Number.isFinite(dist(id, s.world.home)) || (voyage(s, s.world.home, id)?.steps || 99) < dist(id, s.world.home) / 2).length, roads: s => Object.values(s.world.held).filter(h => h.road).length, loyal: s => Object.values(s.world.held).reduce((n, h) => Math.min(n, h.loyalty), 100), level: s => Object.values(s.world.held).reduce((n, h) => Math.max(n, h.level), 0)
 });
-questions.gets ??= (s, find) => hasFind(s, find);
 acts.reveal = { do: (s, e) => { for (let i = 0; i < (e.n || 1); i++) { const id = [...heard(s)].sort((a, b) => (onFoot(s, a)?.n ?? 99) - (onFoot(s, b)?.n ?? 99))[0]; if (!id) return; s.world.seen[id] = s.t; touch(s); meetAt(s, id); news(s, { type: 'explored', land: id, name: LAND[id].name, text: 'Now you know the way there.', tells: [] }); } }, says: (s, e) => `Learn of ${plural(e.n || 1, 'new land')}` };
 acts.loyal = { do: (s, e) => { for (const h of Object.values(s.world.held)) cheer(h, s, e.by, e.for || YEAR * 3, e.why || 'What you did'); }, says: (s, e) => Object.keys(s.world.held).length && s.age > 2 ? `${e.by > 0 ? '+' : '−'}${Math.abs(e.by)} loyalty in all your lands` : null };
 acts.roadsafe = { do: (s, e) => lasting(s, 'risk', -Math.abs(e.by ?? .2), e.for || YEAR * 2, e.why || 'The roads are quiet'), says: (s, e) => `Robbers take ${Math.round(Math.abs(e.by ?? .2) * 100)}% less for ${span(e.for || YEAR * 2)}` };

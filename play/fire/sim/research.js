@@ -39,5 +39,4 @@ export function learn(s, id, how) {
     news(s, { type: 'learned', tech: id, how }); if (T.big) remember(s, T.big, 'idea'); touch(s); next(s);
 }
 source(s => Object.keys(s.tech.done).flatMap(id => (TECHS[id]?.does || []).map(([key, by]) => ({ key, by, why: TECHS[id].name }))));
-export const insightLeft = (s, id) => { const I = TECHS[id].insight; return I && !s.tech.insight[id] ? { text: I.text, saves: Math.round(INSIGHT * 100) } : null; };
 export const learnTime = (s, id) => { const w = wait(s, id); return w === Infinity ? null : span(w); };

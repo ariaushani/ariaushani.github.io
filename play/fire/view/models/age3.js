@@ -4,7 +4,7 @@
 //   sides(x, y, z, w, d, fn, which)     gives fn the walls of a block, one after the other, as sheets to draw on: at(u, v, out) is the place u to the right of the middle (seen from outside), v above the foot, `out` in front of the wall
 //   patch, arch, win, winRow, hang      flat things on such a sheet: 2 to 6 triangles instead of the 10 of a box
 //   framed, chimney, dormer, merlons, crown, lantern, crate, cask, pot, bush, bale, cart …      what a street is made of
-import { FLAG, SLOW, SPIN, SWAY, TURN } from '../kit.js';
+import { SLOW, SPIN, SWAY, TURN } from '../kit.js';
 import { flames, logs, sack } from './age1.js';
 import { banner } from './age2.js';
 import { animals, models as nature, spike, stone, wheel } from './nature.js';
@@ -13,7 +13,7 @@ import { animals, models as nature, spike, stone, wheel } from './nature.js';
 
 const TAU = Math.PI * 2, L1 = .014;
 export const TEAM = ['white', 'plain', { team: 1 }], TEAM2 = ['white', 'plain', { team: 1, thin: 1 }], NIGHT = ['night', 'windows'], BARK = ['bark', 'bark'], PLANK = ['wood', 'planks'], PALE = ['pale', 'planks'], GLOW = c => [c, 'plain', { glow: 1 }];
-export const STONE = ['stone', 'blocks'], STONE2 = ['stone2', 'blocks'], WARM = [[178, 168, 148], 'blocks'], SHINGLE = [[122, 86, 62], 'slates'], SLATE = ['slate', 'slates'], THATCH = [[158, 134, 88], 'thatch'], LIME = ['plaster', 'plaster'], WHITE = [[240, 232, 212], 'plaster'], ROSE = [[222, 176, 140], 'plaster'], BUFF = [[226, 192, 124], 'plaster'], TILE = ['tile', 'tiles'], TILE2 = ['tile2', 'tiles'];
+export const STONE = ['stone', 'blocks'], STONE2 = ['stone2', 'blocks'], WARM = [[178, 168, 148], 'blocks'], SHINGLE = [[122, 86, 62], 'slates'], SLATE = ['slate', 'slates'], THATCH = [[158, 134, 88], 'thatch'], LIME = ['plaster', 'plaster'], WHITE = [[240, 232, 212], 'plaster'], ROSE = [[222, 176, 140], 'plaster'], BUFF = [[226, 192, 124], 'plaster'], TILE = ['tile', 'tiles'];
 export const POOL = [[86, 140, 160], 'plain', { glow: .12 }]; // a little glow keeps the snow off the water
 export const ring = (n, fn, off = 0) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + off; fn(Math.cos(a), Math.sin(a), i, a); } };
 
@@ -351,7 +351,6 @@ const all = {
         g.beam([0, .2, -.06], [0, 2.7, -.06], .09, 'bark'); sail(g, 0, .96, 2.3, -.02, 1.25, 1.42, .3, ['white', 'stripes', { team: 1 }]); g.tube(0, 2.42, -.06, .1, .14, 'dark', { sides: 7, top: .13 }); banner(g, 0, 2.66, -.06, .34, .5); for (const s of [-1, 1]) { g.beam([s * .5, .56, -.34], [0, 2.42, -.06], .022, 'dark'); g.beam([s * .5, .56, .2], [0, 2.42, -.06], .022, 'dark'); } g.beam([0, .8, 1.3], [0, 1.16, 1.78], .06, 'bark'); g.box(0, -.2, -1.42, .05, .7, .14, 'dark');
         cask(g, .16, .27, .42, .95); cask(g, -.12, .27, .5, .95); bale(g, 0, .27, -.44, .4, .2, .3, 'cloth'); crate(g, -.24, .27, .16, .22);
     },
-    cog(g, o) { all.ship3(g, o); },
 
     /* ---------- wonders ---------- */
 

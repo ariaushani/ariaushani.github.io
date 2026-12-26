@@ -3,7 +3,7 @@
 //   const crowd = createCrowd(px, earth);          earth: the uniforms of the ground, for its heights and its daylight
 //   crowd.begin(); crowd.put(name, dir, { turn, size, seed, walk, tint, lit, alt }) …; crowd.end()      all of them every time; the buffers are used again
 import * as THREE from '../lib/three.js';
-import { ARML, ARMR, BOB, FIRE, FLAG, LEGL, LEGR, SPIN, kit } from './kit.js';
+import { BOB, FIRE, FLAG, LEGL, LEGR, SPIN, kit } from './kit.js';
 import { EARTH } from './globe-ground.js';
 
 const T = { team: 1 };
@@ -14,7 +14,6 @@ const person = (g, x, z, coat, { hat, pole, shield, pack } = {}) => {
     if (pole) g.box(x + .22, 0, z + .05, .06, pole, .06, 'wood'); if (shield) g.box(x - .1, .24, z + .16, .3, .36, .07, shield); if (pack) g.box(x, .36, z - .2, .3, .32, .2, pack);
 };
 const beast = (g, x, z, coat, { load, rider, neck = .3, high = .5 } = {}) => { g.move(LEGL, [x, .4, z], g => { g.box(x - .1, 0, z + .28, .1, .42, .1, coat); g.box(x + .1, 0, z - .28, .1, .42, .1, coat); }); g.move(LEGR, [x, .4, z], g => { g.box(x + .1, 0, z + .28, .1, .42, .1, coat); g.box(x - .1, 0, z - .28, .1, .42, .1, coat); }); g.box(x, .38, z, .32, .34, .8, coat); g.box(x, high, z + .46, .16, neck, .18, coat); g.box(x, high + neck - .06, z + .56, .18, .18, .34, coat); if (load) { g.box(x - .24, .4, z, .2, .36, .44, load); g.box(x + .24, .4, z, .2, .36, .44, load); } if (rider) { g.box(x, .72, z - .04, .28, .4, .2, rider); g.box(x, 1.12, z - .04, .2, .2, .2, 'skin2'); g.box(x, 1.28, z - .04, .24, .1, .24, 'iron'); } };
-const wheel = (g, x, y, z, r) => g.at(x, y, z, 1, 1, g => { g.tube(0, -r, 0, .001, .001, 'dark'); g.beam([0, 0, -.05], [0, 0, .05], r * 1.7, 'dark'); });
 
 // ---- Buildings, by age. Each a function of g, x, z and a number for variety.
 const B = {

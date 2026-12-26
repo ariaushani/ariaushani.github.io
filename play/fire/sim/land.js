@@ -34,7 +34,7 @@ export function land(town) {
     }
     const K = (i, j) => i < 0 || j < 0 || i >= n || j >= n ? KIND.deep : kind[j * n + i], wet = k => k === KIND.water || k === KIND.deep, taken = [];
     // Look round and round from the wished distance outwards until the ground suits.
-    const suits = (want, x, z) => { let dry = 0, water = 0; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = K(x + i, z + j); if (wet(k)) water++; else dry++; } if (want === 'bank') { if (water) return false; let near = false; for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) if (wet(K(x + i, z + j))) near = true; return near; } return !water; };
+    const suits = (want, x, z) => { let water = 0; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = K(x + i, z + j); if (wet(k)) water++; } if (want === 'bank') { if (water) return false; let near = false; for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) if (wet(K(x + i, z + j))) near = true; return near; } return !water; };
     let no = 0; for (const [what, many, from, to, want] of wild ? FAR : EARTH) for (let m = 0; m < many; m++) {
         no++; let best = null; for (let t = 0; t < 420 && !best; t++) { const a = hash(seed, no, t) * 6.2832, r = from + (to - from) * (t < 260 ? hash(seed, no, t + 1000) : hash(seed, no, t + 1000) * 1.4), x = Math.round(MID + Math.cos(a) * r), z = Math.round(MID + Math.sin(a) * r); if (x < 3 || z < 3 || x > n - 6 || z > n - 6 || taken.some(p => Math.hypot(p.x - x, p.z - z) < (t < 260 ? 5 : 3))) continue; if (suits(t > 380 && want === 'bank' && site.river === false && !site.coast ? 'any' : want, x, z)) best = { kind: what, x, z }; }
         if (best) { spots.push(best); taken.push(best); }
@@ -43,4 +43,3 @@ export function land(town) {
     const out = { n, y, kind, tree, spots, steep, mean, river: site.river !== false, coast: !!site.coast }; made.set(key, out); if (made.size > 8) made.delete(made.keys().next().value); return out;
 }
 // Height of the ground at any point.
-export function height(L, x, z) { const n = L.n, i = Math.min(n - 1, Math.max(0, Math.floor(x))), j = Math.min(n - 1, Math.max(0, Math.floor(z))), f = Math.min(1, Math.max(0, x - i)), g = Math.min(1, Math.max(0, z - j)), w = n + 1, a = L.y[j * w + i], b = L.y[j * w + i + 1], c = L.y[(j + 1) * w + i], d = L.y[(j + 1) * w + i + 1]; return (a * (1 - f) + b * f) * (1 - g) + (c * (1 - f) + d * f) * g; }

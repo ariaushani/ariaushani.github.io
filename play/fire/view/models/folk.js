@@ -154,4 +154,5 @@ export const models = {
 };
 // Which picture belongs to a unit of data/units.js: [model, what to pass, how many of them stand for one unit]. chariot and ram are in vehicles.js.
 export const UNIT_LOOK = { u_spears: ['soldier', { role: 'line', age: 2, grade: 0 }, 5], u_archers: ['soldier', { role: 'shot', age: 2 }, 5], u_spearline: ['soldier', { role: 'line', age: 2, grade: 1 }, 5], u_chariot: ['chariot', {}, 2], u_ram: ['ram', {}, 1],
-    u_howitzer: ['howitzer', {}, 1], u_armouredcar: ['armouredcar', {}, 1], u_landship: ['landship', {}, 1], u_mechanised: ['troopcarrier', {}, 1], u_rocketgun: ['rocketgun', {}, 1], u_tank: ['tank', {}, 1] };
+    u_howitzer: ['howitzer', {}, 1], u_armouredcar: ['armouredcar', {}, 1], u_landship: ['landship', {}, 1], u_mechanised: ['troopcarrier', {}, 1], u_rocketgun: ['rocketgun', {}, 1], u_tank: ['tank', {}, 1],
+    u_warship: ['warship', {}, 1], u_ironclad: ['ironclad', {}, 1], u_carrier: ['carrier', {}, 1] };

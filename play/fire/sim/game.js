@@ -2,12 +2,10 @@
 import { AGES, BUILDS, GOODS, LAWS, TECHS, TRADITIONS } from '../data/index.js';
 import { UNITS } from '../data/units.js';
 import { SEASON, everySecond, step as second, remember, season, take, touch } from './core.js';
-import { introduce } from './ask.js';
 import { MID } from './land.js';
 import { assign, home, newTown } from './town.js';
 import './research.js'; import './story.js'; import './laws.js'; import './world.js'; import './trade.js'; import './peoples.js'; import './war.js'; import './space.js';
 import { startWorld } from './world.js';
-introduce(TECHS);
 export const VERSION = 1;
 // pace: 1 is the full game; .5 is a quick one.
 export function newGame({ seed = 1, name = 'Emberfall', colour = '#4fb3ff', land = 0, site, pace = 1, story = null } = {}) {
@@ -16,7 +14,7 @@ export function newGame({ seed = 1, name = 'Emberfall', colour = '#4fb3ff', land
 }
 export const step = second;
 // Winters seen through without hunger or cold, and other things that are counted once a season.
-everySecond(5, s => { const T = home(s); if (T.goods.food <= 0) s.flags.hungered = true; if (T.cold) s.flags.froze = s.flags.wascold = true; if (s.t % SEASON) return; const now = season(s); if (now === 0) { if (!s.flags.hungered) { s.tally.winters = (s.tally.winters || 0) + 1; s.tally[`winters${s.age}`] = (s.tally[`winters${s.age}`] || 0) + 1; } s.flags.hungered = s.flags.wascold = false; } });
+everySecond(5, s => { const T = home(s); if (T.goods.food <= 0) s.flags.hungered = true; if (T.cold) s.flags.froze = true; if (s.t % SEASON) return; const now = season(s); if (now === 0) { if (!s.flags.hungered) { s.tally.winters = (s.tally.winters || 0) + 1; s.tally[`winters${s.age}`] = (s.tally[`winters${s.age}`] || 0) + 1; } s.flags.hungered = false; } });
 export const save = s => JSON.stringify({ ...s, news: [] });
 // A saved game may come from an older version: what is no longer known is left out, so that it can always go on.
 export function load(text) {

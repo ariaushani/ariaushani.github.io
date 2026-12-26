@@ -1,11 +1,11 @@
 // The page over the picture: the strip on top, the goals, the advice, the tabs, the sheet that panels open in, short news, and the labels on the picture. On a phone these lie above and below the picture, on a laptop beside it (see fire.css).
-import { plain, told, gives } from './plain.js';
+import { gives } from './plain.js';
 import { AGES, BUILDS, GOODS, OPENS, TECHS, goodsOf } from '../data/index.js';
 import { SEASONS, season, year } from '../sim/core.js';
-import { build, buildTime, cap, crews, fits, growth, homes, ideas, leadsTo, most, newest, place, rates, sites, slots, usable, working, older } from '../sim/town.js';
+import { build, buildTime, cap, crews, fits, growth, homes, ideas, most, newest, place, rates, sites, slots, usable, working, older } from '../sim/town.js';
 import { chapter, opened } from '../sim/story.js';
 import { advice, bestOf, compass, howTo } from '../sim/advice.js';
-import { $, add, attr, button, each, fresh, goodIcon, icon, lower, make, mark, meter, num, panels, per, picture, show, signed, soon, span, style, text, uid } from './dom.js';
+import { $, add, attr, button, each, fresh, goodIcon, icon, lower, make, mark, meter, num, panels, per, show, signed, soon, span, style, text, uid } from './dom.js';
 import { placing } from './build.js';
 import { ageScene, battleScene, beginScene, chapterScene, endingScene, eventScene, openScene } from './story.js';
 import { keepStory } from './title.js';
@@ -25,7 +25,7 @@ const chipOn = (s, T, g) => s.age > 1 || s.story.chapter > 1 || g === 'food' || 
 export const mood = n => n >= 80 ? 'splendid' : n >= 62 ? 'good' : n >= 42 ? 'fair' : n >= 25 ? 'low' : 'very low';
 
 export function createShell(app) {
-    const hud = $('hud'), scene = $('scene'), tagBox = $('tags'); let cur = null, trail = [], last = 0, goalNow = null, cheer = null, waits = null, seen = null, lens;
+    const hud = $('hud'), tagBox = $('tags'); let cur = null, trail = [], last = 0, goalNow = null, cheer = null, waits = null, seen = null, lens;
     const shell = { how: howTo, get busy() { return !!stage || !!document.querySelector('dialog[open]') || !!waits && !waits.stuck; }, get panel() { return cur?.id || null; }, placing: null, log: [] };
 
     /* ---------- the strip ---------- */
@@ -66,7 +66,9 @@ export function createShell(app) {
     let target = null; function follow() { if (target) shell.go(target); }
     const quiet = new Map();     // advice put aside for a while: id → until
     const stood = new Map();     // how long an idea has been standing there: id → since
-    function guiding(s, T) {
+    // The advice stands for minutes. It is asked for every three seconds, and at once when something was done.
+    let saidAt = 0, said = []; const counsel = (s, calm) => { const t = performance.now(); if (!calm || t - saidAt > 2900) { saidAt = t; said = advice(s); } return said; };
+    function guiding(s, T, calm) {
         const c = compass(s), cards = c.chapter, grow = growth(s, T); let near = c.near;
         // Stay with the goal on the card unless another has become much nearer, so that it does not jump about.
         if (goalNow && near && near.g.id !== goalNow) { const old = cards.find(g => g.id === goalNow && !g.done); if (old) { const how = shell.how(s, old); if ((how.wait ?? 1e9) < (near.how.wait ?? 1e9) + 60) near = { g: old, how }; } }
@@ -79,7 +81,7 @@ export function createShell(app) {
         const ch = chapter(s), done = cards.filter(g => g.done).length, all = ch ? ch.goals.length : 1; text(chap, ch ? `${ch.name}: ${done} of ${all}` : 'All chapters done'); chapBar.set(ch ? done / all : 1); text(age, s.age < 8 ? `To ${AGES[s.age].name}: ${Math.round((c.age.done || 0) * 100)}%` : 'The last age'); ageBar.set(c.age.done || 0);
         attr(far, 'aria-label', `${chap.textContent}. ${age.textContent}. Show all goals`); each(todo, cards.filter(g => g.id !== goalNow || cheer), g => g.id, g => { const b = button('', [make('span', 'tick', icon('check')), make('span', '', g.text)], () => shell.go(shell.how(app.s, cards.find(x => x.id === g.id) || g).show || g.show)); return { el: make('li', '', b), b }; }, (row, g) => { mark(row.el, 'done', g.done); attr(row.b, 'aria-label', `${g.done ? 'Done: ' : ''}${g.text}`); });
         // At most two pieces of advice, on a phone one, and never what the goal says anyway.
-        const same = a => target && a.do?.show && JSON.stringify(a.do.show) === JSON.stringify(target), now = performance.now(), list = (app.settings.advice ? advice(s) : advice(s).filter(a => a.level === 0)).filter(a => (a.level === 0 || has(s, 'advice') || s.age > 1) && !(a.id === 'noidea' && !Object.keys(s.tech.done).length) && !(a.id === 'turn' && !near) && !same(a) && !(quiet.get(a.id) > now) && !(a.level === 2 && a.do && a.do.ok === false));
+        const same = a => target && a.do?.show && JSON.stringify(a.do.show) === JSON.stringify(target), now = performance.now(), list = (app.settings.advice ? counsel(s, calm) : counsel(s, calm).filter(a => a.level === 0)).filter(a => (a.level === 0 || has(s, 'advice') || s.age > 1) && !(a.id === 'noidea' && !Object.keys(s.tech.done).length) && !(a.id === 'turn' && !near) && !same(a) && !(quiet.get(a.id) > now) && !(a.level === 2 && a.do && a.do.ok === false));
         // The first long wait is the moment to show that time can go faster. Once, and never above real trouble.
         if (near && !near.how.act && near.how.wait > 30 && app.speed === 1 && !app.paused && !s.ui.fast && !cheer && s.t > 90) list.splice(list.filter(a => a.level === 0).length, 0, { id: 'faster', level: 1, text: 'Nothing to do but wait?', why: 'Let time run faster. The button is always at the top.', do: { label: 'Twice as fast', run: () => app.pace(2) } }); list.length = Math.min(list.length, app.wide ? 2 : 1);
         // A mere idea that nobody takes up in a minute and a half steps aside for ten minutes.
@@ -167,7 +169,7 @@ export function createShell(app) {
             if (!cur) for (const p of T.places) if (p.work && p.fed < .5 && want.length < 7) { const g = Object.keys(build(p).uses || {}).find(g => (T.goods[g] || 0) < 2); if (g) want.push({ p, says: `no ${lower(GOODS[g]?.name || '')}`, cls: 'lack' }); }
         } tags.forEach((t, i) => { const w = want[i]; t.what = w ? w.p.id : null; if (!w) { show(t.el, false); return; } if (fresh(t.el, 'said', w.says)) t.wide = 0; text(t.says, w.says); if (t.cls !== w.cls) { t.cls = w.cls; t.el.className = `label ${w.cls}`; } show(t.m.el, w.k !== undefined); if (w.k !== undefined) t.m.set(w.k); t.el.dataset.place = w.p.id; });
     }
-    const AT = {}; function floating() { const v = app.view; for (const t of tags) { if (t.what === null || !v?.where) { if (!t.el.hidden) show(t.el, false); continue; } AT.place = t.what; const q = v.where(AT); if (!q || !q.on && t.cls !== 'here') { show(t.el, false); continue; } show(t.el, true); let { x, y } = q, off = false; if (t.cls === 'here' || t.cls === 'chosen') { const i = shell.inset || {}, half = (t.wide ||= t.el.offsetWidth) / 2 + 6, X = Math.min(app.canvas.clientWidth - (i.right || 0) - half, Math.max((i.left || 0) + half, x)), Y = Math.min(app.canvas.clientHeight - (i.bottom || 0) - 14, Math.max((i.top || 0) + 44, y)); off = Math.abs(X - x) > half || Math.abs(Y - y) > 20; x = X; y = Y; } mark(t.el, 'off', off); if (off) attr(t.el, 'data-way', Math.abs(q.x - x) > Math.abs(q.y - y) ? q.x < x ? 'left' : 'right' : q.y < y ? 'up' : 'down'); t.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`; } }
+    const AT = {}; function floating() { const v = app.view; for (const t of tags) { if (t.what === null || !v?.where) { if (!t.el.hidden) show(t.el, false); continue; } AT.place = t.what; const q = v.where(AT); if (!q || !q.on && t.cls !== 'here') { show(t.el, false); continue; } show(t.el, true); let { x, y } = q, off = false; if (t.cls === 'here' || t.cls === 'chosen') { const i = shell.inset || {}, half = (t.wide ||= t.el.offsetWidth) / 2 + 6, X = Math.min(app.w - (i.right || 0) - half, Math.max((i.left || 0) + half, x)), Y = Math.min(app.h - (i.bottom || 0) - 14, Math.max((i.top || 0) + 44, y)); off = Math.abs(X - x) > half || Math.abs(Y - y) > 20; x = X; y = Y; } mark(t.el, 'off', off); if (off) attr(t.el, 'data-way', Math.abs(q.x - x) > Math.abs(q.y - y) ? q.x < x ? 'left' : 'right' : q.y < y ? 'up' : 'down'); t.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`; } }
 
     /* ---------- the buttons on the picture ---------- */
 
@@ -187,7 +189,7 @@ export function createShell(app) {
         if (wide) { i.left = Math.max(tb?.right || 0, pn?.right || 0) - c.left; i.right = gd ? c.right - gd.left : 0; i.bottom = pb ? c.bottom - pb.top : 0; } else i.bottom = c.bottom - Math.min(tb?.top ?? c.bottom, pn?.top ?? c.bottom, pb?.top ?? c.bottom); for (const k in i) i[k] = Math.max(0, Math.round(i[k])); shell.inset = i; style(document.documentElement, '--low', `${i.bottom}px`); tellView(i);
     }; const watch = new ResizeObserver(() => shell.measure()); for (const e of [strip, tabs, panel, guide]) watch.observe(e);
     // now: something was done. Otherwise four times a second; what is costly once a second.
-    shell.refresh = now => { const s = app.s; if (!s || hud.hidden) return; const T = app.town, t = performance.now(); try { strips(s, T); towns.refresh(s); if (now || t - last > 950) { last = t; guiding(s, T); tabbing(s); } if (cur) { cur.page.refresh?.(s); const own = cur.def.title; if (typeof own === 'function' && !cur.named) text(title, own(s)); } shell.placer?.refresh?.(s); labels(s, T); staging(s); if (grand !== !!document.querySelector('dialog.age[open]')) { grand = !grand; shell.measure(); if (app.picture === 'town') app.view?.focus?.({ fire: true }); } if (waits) text(pill.children[1], waits.stuck ? 'Someone is waiting for your answer' : 'Time stands still. Someone is waiting for your answer'); show(pill, !!waits && !document.querySelector('dialog[open]')); mark(hud, 'placing', !!shell.placing); } catch (e) { if (seen !== String(e)) { seen = String(e); console.error(e); } } };
+    shell.refresh = now => { const s = app.s; if (!s || hud.hidden) return; const T = app.town, t = performance.now(); try { strips(s, T); towns.refresh(s); if (now || t - last > 950) { last = t; guiding(s, T, !now); tabbing(s); } if (cur) { cur.page.refresh?.(s); const own = cur.def.title; if (typeof own === 'function' && !cur.named) text(title, own(s)); } shell.placer?.refresh?.(s); labels(s, T); staging(s); if (grand !== !!document.querySelector('dialog.age[open]')) { grand = !grand; shell.measure(); if (app.picture === 'town') app.view?.focus?.({ fire: true }); } if (waits) text(pill.children[1], waits.stuck ? 'Someone is waiting for your answer' : 'Time stands still. Someone is waiting for your answer'); show(pill, !!waits && !document.querySelector('dialog[open]')); mark(hud, 'placing', !!shell.placing); } catch (e) { if (seen !== String(e)) { seen = String(e); console.error(e); } } };
     shell.frame = dt => { floating(); toasting(dt); };
     shell.begin = fresh => { drop(); trail = []; panel.hidden = true; delete hud.dataset.open; line = []; shownNow = null; toast.replaceChildren(); goalNow = null; cheer = null; waits = null; scenes.length = 0; quiet.clear(); shell.log.length = 0; hud.hidden = false; document.body.dataset.mode = 'play'; document.documentElement.style.setProperty('--us', app.s.colour); app.canvas.tabIndex = 0; if (!fresh && !app.s.ui.tabs) app.s.ui.tabs = Object.fromEntries(shownTabs(app.s).map(t => [t[0], 2])); if (fresh) scenes.push(() => beginScene(app)); shell.refresh(true); };
     shell.end = () => { if (shell.placing) shell.endPlacing(); drop(); panel.hidden = true; hud.hidden = true; for (const d of document.querySelectorAll('dialog')) d.remove(); app.canvas.tabIndex = -1; shell.measure(); };

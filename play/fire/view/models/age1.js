@@ -2,7 +2,6 @@
 import { FIRE, FLAG, SWAY } from '../kit.js';
 const ring = (n, fn, off = 0) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + off; fn(Math.cos(a), Math.sin(a), i, a); } };
 export const flames = (g, x, y, z, k = 1) => { g.move(FIRE, [x, y, z], g => { g.tube(x, y, z, .2 * k, .66 * k, [[255, 120, 40], 'plain', { glow: 1 }], { top: 0, sides: 5 }); g.tube(x + .03 * k, y, z + .02 * k, .11 * k, .44 * k, [[255, 214, 110], 'plain', { glow: 1 }], { top: 0, sides: 5 }); }); g.spot('fire', x, y + .4 * k, z, { r: 7 * k }); };
-export const barrel = (g, x, z, s = 1, y = 0) => { g.tube(x, y, z, .11 * s, .26 * s, ['wood', 'planks'], { sides: 7 }); g.tube(x, y + .07 * s, z, .118 * s, .03 * s, 'iron', { sides: 7, lid: false }); };
 export const jar = (g, x, z, s = 1, c = 'clay') => { g.tube(x, 0, z, .07 * s, .12 * s, c, { top: .12 * s, sides: 7 }); g.tube(x, .12 * s, z, .12 * s, .1 * s, c, { top: .05 * s, sides: 7 }); };
 export const sack = (g, x, z, c = 'cloth') => g.ball(x, .1, z, .12, .12, .1, c, { across: 5, down: 3 });
 export const logs = (g, x, z, turn = 0, n = 3) => g.at(x, 0, z, turn, 1, g => { for (let r = 0; r < n; r++) for (let i = 0; i < n - r; i++) g.beam([-.36, .07 + r * .12, (i - (n - r - 1) / 2) * .14], [.36, .07 + r * .12, (i - (n - r - 1) / 2) * .14], .12, ['bark', 'bark']); });

@@ -27,7 +27,7 @@ export const COLORS = Object.fromEntries(Object.entries({
     bronze: 0xb9803e, gold: 0xf0c04a, iron: 0x6d7480, steel: 0xa3adba, rust: 0x9c5436, copper: 0xc27046, verdigris: 0x5fa08c, gun: 0x474d59,
     red: 0xc8443c, orange: 0xe4803a, yellow: 0xf2cf57, green: 0x4f9a58, teal: 0x3b9a96, blue: 0x3f6fb5, navy: 0x2c4170, purple: 0x7a57a5, pink: 0xd87b9c,
     skin1: 0xf0c29a, skin2: 0xc98d62, skin3: 0x8a573b, skin4: 0x5d3a2a, hair1: 0x2d2326, hair2: 0x6a4329, hair3: 0xb58a4d, hair4: 0xb9b7b2,
-    water: 0x3d7ea6, glass: 0x6fa8bd, night: 0x20283c, fire: 0xffb347, ember: 0xff7a33, lamp: 0xffd98a, screen: 0x8fe6ff, neon: 0xff5fa2,
+    water: 0x3d7ea6, glass: 0x6fa8bd, night: 0x20283c, fire: 0xffb347, ember: 0xff7a33, lamp: 0xffd98a, screen: 0x8fe6ff,
     concrete: 0xb4b5b0, concrete2: 0x92959a, asphalt: 0x4a4f59, panel: 0xdfe4ea, solar: 0x2b4a86, foil: 0xe9b64e, mars: 0xb8603d, regolith: 0xa9a59d
 }).map(([n, h]) => [n, hex(h)]));
 // The patterns the shader knows; their numbers are its business (see pixel.js).

@@ -1,5 +1,5 @@
 // A newcomer who does only what the game itself suggests: the goals, "how to" and the advice. If this player gets stuck, a person would too.
-import { BUILDS, OPENS, TECHS } from '../data/index.js';
+import { BUILDS, TECHS } from '../data/index.js';
 import { act, can } from './core.js';
 import { answers, goals, traditions } from './story.js';
 import { advice, bestOf, howTo } from './advice.js';
@@ -21,4 +21,4 @@ export function play(s, mind = { slow: 6 }) {
         if (!did) for (const a of advice(s)) { if (a.clash && a.level > 1 || a.do?.clash && a.id !== 'homes') continue; const up = a.do?.show?.place; if (a.do?.cmd && a.do.ok && act(s, a.do.cmd).ok) break; if (up && place(T, up) && a.id.startsWith('up.') && act(s, { do: 'upgrade', place: up, to: newest(s, place(T, up).kind) }).ok) break; if (a.id === 'homes' && !a.do.ok) { need(bestOf(s, 'home')); break; } } }
     if (can(s, { do: 'turn', tradition: 'x' }).ok) act(s, { do: 'turn', tradition: traditions(s)[Math.floor(roll(s) * Math.max(1, traditions(s).length))]?.id });
 }
-const needKeys = s => Object.keys(TECHS).filter(i => TECHS[i].age === s.age && !known(s, i) && path(s, i).length === 1); void OPENS;
+const needKeys = s => Object.keys(TECHS).filter(i => TECHS[i].age === s.age && !known(s, i) && path(s, i).length === 1);

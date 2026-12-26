@@ -21,7 +21,7 @@ const VIEWS = { town: ['town', 'createTownView'], world: ['globe', 'createWorldV
 let px = null; const phone = matchMedia('(pointer: coarse)').matches, LEVEL = () => settings.quality === 'fine' ? 2 : settings.quality === 'light' ? 0 : phone ? 1 : 2;
 async function pixels() { try { const m = await import('./view/pixel.js'); px = m.createPixels(canvas, { quality: LEVEL() }); px.auto = settings.quality === 'auto'; size(); } catch (e) { console.warn('No fine picture on this device; a plain map instead.', e); px = null; } }
 export const loadView = name => coming[name] ||= (async () => { let v = null; if (px) try { v = await import(`./view/${VIEWS[name][0]}.js`).then(m => m[VIEWS[name][1]](px)); } catch (e) { console.warn(`The picture "${name}" is not there.`, e); } if (!v && name === 'town') v = createFlat(canvas, app); if (v) { const focus = v.focus?.bind(v); if (focus) v.focus = w => { v.wanted = { w, at: performance.now() }; return focus(w); }; app.views[name] = v; } return v; })();
-function size() { if (px) px.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio); for (const v of Object.values(app.views)) v?.resize?.(); app.shell?.measure(); }
+function size() { app.w = canvas.clientWidth; app.h = canvas.clientHeight; if (px) px.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio); for (const v of Object.values(app.views)) v?.resize?.(); app.shell?.measure(); }
 
 /* ---------- what the page and the panels may do ---------- */
 
@@ -41,9 +41,9 @@ const app = {
     },
     get view() { return app.views[app.picture]; },
     pause(on = !app.paused) { app.paused = on; app.shell.refresh(true); }, pace(n) { app.speed = n; if (n > 1 && app.s) app.s.ui.fast = 1; app.paused = false; app.shell.refresh(true); },
-    async keep() { if (!app.s || !app.slot) return false; const ok = await store.put(app.slot, app.s); app.kept = ok ? Date.now() : app.kept; app.unsafe = !ok; return ok; },
+    async keep() { if (!app.s || !app.slot) return false; const what = `${app.slot}|${app.s.t}|${app.s.rev}`; if (what === app.wrote && !app.unsafe) return true; const ok = await store.put(app.slot, app.s); if (ok) app.wrote = what; app.kept = ok ? Date.now() : app.kept; app.unsafe = !ok; return ok; },
     // Begin, or go on with, a game.
-    start(s, slot, fresh) { app.s = s; app.slot = slot; app.townId = 0; app.speed = 1; app.paused = false; app.picture = 'town'; app.drawn = 0; app.views.town?.front?.(true); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); },
+    start(s, slot, fresh) { app.s = s; app.slot = slot; app.wrote = ''; app.townId = 0; app.speed = 1; app.paused = false; app.picture = 'town'; app.drawn = 0; app.views.town?.front?.(true); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); },
     fresh: o => newGame(o),
     async leave() { await app.keep(); app.playing = false; app.picture = 'town'; app.views.town?.front?.(true); app.shell.end(); await app.title.open(); }
 };
@@ -60,7 +60,7 @@ function hear() { const all = take(app.s); if (!all.length) return; try { app.vi
 // A part of the rules that throws is named once; every other part goes on.
 const wrong = e => { if (!broken++) { console.error(e); app.shell.tell('A rule of the game went wrong. The game goes on, and your last save is safe.', { icon: 'warn' }); } };
 function frame(now) {
-    requestAnimationFrame(frame); const dt = Math.min(.1, Math.max(0, (now - before) / 1000)); before = now; const s = app.s; if (document.hidden) return;
+    requestAnimationFrame(frame); if (now - before < 10.5) return; /* sixty pictures a second are enough, also for a screen that shows 120 */ const dt = Math.min(.1, Math.max(0, (now - before) / 1000)); before = now; const s = app.s; if (document.hidden) return;
     const runs = app.playing && !app.paused && !app.shell.busy; if (runs) { owed += dt * app.speed; for (let n = 0; owed >= 1 && n < 6; n++) { owed -= 1; step(s, wrong); if (s.story.event) { owed = 0; break; } } if (owed > 2) owed = 0; hear(); }
     // The town stands still while a rocket flies, but the flight does not.
     const v = app.view; if (v && (s || app.title.s)) try { v.frame(dt, s && app.playing ? s : app.title.s || s, { paused: app.flight && app.picture === 'flight' ? false : !runs }); } catch (e) { if (!v.broke) { v.broke = true; console.error(e); } }
@@ -68,7 +68,7 @@ function frame(now) {
     if (app.sound && settings.sound) { if (app.flight && app.picture === 'flight') app.sound.engine?.(app.flight); if ((heard += dt) > 1) { heard = 0; app.sound.air?.({ s: app.playing ? s : app.title.s, town: app.playing ? app.townId : 0, view: app.playing ? app.picture : 'title', paused: app.playing && !runs, speed: app.speed, time: app.picture === 'battle' ? app.view?.time : 0 }); } }
     // The pictures share one camera, so a view hears what the page covers only once it has drawn a picture of its own.
     if (v && !app.drawn) { app.drawn = 1; app.shell.measure(); }
-    if (app.playing) { app.shell.frame(dt); tick += dt; if (tick > .25) { tick = 0; app.shell.refresh(); } saved += dt; if (saved > 20) { saved = 0; app.keep(); fetchMaps(); } }
+    if (app.playing) { app.shell.frame(dt); tick += dt; if (tick > .25) { tick = 0; app.shell.refresh(); } saved += dt; if (saved > 20) { saved = 0; app.keep(); if (app.shell.tabs().some(t => t[0] === 'world')) fetchMaps(); } }
 }
 
 /* ---------- the start ---------- */

@@ -19,7 +19,7 @@ import * as W from './world.js';
 import { amount, distance, flows, met, partners, personOf, remind, safeWith, shift, sign, strengthOf, takeLand, tale, tieOf, usual, tune, warBetween, progress, seaNear } from './peoples.js';
 
 const LAND = id => LANDOF[id], landName = id => LAND(id)?.name || 'the border', homeLand = s => s.world?.home, low = g => GOODS[g].name.toLowerCase(), say = (s, text, tells = []) => news(s, { type: 'after', text, tells });
-const armies = s => s.armies || [], affairs = s => s.affairs, PER = 6;       // units in one army
+const armies = s => s.armies || [], PER = 6;       // units in one army
 
 /* ---------- strength and safety ---------- */
 
@@ -91,7 +91,6 @@ command('march', { can: canMarch, act: (s, c) => { const a = armyOf(s, c.army); 
 command('tactic', { can: (s, c) => armyOf(s, c.army) && TACTICS[c.tactic] ? [] : [{ text: 'They do not know how.' }], act: (s, c) => { armyOf(s, c.army).tactic = c.tactic; } });
 const marchTime = (s, a) => a.to ? a.left + (a.way.length - 1) * Math.round(pace(s, a)) : 0;
 export function armyLine(s, a) { const base = a.units.reduce((n, u) => n + UNITS[u.kind].power * u.n, 0), parts = [...a.units.map(u => ({ by: UNITS[u.kind].power * u.n, why: `${u.n} × ${UNITS[u.kind].name}` })), ...list(s, 'strength').map(e => ({ by: Math.round(base * e.by), why: e.why }))], mood = Math.round(base * (1 + sum(s, 'strength')) * (.3 * a.spirit / 100 - .3)); if (mood) parts.push({ by: mood, why: a.spirit < 45 ? 'Low spirits' : 'Not quite fresh' }); return { power: Math.round(armyPower(s, a)), parts, leader: LEADERS[a.leader.trait].says, where: a.at === homeLand(s) ? 'At home' : `In ${landName(a.at)}`, doing: a.siege ? `Surrounding ${landName(a.siege.land)}, about ${span(a.siege.left)} more` : a.to ? `Marching to ${a.to === homeLand(s) ? 'your home' : landName(a.to)}, about ${span(marchTime(s, a))}` : a.at === homeLand(s) ? 'Guarding the town' : 'Keeping watch' }; }
-export const guarded = (s, land) => armies(s).some(a => a.at === land && !a.to);
 
 /* ---------- odds ---------- */
 
@@ -143,7 +142,7 @@ function story_(s, { won, units, foes, walls, defend }) {
     if (walls && !defend) out.push({ at: .7, side: 0, role: 'heavy', does: 'wall', text: won ? 'A piece of the wall comes down.' : 'The wall is still there.' });
     out.push({ at: .84, side: won ? 1 : 0, role: 'line', does: 'break', text: s.age < 5 ? won ? 'Their line breaks.' : 'Your line breaks.' : won ? 'They pull back.' : 'Your people pull back.' }); return out.sort((a, b) => a.at - b.at);
 }
-export const battleOf = (s, id) => s.affairs?.battles.find(b => b.id === id) || null, lastBattle = s => s.affairs?.battles.at(-1) || null;
+export const lastBattle = s => s.affairs?.battles.at(-1) || null;
 const show = (s, rec, text, tells = []) => { rec.after = tells.map(t => t.text); news(s, { type: 'battle', battle: rec }); say(s, text, tells); };
 
 /* ---------- somebody comes: raids, and attacks on what is ours ---------- */
@@ -260,7 +259,7 @@ turning.push(s => { if (s.affairs) supply(s); });
 
 /* ---------- questions, advice, and the newcomer's habits ---------- */
 
-real('safety', s => safety(s).now); real('wars', s => ourWars(s).length); real('soldiers', s => have(s)); real('armies', s => armies(s).length); real('atwar', (s, id) => atWar(s, id)); real('patrols', s => armies(s).filter(a => atHome(s, a) && size(a) >= 2).length);
+real('safety', s => safety(s).now); real('wars', s => ourWars(s).length); real('armies', s => armies(s).length); real('atwar', (s, id) => atWar(s, id)); real('patrols', s => armies(s).filter(a => atHome(s, a) && size(a) >= 2).length);
 Object.assign(questions, { odds: (s, d, tactic) => { const { w } = oddsHere(s, d, tactic); return `${wordsFor(w.chance)}. ${tenths(w.chance)}. ${TACTICS[tactic].says}`; }, tactic: (s, d, i) => { const t = tactics(s, { army: d.army_, land: d.land })[i]; return t ? { name: t.name, note: `${t.words} ${t.lose}. ${t.says}` } : { name: 'Straight at them', note: '' }; }, peaceprice: (s, id) => { const w = warWith(s, id); return w ? `They want ${payFor(s, w)} coin.` : ''; }, canpay: (s, id) => { const w = warWith(s, id), T = home(s); return !w ? [{ text: 'It is over already.' }] : T.goods.coin >= payFor(s, w) ? [] : [lack(s, T, 'coin', payFor(s, w))]; } });
 advisers.push((s, T, add) => {
     if (!s.affairs || !opened(s).has('army')) return; for (const w of ourWars(s)) { const id = foeId(w), t = peaceTerms(s, id).filter(t => t.ok && t.terms !== 'promise'), good = t.find(t => ['land', 'vassal', 'tributeonce', 'back', 'white'].includes(t.terms)); const p = personOf(s, id); if (good) add(1, `peace.${id}`, `The ${p.name} would make peace now.`, { why: `${good.says}. ${sayScore(scoreOf(w))}.`, do: { label: 'Offer peace', show: { people: id }, act: { do: 'peace', people: id, terms: good.terms }, ok: true } }); else if (w.tired >= 6) add(1, `tired.${id}`, `Your people are tired of the war with the ${p.name}.`, { why: 'There is always a way to end it. Look at the terms.', do: { label: 'See the terms', show: { people: id } } }); }

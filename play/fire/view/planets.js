@@ -8,6 +8,7 @@
 //   mapOf in GLSL: BALL                            KINDS: every kind that can be painted
 import * as THREE from '../lib/three.js';
 import { loadMap } from './globe-map.js';
+import { screenful } from './pixel.js';
 
 export const KINDS = { earth: 0, moon: 1, mars: 2, mercury: 3, venus: 4, jupiter: 5, saturn: 6, uranus: 7, neptune: 8, ceres: 9, europa: 10, io: 11, titan: 12, callisto: 13, belt: 9, pluto: 14, ocean: 20, desert: 21, ice: 22, lava: 23, jungle: 24, gas: 25, rock: 26, eyeball: 27, garden: 20 };
 export const BALL = /* glsl */`
@@ -105,7 +106,7 @@ void main() {
 const kept = new WeakMap();
 export function planetsOf(px) { let p = kept.get(px); if (!p) kept.set(px, p = make(px)); return p; }
 function make(px) {
-    const renderer = px.renderer, tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const quad = new THREE.Mesh(tri); quad.frustumCulled = false; const stage = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1); stage.add(quad);
+    const renderer = px.renderer, tri = screenful(); const quad = new THREE.Mesh(tri); quad.frustumCulled = false; const stage = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1); stage.add(quad);
     const V = 'precision highp float; in vec3 position; out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', mat = (f, u) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: V, fragmentShader: f, uniforms: { uSeed: { value: new THREE.Vector4() }, ...u }, depthTest: false, depthWrite: false });
     const none = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); none.needsUpdate = true; const face = mat(FACE, { uKind: { value: 0 }, uShape: { value: none }, uPaint: { value: none }, uGrow: { value: none }, uReal: { value: 0 } }), cloud = mat(CLOUDS), tile = mat(TILE, { uKind: { value: 1 } }), all = new Map(), rnd = (s, i) => { const x = Math.sin(s * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); };
     let real = null, wait = null;

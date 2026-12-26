@@ -5,8 +5,8 @@
 // Every picture is the whole world, 360° by 180°, the north on top, 180° west on the left.
 import * as THREE from '../lib/three.js';
 
-export const R = 64, KM = 6371 / R, RAD = Math.PI / 180, TAU = Math.PI * 2;
-const { sin, cos, sqrt, abs, min, max, floor, round } = Math;
+export const R = 64, RAD = Math.PI / 180;
+const { sin, cos, sqrt, min, max, floor, round } = Math;
 export const place = (lat, lon, o = [0, 0, 0]) => { const c = cos(lat * RAD); o[0] = c * cos(lon * RAD); o[1] = sin(lat * RAD); o[2] = -c * sin(lon * RAD); return o; };
 export const latOf = p => Math.asin(max(-1, min(1, p[1]))) / RAD, lonOf = p => Math.atan2(-p[2], p[0]) / RAD;
 export const CREDITS = [
@@ -76,12 +76,10 @@ async function make(quality) {
     await breathe();
     // The small map: 0 water, 1 land, 2 both (a coast, a strait); and how hard the ground is to walk.
     const cw = 512, ch = 256, kind = new Uint8Array(cw * ch), hard = new Uint8Array(cw * ch);
-    for (let y = 0; y < ch; y++) { if (late()) await breathe(); for (let x = 0; x < cw; x++) { let n = 0, wetter = 0, up = 0; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const c = wet(x * 8 + i, y * 8 + j); if (c > 7) { n++; up += high[(y * 8 + j) * W + x * 8 + i]; } else wetter++; } const q = y * cw + x, c = cover[(y * 4 + 2) * pw + x * 4 + 2]; kind[q] = n > 57 ? 1 : n < 7 ? 0 : 2; const m = n ? up / n / 60 : 0; hard[q] = min(40, 4 + m * m * 60 + (c === 7 || c === 11 ? 4 : 0) + (c === 2 ? 5 : 0) + (c === 10 ? 20 : 0)); } }
+    for (let y = 0; y < ch; y++) { if (late()) await breathe(); for (let x = 0; x < cw; x++) { let n = 0, up = 0; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const c = wet(x * 8 + i, y * 8 + j); if (c > 7) { n++; up += high[(y * 8 + j) * W + x * 8 + i]; } } const q = y * cw + x, c = cover[(y * 4 + 2) * pw + x * 4 + 2]; kind[q] = n > 57 ? 1 : n < 7 ? 0 : 2; const m = n ? up / n / 60 : 0; hard[q] = min(40, 4 + m * m * 60 + (c === 7 || c === 11 ? 4 : 0) + (c === 2 ? 5 : 0) + (c === 10 ? 20 : 0)); } }
    
     return {
         shape: picture(shape, w, h, THREE.RGBAFormat, { mips: true }), paint: picture(paint, pw, ph, THREE.RGBAFormat, { mips: true }), grow: picture(grow, pw, ph, THREE.RGBAFormat, { mips: true }), coarse: { w: cw, h: ch, kind, hard }, w,
-        // Is there land at this place? For tapping.
-        isLand: (lat, lon) => { const x = min(W - 1, floor((lon / 360 + .5) * W)) & W - 1, y = max(0, min(H - 1, floor((.5 - lat / 180) * H))); return wet(x, y) > 7; }
     };
 }
 async function stampRivers(b, shape, w, h) {

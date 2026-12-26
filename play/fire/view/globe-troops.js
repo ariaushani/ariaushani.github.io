@@ -3,7 +3,7 @@
 //   lookOf(kind, age, v) → { name, args, few, foot }     name and args for `troop`; few: how many soldiers one figure stands for (1 for people on foot); foot: walks on two legs
 //   troop(name, args) → { geometry, … }                  made once and kept
 import { UNITS } from '../data/units.js';
-import { ARML, ARMR, BOB, FIRE, FLAG, LEGL, LEGR, ROLL, SPIN, kit } from './kit.js';
+import { ARML, ARMR, FIRE, FLAG, LEGL, LEGR, ROLL, SPIN, kit } from './kit.js';
 import { has, model } from './stock.js';
 import { UNIT_LOOK, person } from './models/folk.js';
 import { animals } from './models/nature.js';
@@ -11,7 +11,6 @@ import { animals } from './models/nature.js';
 const T = ['white', 'plain', { team: 1 }], steel = ['steel', 'sheet'], lamp = c => [c, 'plain', { glow: 1 }], hx = -.15;
 const helm = (c, brim) => g => { g.tube(0, .60, 0, brim ? .15 : .115, .03, c, { sides: 8 }); g.ball(0, .60, 0, .115, .11, .115, c, { cut: .5, across: 8, down: 3 }); };
 const gun = (l, c = 'gun', w = 'wood') => g => { g.beam([.10, .37, .10], [.10, .40, .30], .05, w); g.beam([.10, .40, .22], [.10, .42, .22 + l], .034, c); };
-const shoulder = (l, c = 'gun') => g => { g.beam([-.12, .26, .05], [-.12, .72, -.06], .045, 'wood'); g.beam([-.12, .60, -.03], [-.12, .60 + l, -.03 - l * .22], .032, c); };
 const tall = g => { g.quad([-.05, .06, .16], [.24, .06, .13], [.24, .54, .13], [-.05, .54, .16], T); g.quad([.24, .06, .13], [-.05, .06, .16], [-.05, .54, .16], [.24, .54, .13], 'dark'); g.box(.095, .28, .15, .08, .08, .05, 'gold'); };
 const look = (body, main, trim, more = {}) => ({ body, main, trim, hair: 'short', ...more });
 const man = (g, v, l, extra, aim) => { person(g, { v, age: 3, look: l, aim }); extra?.(g); };
@@ -63,7 +62,7 @@ const TROOPS = {
 const ROLE = { line: a => [`line${a}`, 1], shot: a => a === 3 ? ['shot3', 1] : a < 6 ? ['cannon', 3] : [['rockets', 'rail', 'beam8'][a - 6], 3], fast: a => [['fast3', 'fast4', 'car', 'copter', 'drone', 'swarm'][a - 3], a < 5 ? 1.6 : 3], heavy: a => [['sling', 'mortar', 'landship', 'tank', 'walker', 'colossus'][a - 3], 4], plane: a => [`plane${Math.max(5, a)}`, 5], ship: () => ['ship', 5] };
 // The first two ages, when a unit is not in UNIT_LOOK: the soldiers of models/folk.js.
 const EARLY = { line: ['soldier', { role: 'line' }, 1], shot: ['soldier', { role: 'shot' }, 1], fast: ['soldier', { role: 'fast' }, 1], heavy: ['soldier', { role: 'heavy' }, 1.4] };
-const FEW = { chariot: 2.4, ram: 5, howitzer: 4, armouredcar: 3, landship: 4, troopcarrier: 3, rocketgun: 4, tank: 4 };
+const FEW = { chariot: 2.4, ram: 5, howitzer: 4, armouredcar: 3, landship: 4, troopcarrier: 3, rocketgun: 4, tank: 4, warship: 5, ironclad: 5, carrier: 5 };
 export function lookOf(kind, age, v = 0) {
     const U = UNITS[kind], role = U?.role || 'line', a = U?.age || age, own = UNIT_LOOK[kind]; if (own && has(own[0])) return { name: own[0], args: { ...own[1], v }, few: FEW[own[0]] || 1, foot: own[0] === 'soldier', role };
     if (a < 3) { const [name, args, few] = EARLY[role] || EARLY.line; return { name, args: { ...args, age: a, v }, few, foot: true, role }; } if (role === 'missile') return null; const [name, few] = (ROLE[role] || ROLE.line)(a); return { name, args: { v, age: a }, few, foot: /^(line|shot3)/.test(name), role };

@@ -3,7 +3,7 @@
 //   const t = createTraffic(solid, { ground, ways }); scene.add(t.group)
 //   t.plan(s, T, spots)   after every change of the town; spots as in folk.js        t.step(dt, view, now)   once a picture
 import * as THREE from '../lib/three.js';
-import { Lot, has, model } from './stock.js';
+import { has, lotsOf } from './stock.js';
 
 const MANY = 14, LONG = 420, PI = Math.PI, rnd = Math.random, some = list => list[Math.floor(rnd() * list.length)];
 // [model, what to give it, how fast, how long, from which idea or building on]
@@ -19,7 +19,7 @@ const SKY = [['airliner', {}, 5, 7.5, 'airport'], ['helicopter', { fly: 1 }, 3, 
 
 export function createTraffic(solid, { ground, ways }) {
     const group = new THREE.Group(), lots = new Map(), out = new Int32Array(LONG), cars = []; let n = 0, doors = [], fleet = [], wings = [], day = 1;
-    const lot = (name, args) => { const key = name + JSON.stringify(args); let l = lots.get(key); if (!l) { l = new Lot(model(name, args), solid, 6); lots.set(key, l); group.add(l.mesh); } return l; };
+    const lot = lotsOf(group, solid, lots, 6);
     const plane = { on: false, x: 0, z: 0, dx: 0, dz: 1, left: 0, wait: 12, what: null };
     // To another door, or out of the town and back in again.
     function drive(c, from) {

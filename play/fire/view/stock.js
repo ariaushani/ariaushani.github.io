@@ -28,6 +28,8 @@ export function model(name, args = {}) {
 }
 
 const WIDE = 12, keep = () => {}; // the one range of what is sent is changed in place, never thrown away
+// One Lot for each model and what is passed to it, made when it is first asked for.
+export const lotsOf = (group, material, lots, room) => (name, args, all = lots, many = room) => { const key = name + JSON.stringify(args); let l = all.get(key); if (!l) { l = new Lot(model(name, args), material, many); all.set(key, l); group.add(l.mesh); } return l; };
 export class Lot {
     constructor(m, material, room = 16) { this.model = m; this.n = 0; this.data = new Float32Array(room * WIDE); this.shown = 0; this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), material); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false; this.fit(room); }
     fit(room) {

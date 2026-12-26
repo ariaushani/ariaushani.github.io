@@ -1,9 +1,9 @@
 // Buildings of the fourth age: brick and pale plaster, white corners, tall windows, slate, tiles and green copper, ropes and masts. Same format as age3.js, whose tools this file uses.
-import { FLAG, SPIN, SWAY, TURN } from '../kit.js';
+import { FLAG, SWAY, TURN } from '../kit.js';
 import { flames, logs, sack } from './age1.js';
 import { banner } from './age2.js';
-import { animals, models as nature, spike, stone, wheel } from './nature.js';
-import { BARK, GLOW, NIGHT, PALE, PLANK, POOL, SLATE, STONE, STONE2, TEAM, TEAM2, TILE, WARM, WHITE, arch, bale, bush, cask, chimney, crate, cypress, dressed, fence, hang, hood, hull, lantern, millwheel, patch, ring, sail, sheet, sides, sign, steps, tree, wagon, wheelbarrow, win, winRow } from './age3.js';
+import { animals, models as nature, stone, wheel } from './nature.js';
+import { BARK, GLOW, NIGHT, PALE, PLANK, POOL, SLATE, STONE, STONE2, TEAM, WARM, WHITE, arch, bale, bush, cask, chimney, crate, cypress, dressed, fence, hang, hull, lantern, millwheel, patch, ring, sail, sheet, sides, steps, tree, wagon, win, winRow } from './age3.js';
 
 /* ---------- tools ---------- */
 
@@ -39,7 +39,6 @@ export const shutters = (g, at, u, v, w, h, skin) => { for (const s of [-1, 1]) 
 export const door = (g, at, u, w = .24, h = .46, skin = [[70, 92, 88], 'planks'], { frame = TRIM, light = 1, v = 0 } = {}) => { patch(g, at, u, v, w + .09, h + .06, frame, L1); patch(g, at, u, v, w, h - (light ? .09 : 0), skin, L1 + .008); if (light) patch(g, at, u, v + h - .07, w, .07, NIGHT, L1 + .008); };
 const awning = (g, x, y, z, w, d, c) => { g.quad([x - w / 2, y - .14, z + d], [x + w / 2, y - .14, z + d], [x + w / 2, y, z], [x - w / 2, y, z], [c, 'stripes', { thin: 1 }]); };
 // A ridge tile and a small end piece for roofs of slate.
-const ridge = (g, x, y, z, l, axis = 'x', skin = 'stone3') => axis === 'x' ? g.box(x, y, z, l, .05, .07, skin) : g.box(x, y, z, .07, .05, l, skin);
 
 const all = {
     // The palace of a crown or a council: a court open to the street, and in it still the same fire.
@@ -159,7 +158,7 @@ const all = {
     // The printer: news in the window, wet sheets on the line.
     printer(g, { v }) {
         const W = [SKY, CREAM, BRICK][v], R = [SLATE, SLATE, PANTILE][v], S = [[[60, 84, 128], 'planks'], [[128, 56, 50], 'planks'], [[54, 104, 86], 'planks']][v]; const t = block(g, -.14, 0, -.24, 1.3, 1.16, 1.12, W, { n: 3, m: 3, skip: (s, i, j) => s === 'f' && !j }); g.roof(-.14, t, -.25, 1.3, .7, 1.1, R, { axis: 'z', over: .025, gable: W }); curved(g, -.14, t - .02, .36, 1.34, .9, { skin: W });
-        const f = sheet('f', -.14, 0, -.24, 1.3, 1.12), r = sheet('f', -.14, t, -.18, 1.3, 1.12); win(g, r, 0, .18, .18, .28, { frame: TRIM, f: .035 }); g.box(-.14, .02, .36, 1.16, .54, .1, S); g.box(-.14, .56, .38, 1.24, .06, .18, TRIM); const s2 = (u, w, o) => [-.14 + u, w, .41 + o]; patch(g, s2, .2, .16, .6, .34, NIGHT, L1); for (const u of [.05, .2, .35]) { patch(g, s2, u, .18, .1, .14, [[250, 246, 232], 'plain', { glow: .2 }], L1 + .008); patch(g, s2, u, .25, .07, .02, 'ink', L1 + .014); } for (const u of [0, .4]) patch(g, s2, u + .0, .16, .02, .34, TRIM, L1 + .018); patch(g, s2, -.36, .04, .24, .46, TRIM, L1); patch(g, s2, -.36, .05, .19, .38, [[92, 60, 44], 'planks'], L1 + .008); patch(g, s2, -.36, .44, .19, .05, NIGHT, L1 + .008);
+        const r = sheet('f', -.14, t, -.18, 1.3, 1.12); win(g, r, 0, .18, .18, .28, { frame: TRIM, f: .035 }); g.box(-.14, .02, .36, 1.16, .54, .1, S); g.box(-.14, .56, .38, 1.24, .06, .18, TRIM); const s2 = (u, w, o) => [-.14 + u, w, .41 + o]; patch(g, s2, .2, .16, .6, .34, NIGHT, L1); for (const u of [.05, .2, .35]) { patch(g, s2, u, .18, .1, .14, [[250, 246, 232], 'plain', { glow: .2 }], L1 + .008); patch(g, s2, u, .25, .07, .02, 'ink', L1 + .014); } for (const u of [0, .4]) patch(g, s2, u + .0, .16, .02, .34, TRIM, L1 + .018); patch(g, s2, -.36, .04, .24, .46, TRIM, L1); patch(g, s2, -.36, .05, .19, .38, [[92, 60, 44], 'planks'], L1 + .008); patch(g, s2, -.36, .44, .19, .05, NIGHT, L1 + .008);
         // the open book over the door
         for (const s of [-1, 1]) g.quad([-.14 + (s < 0 ? -.24 : 0), .74, .4 + (s < 0 ? .02 : .1)], [-.14 + (s < 0 ? 0 : .24), .74, .4 + (s < 0 ? .1 : .02)], [-.14 + (s < 0 ? 0 : .24), .94, .4 + (s < 0 ? .1 : .02)], [-.14 + (s < 0 ? -.24 : 0), .94, .4 + (s < 0 ? .02 : .1)], [[250, 246, 232], 'stripes', { thin: 1 }]); g.box(-.14, .72, .38, .54, .03, .1, 'red');
         chimney(g, -.5, t + .36, -.5, .46, { skin: BRICK2 }); g.box(.76, 0, -.34, .4, .5, .8, S); g.quad([.5, .74, .1], [1.0, .48, .1], [1.0, .48, -.78], [.5, .74, -.78], [...R, { thin: 1 }]); win(g, sheet('r', .76, 0, -.34, .4, .8), 0, .14, .3, .2, { frame: TRIM });
@@ -287,7 +286,7 @@ const all = {
 
     // The great observatory: a dome that turns with the stars, and a floor that is a map of them.
     observatory(g) {
-        const y = .1, W = [[222, 212, 190], 'blocks'], M = 'marble', BLUE = [[38, 54, 104], 'plain'], star = (at, u, v, k, o) => g.face([[0, 0], ...[[1, 0], [.24, .24], [0, 1], [-.24, .24], [-1, 0], [-.24, -.24], [0, -1], [.24, -.24], [1, 0]].map(([a, b]) => [a * k, b * k])].map(([a, b]) => at(u + a, v + b, o)), GOLD); g.box(0, 0, 0, 3.92, y, 3.92, STONE2, { top: STONE });
+        const y = .1, M = 'marble', BLUE = [[38, 54, 104], 'plain'], star = (at, u, v, k, o) => g.face([[0, 0], ...[[1, 0], [.24, .24], [0, 1], [-.24, .24], [-1, 0], [-.24, -.24], [0, -1], [.24, -.24], [1, 0]].map(([a, b]) => [a * k, b * k])].map(([a, b]) => at(u + a, v + b, o)), GOLD); g.box(0, 0, 0, 3.92, y, 3.92, STONE2, { top: STONE });
         // the round hall on its three steps
         for (const [r, h] of [[1.46, .12], [1.36, .24]]) g.tube(0, y, -.5, r, h, M, { sides: 16 }); const b = y + .24; g.tube(0, b, -.5, 1.18, 1.02, BRICK, { sides: 16, lid: false }); g.tube(0, b, -.5, 1.22, .14, M, { sides: 16, lid: false }); g.tube(0, b + .98, -.5, 1.3, .14, TRIM, { sides: 16 }); ring(16, (c, s, i, a) => g.at(c * 1.16, b, -.5 + s * 1.16, 1 - a / 1.5708, 1, g => { const at = (u, v, o = 0) => [u, v, o]; if (i % 2) { g.box(0, .14, .01, .09, .84, .07, TRIM); return; } if (i === 4) return; arch(g, at, 0, .2, .28, .66, TRIM, .014, 1); arch(g, at, 0, .24, .2, .58, NIGHT, .024, 1); }), 0); for (const t of [1, 3, 5, 7, 9, 11, 13, 15]) { const a = t / 16 * TAU; g.box(Math.cos(a) * 1.22, b + 1.12, -.5 + Math.sin(a) * 1.22, .09, .13, .09, M); }
         g.tube(0, b + 1.1, -.5, 1.08, .2, TRIM, { sides: 16, lid: false }); g.tube(0, b + 1.28, -.5, 1.12, .07, GOLD, { sides: 16 });
@@ -358,8 +357,7 @@ const all = {
         // masts and sails
         const mast = (z, y0, h, list) => { g.beam([0, y0, z], [0, h, z], .08, 'bark'); for (const [a, e, w0, w1, k] of list) sail(g, 0, a, e, z + .05, w0, w1, .2, k ? ['white', 'stripes', { team: 1 }] : [[240, 234, 214], 'hide']); }; mast(-.1, .3, 2.92, [[.92, 1.74, 1.34, 1.2, 0], [1.82, 2.6, 1.14, .8, 1]]); mast(.92, .5, 2.44, [[1.04, 1.6, 1.1, .98, 0], [1.68, 2.22, .92, .66, 0]]); g.beam([0, .8, -1.24], [0, 2.1, -1.24], .07, 'bark'); g.quad([0, 1.12, -1.7], [0, 1.0, -.96], [0, 1.9, -1.0], [0, 1.72, -1.56], [[240, 234, 214], 'hide', { thin: 1 }]); g.beam([0, .84, 1.4], [0, 1.2, 2.16], .06, 'bark'); g.face([[0, 1.22, 2.1], [0, .98, 1.5], [0, 2.0, 1.0]], [[240, 234, 214], 'hide', { thin: 1 }]);
         for (const [z, h] of [[-.1, 2.9], [.92, 2.42]]) { g.tube(0, h - 1.16, z, .12, .06, 'dark', { sides: 6 }); for (const s of [-1, 1]) g.beam([s * .48, .56, z - .3], [0, h - .5, z], .022, 'dark'); } banner(g, 0, 2.88, -.1, .36, .5); banner(g, 0, 2.08, -1.24, .3, .4); g.box(0, -.26, -1.74, .05, .8, .12, 'dark'); g.box(0, .34, .34, .4, .06, .4, 'dark'); g.at(.22, .34, -.5, 0, 1, g => { g.box(0, 0, 0, .18, .12, .5, 'pale', { top: 'dark' }); });
-    },
-    galleon(g, o) { all.ship4(g, o); }
+    }
 };
 
 export const models = dressed(all);

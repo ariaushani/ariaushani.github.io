@@ -5,14 +5,15 @@
 //   done(result) is called once, when it is over or skipped: result = { win, skipped }
 import * as THREE from '../lib/three.js';
 import { LAND } from '../data/earth.js';
-import { TACTICS, UNITS } from '../data/units.js';
+import { TACTICS, UNITS, troops } from '../data/units.js';
 import { kit } from './kit.js';
 import { Lot, has, model } from './stock.js';
 import { TREES, UNDER } from './models/nature.js';
 import { createKeep } from './globe-keep.js';
 import { lookOf, troop } from './globe-troops.js';
+import { clamp, mix, smooth, still } from './maths.js';
 
-const { PI, abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const { PI, abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 const HX = 12, HZ = 8, FIELD = 10.4;       // half the length and half the depth of the patch; how far out people stand
 const GRASS = { mild: [.15, .27, .09, .30, .38, .11], cold: [.13, .22, .11, .23, .32, .14], dry: [.30, .30, .10, .42, .38, .16], hot: [.32, .31, .09, .45, .39, .14], wet: [.08, .23, .06, .16, .33, .08], desert: [.56, .42, .21, .66, .52, .29], tundra: [.24, .25, .15, .33, .31, .19], steppe: [.31, .32, .12, .43, .40, .17] };
 const rnd = seed => { let q = (seed * 7919 + 13) % 2147483647 || 7; return () => (q = q * 16807 % 2147483647) / 2147483647; };
@@ -44,13 +45,12 @@ void main() { vec3 n = normalize(vN), p = vAt, c; vec2 g16 = floor(p.xz * 16.), 
 const BACK = /* glsl */`uniform vec3 uUp, uDown; uniform vec2 uPicture; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; void main() { vec2 f = gl_FragCoord.xy; float k = f.y / uPicture.y; k = floor(k * 14. + .5 + bayer(f) * .95) / 14.; vec3 c = mix(uDown, uUp, k); float h = hash(floor(f)); if (uNight > .5 && h > .9985) c += vec3(.35, .4, .5) * fract(h * 7919.); oColor = vec4(c, 0.); oEdge = vec4(.5, .5, 1., 0.); gl_FragDepth = .99999; }`;
 
 export function createBattleView(px) {
-    const scene = new THREE.Scene(), solid = px.solid(), group = new THREE.Group(), lots = new Map(), keep = createKeep(px), calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), lampAt = Array.from({ length: 6 }, () => new THREE.Vector4()); scene.userData.sort = false;
+    const scene = new THREE.Scene(), solid = px.solid(), group = new THREE.Group(), lots = new Map(), keep = createKeep(px); scene.userData.sort = false;
     const own = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uKind: { value: new THREE.Vector4() } }, land = new THREE.Mesh(new THREE.BufferGeometry(), px.common(VERT, FRAG, own)), sky = { uUp: { value: new THREE.Vector3() }, uDown: { value: new THREE.Vector3() }, uPicture: { value: px.ink.uSize.value } }, full = new THREE.BufferGeometry(); full.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const back = new THREE.Mesh(full, px.common('in vec3 position; void main() { gl_Position = vec4(position.xy, .9999, 1.); }', BACK, sky, { depthWrite: false })); for (const m of [land, back]) { m.frustumCulled = false; m.matrixAutoUpdate = false; } scene.add(back, land, group);
     const lotOf = (key, m) => { let l = lots.get(key); if (!l) { l = new Lot(m(), solid); lots.set(key, l); group.add(l.mesh); } return l; }, heights = new Float32Array((HX * 2 + 1) * (HZ * 2 + 1)), holes = new Uint8Array(HX * 2 * HZ * 2);
     const shots = Array.from({ length: 90 }, () => ({ on: false, t: 0, time: 1, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, high: 0, turn: 0, kind: 'arrow' })), puffs = Array.from({ length: 70 }, () => ({ on: false, t: 0, time: 1, x: 0, y: 0, z: 0, size: 1, kind: 'dust' })); let shotAt = 0, puffAt = 0;
     let B = null, done = null, people = [], props = [], beats = [], T = 20, t = 0, clock = 0, over = true, walls = null, contact = 0, gap = .36, breaks = .84, loser = 1, roll = rnd(1), said = -1, W = 0, dirty = true, night = false, sea = false, crash = 2, alone = [false, false], el = null, bars = null, focusX = 0, near = 1, slide = 0, tactics = ['', ''], fresh = true, settle = 0;
-    const still = () => view.quiet ?? !!(calm?.matches || globalThis.document?.body?.classList.contains('still'));
     const high = (x, z) => { const a = clamp(x + HX, 0, HX * 2 - .001), b = clamp(z + HZ, 0, HZ * 2 - .001), i = floor(a), j = floor(b), u = a - i, v = b - j, w = HX * 2 + 1, q = j * w + i; return mix(mix(heights[q], heights[q + 1], u), mix(heights[q + w], heights[q + w + 1], u), v); };
 
     /* ---------- the ground ---------- */
@@ -93,7 +93,7 @@ export function createBattleView(px) {
     // The three or four things that the page has to say over the picture. Real text, so that everybody can read it.
     function words() {
         el?.remove(); const make = (tag, css, text) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; }, box = make('div', 'position:absolute;inset:0;z-index:2;pointer-events:none;color:var(--ink,#f2f5f7);font-size:16px;line-height:1.35'), top = make('div', 'position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));display:grid;gap:10px;max-width:min(400px,calc(100% - 118px));padding:10px 14px;background:var(--glass,rgb(8 11 15/.92))'); bars = [];
-        B.sides.forEach((q, i) => { const list = (q.units || []).filter(u => u.n > 0), row = make('div', 'display:grid;gap:3px'), name = make('div', 'font-weight:600', i ? q.name.replace(/^the /, 'The ') : q.name), line = make('div', 'height:6px;background:#2a323c'), full = make('div', `height:100%;width:100%;background:${q.colour};transition:width .5s`), what = make('div', 'font-size:14px;color:var(--muted,#a9b4c0)', [tactics[i], list.length ? list.map(u => `${u.n} ${u.n === 1 ? (UNITS[u.kind]?.one || '').replace(/^./, c => c.toUpperCase()) : UNITS[u.kind]?.name || ''}`).join(', ') : 'Everybody who can hold a spear'].filter(Boolean).join('. ')); line.append(full); row.append(name, line, what); bars.push(full); top.append(row); });
+        B.sides.forEach((q, i) => { const row = make('div', 'display:grid;gap:3px'), name = make('div', 'font-weight:600', i ? q.name.replace(/^the /, 'The ') : q.name), line = make('div', 'height:6px;background:#2a323c'), full = make('div', `height:100%;width:100%;background:${q.colour};transition:width .5s`), what = make('div', 'font-size:14px;color:var(--muted,#a9b4c0)', [tactics[i], troops(q.units) || 'Everybody who can hold a spear'].filter(Boolean).join('. ')); line.append(full); row.append(name, line, what); bars.push(full); top.append(row); });
         const low = make('p', 'position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);margin:0;width:max-content;max-width:calc(100% - 32px);padding:10px 16px;background:var(--glass,rgb(8 11 15/.92));font-size:1.125em;text-align:center;text-wrap:balance'); low.setAttribute('aria-live', 'polite'); low.hidden = true; box.append(top, low); box.low = low; const at = px.renderer.domElement; (at.closest('#game') || at.parentElement)?.append(box); el = box;
     }
     const say = text => { if (!el) return; el.low.hidden = !text; if (text && el.low.textContent !== text) el.low.textContent = text; };

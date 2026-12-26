@@ -78,7 +78,6 @@ export const techs = {
     knighthood: { branch: 'might', name: 'Knights', cost: 520, needs: ['horsecollar', 'castles'], opens: ['u_knight'], does: [['soldiers', 1], ['strength', .1]], says: 'A promise, a horse and a great deal of iron. The horse has the hardest part.', insight: { text: 'Have 60 horses', is: (s, q) => q.good('horses') >= 60 } }
 };
 
-const units = (s, kinds) => (s.armies || []).reduce((n, a) => n + a.units.reduce((k, u) => k + (kinds.includes(u.kind) ? u.n : 0), 0), 0);
 const held = s => Object.values(s.world?.held || {});
 // The daughter town that has been ours the longest, the trader who comes from furthest away, and how people call each other.
 const eldest = s => [...held(s)].sort((a, b) => a.since - b.since)[0]?.name || 'the daughter town';

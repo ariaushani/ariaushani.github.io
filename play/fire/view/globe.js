@@ -7,9 +7,8 @@
 //   far: how close we are, 0 to 1      still: true for little motion      ready: a promise      fresh(), resize(): draw the next frame whatever happens
 // frame() returns true when it has drawn. When nothing has moved it does not draw, and the last picture stays.
 import * as THREE from '../lib/three.js';
-import { FINDS, LAND, LANDS, SEAS, loadMap as loadLands } from '../data/earth.js';
+import { LAND, LANDS, SEAS, loadMap as loadLands } from '../data/earth.js';
 import { GOODS } from '../data/goods.js';
-import { season } from '../sim/core.js';
 import * as war from '../sim/war.js';
 import { hour } from './light.js';
 import { CREDITS, R, RAD, latOf, loadMap, lonOf, nearest, place } from './globe-map.js';
@@ -19,9 +18,10 @@ import { createLetters, signFor } from './globe-letters.js';
 import { AIR, MARCH, RAIL, ROAD, SEA, TRADE, createLines } from './globe-lines.js';
 import { createWays } from './globe-ways.js';
 import { createKeep } from './globe-keep.js';
+import { clamp, mix, smooth, still } from './maths.js';
 
 export { CREDITS };
-const { sin, cos, max, min, floor, abs, PI, sqrt, exp, log, pow } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
+const { sin, cos, max, min, floor, abs, PI, sqrt, exp, log, pow } = Math;
 const NUMBER = Object.fromEntries(LANDS.map((l, i) => [l.id, i + 1])), SEA0 = 400, DIR = LANDS.map(l => place(l.lat, l.lon)), US = 1, STRANGER = OWNERS - 1, CLOSE = 22;
 const rgb = h => { const n = parseInt((h || '#8a93a0').slice(1), 16), f = v => (v / 255) ** 2; return [f(n >> 16 & 255), f(n >> 8 & 255), f(n & 255)]; };
 const TINT = { fish: '#8fc6dd', game: '#b98558', rice: '#cfd98a', palms: '#7fb05a', honey: '#f0b43c', flint: '#a3a7ad', obsidian: '#7a6f96', salt: '#f1f3ee', furs: '#b07a4e', timber: '#5f9a55', clay: '#c26a4d', marble: '#e8e4da', wool: '#eee3c8', cotton: '#f1f3ee', dyes: '#b45cc0', silk: '#e79ab4', olives: '#93a653', wine: '#b0466a', copper: '#d9824f', tin: '#c2ccd6', iron: '#a08a80', gold: '#f4c84a', silver: '#dfe6ee', gems: '#5fd0c8', jade: '#58c08a', amber: '#f0a03c', pearls: '#f2e8ee', camels: '#d9b27a', horses: '#b4794a', incense: '#e8c79a', spice: '#e0663c', sugar: '#f1f3ee', tea: '#6fae5e', coffee: '#9a6440', cocoa: '#8a553a', saltpetre: '#e6e2d0', phosphate: '#cfc4a0', coal: '#7b8494', rubber: '#d8d2c2', nickel: '#a9c0b4', bauxite: '#cf6b48', oil: '#7d78a8', uranium: '#a6e05a', rare: '#59c9b4', helium: '#d6b8ff', ice: '#a9dcf5' };
@@ -30,10 +30,9 @@ const SHAPE = { rice: 'plant', palms: 'plant', honey: 'drop', timber: 'plant', c
 export function createWorldView(px) {
     const U = px.uniforms, scene = new THREE.Scene(); scene.userData.sort = true;
     const ground = createGround(px), u = ground.u, crowd = createCrowd(px, u), letters = createLetters(px, u), lines = createLines(px, u); scene.add(ground.mesh, crowd.group, ...lines.meshes, letters.mesh);
-    const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), cam = { lat: 30, lon: 20, near: .5 }, hole = { top: 0, right: 0, bottom: 0, left: 0 }, free = { ...hole }, SIDES = Object.keys(hole), speed = { x: 0, y: 0 }, drag = { x: 0, y: 0, moved: false, down: null, quiet: 9 };
-    let ways = null, ids = null, ready = false, dirty = true, row = false, moved = false, clock = 0, road = 0, tick = 0, checked = 0, syncT = -1, flight = null, seenNow = null, rev = -1, stateOf = null, age = 1, homeId = null, fogMove = 1, marked = null, W = 0, H = 0, labelAge = 9, moversAge = 9, view, closest = 1, spin = 0, lastSun = 9, fades = false, loaded = false;
-    const owners = [null, null], towns = [], routes = [], walkers = [], names = [], pulses = [], held = new Map(), basis = { r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1] }, tmp = [0, 0, 0, 0, 0, 0], P = [0, 0, 0], spot = { x: 0, y: 0, on: false }, fogA = ground.fog, FW = 512, FH = 256, small = new Uint16Array(FW * FH), open = new Uint16Array(FW * FH), whole = new Map();
-    const still = () => view?.still ?? !!calm?.matches;
+    const cam = { lat: 30, lon: 20, near: .5 }, hole = { top: 0, right: 0, bottom: 0, left: 0 }, free = { ...hole }, SIDES = Object.keys(hole), speed = { x: 0, y: 0 }, drag = { x: 0, y: 0, moved: false, down: null, quiet: 9 };
+    let ways = null, ids = null, ready = false, dirty = true, row = false, moved = false, clock = 0, road = 0, tick = 0, checked = 0, syncT = -1, flight = null, seenNow = null, rev = -1, stateOf = null, age = 1, homeId = null, fogMove = 1, marked = null, W = 0, H = 0, labelAge = 9, view, spin = 0, lastSun = 9, fades = false, loaded = false;
+    const owners = [null, null], towns = [], routes = [], walkers = [], names = [], pulses = [], basis = { r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1] }, tmp = [0, 0, 0, 0, 0, 0], P = [0, 0, 0], spot = { x: 0, y: 0, on: false }, fogA = ground.fog, FW = 512, FH = 256, small = new Uint16Array(FW * FH), open = new Uint16Array(FW * FH), whole = new Map();
 
     // ---- The map of lands, and the clouds over what is unknown.
     const load = (async () => {
@@ -70,7 +69,7 @@ export function createWorldView(px) {
         for (let i = 2; i < owners.length; i++) { const p = owners[i].p; if (!pos(p.home) || !known(p.home)) continue; label('p' + p.id, p.adj || p.name, 1, pos(p.home), owners[i].c.map(v => .30 + v * 1.0), 2 - min(.9, (p.lands?.length || 1) * .05), -1, 1, { people: p.id }); }
         for (let i = names.length - 1; i >= 0; i--) if (!names[i].keep) names.splice(i, 1); names.sort((a, b) => a.rank - b.rank); ground.stateMap.needsUpdate = true;
         if (loaded) { if (count !== whole.get('fog')) { whole.set('fog', count); fog(s, seen); } travel(s, known); }
-        if (!ready && loaded) { ready = true; if (first === null || !flight) go(homeId); } dirty = true; labelAge = 9; moversAge = 9;
+        if (!ready && loaded) { ready = true; if (first === null || !flight) go(homeId); } dirty = true; labelAge = 9;
     }
     const point = id => ({ lat: LAND[id].lat, lon: LAND[id].lon });
     function travel(s, known) {
@@ -159,7 +158,7 @@ export function createWorldView(px) {
         const auto = px.auto, q = px.quality; if (!row) px.auto = false; px.render(scene); if (!row) px.auto = auto; if (px.quality !== q) dirty = true; shared.back();
     }
     view = {
-        get far() { return cam.near; }, get still() { return this.quiet ?? !!(calm?.matches || globalThis.document?.body?.classList.contains('still')); }, set still(v) { this.quiet = v; }, ready: load, hour: null, cam, stats: () => ({ names: letters.count, towns: towns.length, movers: routes.length + walkers.length }),
+        get far() { return cam.near; }, ready: load, hour: null, cam, stats: () => ({ names: letters.count, towns: towns.length, movers: routes.length + walkers.length }),
         show(s) { if (s) sync(s); dirty = true; }, fresh() { dirty = true; }, resize() { dirty = true; labelAge = 9; },
         inset(o) { Object.assign(free, { top: 0, right: 0, bottom: 0, left: 0 }, o); if (still() || !ready || clock < 1) Object.assign(hole, free); else moved = true; dirty = true; labelAge = 9; },
         frame(dt, s = stateOf, o) {
@@ -172,7 +171,7 @@ export function createWorldView(px) {
             else { drag.quiet += dt; const v = Math.hypot(speed.x, speed.y); if (v > 6 && !still() && drag.down !== true) { push(speed.x * dt, speed.y * dt); const k = exp(-dt * 3.4); speed.x *= k; speed.y *= k; } else if (v) { if (drag.down === true) { const k = exp(-dt * 20); speed.x *= k; speed.y *= k; } else speed.x = speed.y = 0; } }
             if (spin) { const d = spin * min(1, dt * 7); cam.lon += d; spin = abs(spin - d) < .05 ? 0 : spin - d; keep(); }
             if (fogMove < 1) { fogMove = min(1, fogMove + dt / 1.8); u.uMix.value = fogMove; dirty = true; } sun(s);
-            tick += dt; const quick = still() ? 2 : pulses.length || flight ? .04 : 1 / 12; labelAge += dt; moversAge += dt; if (tick >= quick) { tick = 0; dirty = true; } if (marked && !still()) u.uMark.value = .5 + .5 * sin(clock * 4); if (fades) dirty = true; if (!dirty) return row = false; dirty = false;
+            tick += dt; const quick = still() ? 2 : pulses.length || flight ? .04 : 1 / 12; labelAge += dt; if (tick >= quick) { tick = 0; dirty = true; } if (marked && !still()) u.uMark.value = .5 + .5 * sin(clock * 4); if (fades) dirty = true; if (!dirty) return row = false; dirty = false;
             aim(); if (labelAge > .12 || fades) { arrange(fades ? dt : .016); labelAge = 0; } populate(s || stateOf || { t: 0 }); draw(); return row = true;
         },
         pan(dx, dy) { flight = null; spin = 0; drag.x += dx; drag.y += dy; drag.moved = true; aim(); push(dx, dy); }, hold(on) { drag.down = !!on; if (on) { speed.x = speed.y = 0; flight = null; spin = 0; } },

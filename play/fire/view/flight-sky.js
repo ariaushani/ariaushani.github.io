@@ -8,6 +8,7 @@
 import * as THREE from '../lib/three.js';
 import { BODIES } from '../data/bodies.js';
 import { BALL, planetsOf } from './planets.js';
+import { screenful } from './pixel.js';
 
 // The air: how much it scatters (red, green, blue), its height (radii), dust: how much, its colour. Ground: which tile, how light, how rough.
 const WORLD = {
@@ -126,17 +127,17 @@ export function createSky(px) {
         uGeo: U(new THREE.Matrix3()), uBallGeo: U(new THREE.Matrix3()), uSize: U(px.ink.uSize.value), uEyeG: U(new THREE.Vector2()), uTarget: U(V3()), uBeta: U(V3()), uTint: U(V3(1, 1, 1)), uSunAt: U(V3(.5, .5, .5)), uSunShine: U(V3(2, 1.9, 1.75)), uRock: U(V3(.4, .4, .4)), uGrassA: U(V3(.15, .27, .09)), uGrassB: U(V3(.30, .38, .11)), uFlash: U(V3()), uBall: U(new THREE.Vector4()),
         uFocal: U(900), uFar: U(40), uZoom: U(20), uRound: U(1e6), uTall: U(1e-5), uH: U(.00125), uDust: U(.03), uCloudy: U(.5), uSite: U(1), uStill: U(0), uRelief: U(0), uMetre: U(.25), uRough: U(1), uFine: U(2), uGas: U(0), uBallKind: U(0), uSunSize: U(5), uCoast: U(1500), uSeed: U(1), uDusk: U(0), uFlat: U(new THREE.Vector2()), uFlatK: U(0), uFace: U(none), uClouds: U(none), uTile: U(none), uBallFace: U(none)
     };
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const mat = px.common('in vec3 position; void main() { gl_Position = vec4(position.xy, 0., 1.); }', FRAG, u, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth }), mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.matrixAutoUpdate = false;
+    const geo = screenful(); const mat = px.common('in vec3 position; void main() { gl_Position = vec4(position.xy, 0., 1.); }', FRAG, u, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth }), mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.matrixAutoUpdate = false;
     let W = WORLD.earth, name = '', R = 6.371e6; const size = () => px.quality ? 2048 : 1024;
     const airTo = (h, mu) => { const H = u.uH.value, X = (1 + h) / H, c = Math.sqrt(1.5708 * X), here = Math.min(h / H, 60); if (mu >= 0) return Math.exp(-here) * c / ((c - 1) * mu + 1); const x0 = X * Math.sqrt(Math.max(1 - mu * mu, 0)); return Math.min(2 * Math.sqrt(1.5708 * x0) * Math.exp(Math.max(-60, Math.min(X - x0 - h / H, 12))) - Math.exp(-here) * c / (1 - (c - 1) * mu), 1e6); };
     const sky = {
-        mesh, u, get world() { return W; }, get R() { return R; }, planets: P, bodyName: () => name,
+        mesh, u, get world() { return W; }, get R() { return R; }, planets: P,
         body(id, seed = 1) {
             if (id === name) return; name = id; W = WORLD[id] || WORLD.moon; R = BODIES[id]?.R || 1.7e6; u.uBeta.value.set(...W.beta); u.uH.value = W.H; u.uDust.value = W.dust; u.uTint.value.set(...W.tint); u.uRelief.value = W.relief ? 1 : 0; u.uRough.value = W.relief || 1; u.uGas.value = W.gas || 0; u.uSunShine.value.set(2.05 * W.shine, 1.92 * W.shine, 1.74 * W.shine); if (W.rock) u.uRock.value.set(...W.rock); u.uSeed.value = seed % 97; u.uSunSize.value = { mars: 3.6, belt: 2.6, europa: 1.6, jupiter: 1.6 }[id] || 5;
             u.uFace.value = P.face(W.face, size()); u.uClouds.value = P.clouds(1, size()); if (W.relief) u.uTile.value = P.tile(W.tile); const ball = { moon: ['earth', 2], europa: ['jupiter', 1], earth: ['moon', 1] }[id]; u.uBallKind.value = ball?.[1] || 0; if (ball) u.uBallFace.value = P.face(ball[0], 1024); u.uBall.value.w = 0;
             if (id === 'earth' || ball?.[0] === 'earth') P.earth().then(() => { if (W.face === 'earth') u.uFace.value = P.face('earth', size()); if (u.uBallKind.value > 1.5) u.uBallFace.value = P.face('earth', 1024); sky.fresh = true; }).catch(() => { /* a made-up Earth has to do */ });
         },
-        airTo, sunOn(mu, h, out) { const a = Math.min(airTo(h, mu), 900), b = u.uBeta.value, k = u.uDust.value * .8, s = u.uSunShine.value; return out.set(s.x * Math.exp(-(b.x * 1.05 + k) * a), s.y * Math.exp(-(b.y * 1.05 + k) * a), s.z * Math.exp(-(b.z * 1.05 + k) * a)); },
+        sunOn(mu, h, out) { const a = Math.min(airTo(h, mu), 900), b = u.uBeta.value, k = u.uDust.value * .8, s = u.uSunShine.value; return out.set(s.x * Math.exp(-(b.x * 1.05 + k) * a), s.y * Math.exp(-(b.y * 1.05 + k) * a), s.z * Math.exp(-(b.z * 1.05 + k) * a)); },
         fresh: false, dispose() { geo.dispose(); mat.dispose(); none.dispose(); }
     };
     return sky;

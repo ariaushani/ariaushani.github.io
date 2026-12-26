@@ -1,6 +1,7 @@
 // The ball itself: one large triangle over the whole picture; for every dot the shader finds what is there. Stars, thin air, clouds over the unknown, sea, ground and borders.
 import * as THREE from '../lib/three.js';
 import { R, landTexture, picture, puffs } from './globe-map.js';
+import { screenful } from './pixel.js';
 
 export const OWNERS = 32;
 // For every shader of the globe: where a direction lies on the map, how high the ground is drawn there, and how light the day is.
@@ -143,7 +144,7 @@ export function createGround(px) {
         uShape: { value: none([0, 80, 255, 128]) }, uPaint: { value: none([90, 120, 60, 0]) }, uGrow: { value: none([0, 0, 0, 0]) }, uVeil: { value: fogMap }, uPuff: { value: puffs(512) }, uIds: { value: none([0, 0], 2) }, uState: { value: stateMap }, uIdsSize: { value: new THREE.Vector2(1, 1) }, uSize: { value: px.ink.uSize.value },
         uRelief: { value: 1 }, uLod: { value: 0 }, uStill: { value: 0 }, uDay: { value: new THREE.Vector3(1, 0, 0) }, uZoom: { value: 1 }, uTree: { value: .01 }, uSteps: { value: 12 }, uWinter: { value: 0 }, uFall: { value: 0 }, uFall2: { value: 0 }, uClouds: { value: 1 }, uMix: { value: 1 }, uMark: { value: 0 }, uMarked: { value: 0 }, uNear: { value: 0 }, uStand: { value: 1 }, uCloudTop: { value: 1.7 }, uBumps: { value: 1 }, uOwner: { value: Array.from({ length: OWNERS }, () => new THREE.Vector3(.5, .5, .5)) }, uEye: { value: new THREE.Vector3() }
     };
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const g = screenful();
     const mesh = new THREE.Mesh(g, px.common('in vec3 position; void main() { gl_Position = vec4(position.xy, 0., 1.); }', FRAG, u)); mesh.frustumCulled = false; mesh.renderOrder = 0;
     return { mesh, u, state, stateMap, fog, fogMap, setMap(m) { u.uShape.value = m.shape; u.uPaint.value = m.paint; u.uGrow.value = m.grow; }, setLands(ids, w, h) { u.uIds.value = landTexture(ids, w, h); u.uIdsSize.value.set(w, h); }, dispose() { for (const k in u) u[k].value?.isTexture && u[k].value.dispose(); g.dispose(); mesh.material.dispose(); } };
 }

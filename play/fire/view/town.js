@@ -11,7 +11,7 @@ import { BUILDS } from '../data/index.js';
 import { KIND, N, land } from '../sim/land.js';
 import { output, siteProblem, usable } from '../sim/town.js';
 import { hash } from '../sim/rng.js';
-import { Lot, has, model } from './stock.js';
+import { Lot, has, lotsOf, model } from './stock.js';
 import { TREES, UNDER } from './models/nature.js';
 import { OUT, createGround } from './ground.js';
 import { createRails } from './rails.js';
@@ -20,8 +20,9 @@ import { M, createWays } from './ways.js';
 import { createLight } from './light.js';
 import { createFolk } from './folk.js';
 import { createFx } from './fx.js';
+import { clamp, mix, still as quiet } from './maths.js';
 
-const Q = Math.PI / 2, HUB = 36, PITCH = .5236, ease = k => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k;
+const Q = Math.PI / 2, HUB = 36, PITCH = .5236, ease = k => k * k * (3 - 2 * k);
 const LOOSE = { shelter: 1, tent: 1, knapper: 1, rack: 1, pit: 1, healer: 1, woodcamp: 1, tradestones: 1 };                       // stand a little crooked, as people put them
 const OPEN = { farm: 1, herds: 1 }, ROUND = { wood: 1, stone: 1, metal: 1, kiln: 1, tools: 1, hearth: 1, watch: 1 }, INSIDE = { learn: 1, weave: 1, faith: 1, health: 1, guard: 1, market: 0 }; // where one works: in it, round it, behind its door
 const RING = { fence: ['fence_wall', 'fence_tower', 'fence_gate'], citywall: ['wall_mud', 'tower_mud', 'gate_mud'], stonewall: ['stone_wall', 'stone_tower', 'stone_gate'], starfort: ['star_wall', 'star_tower', 'star_gate'] };
@@ -30,13 +31,13 @@ const CROPS = ['wheat', 'wheat', 'greens', 'wheat', 'flax'];
 
 export function createTownView(px) {
     const scene = new THREE.Scene(); scene.userData.sort = false; const solid = px.solid(), low = px.solid(); low.userData.shade = null; // low things cast no shadow: it would cost more than it shows
-    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), ground = createGround(px), ways = createWays(), light = createLight(px), folk = createFolk(px, solid, { ground, ways }), traffic = createTraffic(solid, { ground, ways }), fx = createFx(px), rails = createRails(solid, { ground, fx }), town = new THREE.Group(), wood = new THREE.Group(); for (const o of [town, folk.group, traffic.group, rails.group, wood, ground.mesh, ground.water, fx.group]) scene.add(o);
+    const ground = createGround(px), ways = createWays(), light = createLight(px), folk = createFolk(px, solid, { ground, ways }), traffic = createTraffic(solid, { ground, ways }), fx = createFx(px), rails = createRails(solid, { ground, fx }), town = new THREE.Group(), wood = new THREE.Group(); for (const o of [town, folk.group, traffic.group, rails.group, wood, ground.mesh, ground.water, fx.group]) scene.add(o);
     const lots = new Map(), kept = new Map(), info = new Map(), trees = [], woods = { n: 0, x: [], y: [], z: [], leafy: [] }, treeLots = new Map(), team = [.3, .62, .95], jobs = [], lampList = []; let lampN = 0, s = null, T = null, L = null, rev = -1, tick = -1, layout = 0, busy = 0, rises = [], ring = null, clock = 0, rate = 1, since = 0, seasonAt = -1, cropAt = -1, makers = [], turnOf = 0, signAt = 0, colour = '', planAt = 0, planDue = false, laid = false, sky = 0;
     const view = { x: 0, y: 0, z: 0, rx: 1, rz: 0, ux: 0, uy: 0, uz: 0, w: 0, up: 0, down: 0 }, culled = { x: 1e9, z: 0, zoom: 0, turn: 0, w: 0, h: 0 }, C = { x: HUB, z: HUB, zoom: 14, turn: .5 }; let turnTo = .5, glide = null, title = false, inset = { top: 0, right: 0, bottom: 0, left: 0 }, ghost = null, marked = null;
 
     /* ---------- drawing lists ---------- */
 
-    const lot = (name, args, all = lots) => { const key = name + JSON.stringify(args); let l = all.get(key); if (!l) { l = new Lot(model(name, args), solid, 4); all.set(key, l); town.add(l.mesh); } return l; }, every = fn => { for (const l of lots.values()) fn(l); for (const l of kept.values()) fn(l); for (const l of treeLots.values()) fn(l); }, cullOne = l => l.cull(view); // `kept`: bridges and small houses, which only change with the ways
+    const lot = lotsOf(town, solid, lots, 4), every = fn => { for (const l of lots.values()) fn(l); for (const l of kept.values()) fn(l); for (const l of treeLots.values()) fn(l); }, cullOne = l => l.cull(view); // `kept`: bridges and small houses, which only change with the ways
     const treeLot = (name, v, q, small) => { const key = `${name}${v}${q}${T.body}`; let l = treeLots.get(key); if (!l) { l = new Lot(model(name, { v, season: q, ...on() }), small ? low : solid, 16); treeLots.set(key, l); wood.add(l.mesh); } return l; };
     const put = (name, args, q, built, lit) => { const l = lot(name, args); return [l, l.add(q.x, q.y, q.z, q.turn * Q, 1, built, q.seed, 0, team[0], team[1], team[2], lit)]; };
 
@@ -116,7 +117,7 @@ export function createTownView(px) {
         }, !laid); laid = true;
     }
     const rows = []; function houseRow() {
-        rows.length = 0; if (s.age < 3 || T.body !== 'earth' || !has('cottage')) return; const cottage = has(`cottage${s.age}`) ? `cottage${s.age}` : 'cottage'; const taken = new Uint8Array(N * N), full = (x, z) => { if (rails.near(x + .4, z + .4) || rails.near(x + 1.6, z + 1.6)) return true; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const c = (z + j) * N + x + i; if (taken[c] || L.kind[c] === KIND.water || L.kind[c] === KIND.deep || L.kind[c] === KIND.shore || L.steep(x + i, z + j) > .9) return true; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (ways.used[((z + j) * 2 + b) * M + (x + i) * 2 + a] > 0) return true; } return false; };
+        rows.length = 0; if (s.age < 3 || T.body !== 'earth' ) return; const cottage = `cottage${s.age}`; const taken = new Uint8Array(N * N), full = (x, z) => { if (rails.near(x + .4, z + .4) || rails.near(x + 1.6, z + 1.6)) return true; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const c = (z + j) * N + x + i; if (taken[c] || L.kind[c] === KIND.water || L.kind[c] === KIND.deep || L.kind[c] === KIND.shore || L.steep(x + i, z + j) > .9) return true; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (ways.used[((z + j) * 2 + b) * M + (x + i) * 2 + a] > 0) return true; } return false; };
         for (const q of info.values()) for (let j = Math.floor(q.z - q.d / 2); j < q.z + q.d / 2; j++) for (let i = Math.floor(q.x - q.w / 2); i < q.x + q.w / 2; i++) if (i >= 0 && j >= 0 && i < N && j < N) taken[j * N + i] = 1; const want = Math.min(64, Math.round((s.age - 2) * 12 + T.people * .25)), all = []; for (let z = 14; z < 57; z++) for (let x = 14; x < 57; x++) { const d = Math.hypot(x + 1 - HUB, z + 1 - HUB); if (d < 5 || d > 21 || ring?.r && !inRing(x + 1, z + 1, -1.6)) continue; let near = 0; for (let k = 0; k < 8; k++) if (ways.used[Math.floor((z + 1 + Math.sin(k * .785) * 1.7) * 2) * M + Math.floor((x + 1 + Math.cos(k * .785) * 1.7) * 2)] > 0) near = 1; if (near) all.push([d + hash(x, z, 31) * 3, x, z]); } all.sort((a, b) => a[0] - b[0]);
         for (const [, x, z] of all) { if (rows.length >= want) break; if (full(x, z)) continue; for (let j = -0; j < 2; j++) for (let i = 0; i < 2; i++) taken[(z + j) * N + x + i] = 1; rows.push([x + 1, z + 1]); } for (const [x, z] of rows) { const v = Math.floor(hash(x, z, 3) * 3), l = lot(cottage, { v, age: s.age }, kept); l.add(x, ground.y(x, z), z, (x > HUB ? 0 : 1) * Q, 1, 1, hash(x, z, 8), 0, team[0], team[1], team[2], .5); }
     }
@@ -232,7 +233,6 @@ export function createTownView(px) {
 
     /* ---------- once a picture ---------- */
 
-    let looked = 0, calm = false; const quiet = () => { if (looked-- <= 0) { looked = 40; calm = !!still?.matches || !!globalThis.document?.body?.classList.contains('still'); } return calm; }; // the wish of the device, or the page's own setting
     function frame(dt, state) {
         if (state !== s && state) { if (!T || state.towns[T.id]?.seed !== T.seed || !s) show(state, T?.id || 0); else { s = state; T = s.towns[T.id]; rev = -1; layout = 0; } } if (!T) return; light.now.still = quiet(); const k = Math.min(dt, .1); light.now.time += light.now.still ? k * .12 : k;
         if (s.t !== tick) { const n = tick < 0 ? 1 : s.t - tick; rate = mix(rate, clamp(n / Math.max(.05, since), 0, 8), .3); since = 0; } else { since += dt; if (since > 1.8) rate = 0; } sync(); if (jobs.length) toil(px.quality > 1 ? 2.5 : 4); else if (planDue && (planAt -= dt) < 0) { planDue = false; planAt = .7; people(); lamps(); } else if (crops()) houses(); if (planAt > 0) planAt -= dt;

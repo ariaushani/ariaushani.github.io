@@ -6,12 +6,12 @@
 // A day takes three and a half minutes, so that a year (four minutes) never has the same hours in the same season twice running; the night takes a fifth of it.
 import { SEASON, season } from '../sim/core.js';
 import { noise } from '../sim/rng.js';
+import { mix, smooth } from './maths.js';
 
 export const DAY = 210;
 const RISE = 5.6, SET = 20.2, LIGHT = .79, START = .13 * DAY;
 export const hourAt = t => { const p = ((t + START) % DAY + DAY) % DAY / DAY; return p < LIGHT ? RISE + p / LIGHT * (SET - RISE) : (SET + (p - LIGHT) / (1 - LIGHT) * (24 - SET + RISE)) % 24; };
 export const hour = s => hourAt(s.t);
-const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 
 // How much it rains, how much snow lies, how green the grass is.
 const CLIMATE = {
