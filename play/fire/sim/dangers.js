@@ -5,7 +5,7 @@ import { BUILDS } from '../data/index.js';
 import { DANGERS, used } from '../data/dangers.js';
 import { SEASON, act, everySecond, kept, news, remember, sum, touch } from './core.js';
 import { acts, apply, fits, happen, inTrial, tell, turning } from './story.js';
-import { build, free, home, neighbours, sites, slots, working } from './town.js';
+import { build, free, home, neighbours, shut, sites, slots, working } from './town.js';
 import { choices, wait } from './research.js';
 import { bestOf, wayTo } from './advice.js';
 import { ways } from './war.js';
@@ -29,7 +29,9 @@ export const enough = s => 2 + sum(s, 'enough'), readyFor = (s, all = needs(s)) 
 const strikes = (s, D) => { if (D.season === undefined) return s.t + (D.lead || LEAD); let t = Math.ceil((s.t + SHORT) / SEASON) * SEASON; while (t / SEASON % 4 !== D.season) t += SEASON; return t - s.t <= LONG ? t + 8 : null; };
 // Only what can be done in time: an idea that takes longer than the danger is no help.
 const timely = (s, n, d) => !n.tech || s.tech.now === n.tech || choices(s).includes(n.tech) && wait(s, n.tech) < (d.at - s.t) * .8;
-const wants = (s, D, d) => { const q = ask(s), all = D.needs.map((n, i) => [n, i]).filter(([n]) => (!n.if || n.if(s, q)) && timely(s, n, d)).map(([n, i]) => { const want = n.want(s, q, d); return [i, want, has(n, s, q, d) >= want]; }); return [...all.filter(n => !n[2]), ...all.filter(n => n[2])].slice(0, 3).sort((a, b) => a[0] - b[0]).map(([i, want]) => [i, want]); };
+// And only what this people can have: no building, or line of buildings, that is shut to it.
+const theirs = (s, { show: w }) => !(w?.build && shut(s, w.build)) && !(w?.line && Object.values(BUILDS).every(b => b.line !== w.line || b.wild || b.age > s.age || shut(s, b.id)));
+const wants = (s, D, d) => { const q = ask(s), all = D.needs.map((n, i) => [n, i]).filter(([n]) => (!n.if || n.if(s, q)) && theirs(s, n) && timely(s, n, d)).map(([n, i]) => { const want = n.want(s, q, d); return [i, want, has(n, s, q, d) >= want]; }); return [...all.filter(n => !n[2]), ...all.filter(n => n[2])].slice(0, 3).sort((a, b) => a[0] - b[0]).map(([i, want]) => [i, want]); };
 const canCome = (s, id) => { const D = DANGERS[id]; return D.age === s.age && !D.only && !(s.t - book(s).seen[id] < 1300) && fits(s, D) && strikes(s, D) !== null; };
 // Tells one. Whatever is ready already is fine, but at least one thing must be left to do, or there is nothing to see coming.
 export function threaten(s, id, data = {}) { const D = DANGERS[id], d = { id, from: s.t, at: strikes(s, D), ...data }; d.wants = wants(s, D, d); if (d.wants.length < 3) return false; if (!D.only && needs(s, d).filter(n => n.done).length >= 2) return false; s.danger = d; book(s).seen[id] = s.t; news(s, { type: 'danger' }); touch(s); return true; }

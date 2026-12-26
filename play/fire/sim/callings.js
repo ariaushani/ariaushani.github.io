@@ -67,8 +67,8 @@ const open = p => p.kind !== 'memorial';
 source(s => marks(s).flatMap(p => (open(p) ? MARKS[p.mark].does : MARKS[p.mark].gift).map(([key, by]) => ({ key, by, why: MARKS[p.mark].name }))));
 // Somewhere at the edge of the town, where nothing stands, and never at the water: that is where landings go.
 function leaveMark(s, id) {
-    const M = MARKS[id], T = home(s), old = T.places.find(p => p.mark === id); s.tally.marks = (s.tally.marks || 0) + 1; if (old) { old.kind = M.kind; touch(s); return; }
-    for (let i = 0; i < 160; i++) { const a = roll(s) * 6.283, r = 9 + i * .12, x = Math.round(MID + Math.cos(a) * r), z = Math.round(MID + Math.sin(a) * r); if (siteProblem(s, T, M.kind, x, z) || !siteProblem(s, T, 'canoes', x, z)) continue; T.places.push({ id: T.nextId++, kind: M.kind, mark: id, x, z, turn: 0, work: 0, want: null, built: 1, fed: 1 }); touch(s); return; }
+    const M = MARKS[id], T = home(s), old = T.places.find(p => p.mark === id), more = () => { s.tally.marks = (s.tally.marks || 0) + 1; touch(s); }; if (old) { if (!open(old)) { old.kind = M.kind; more(); } return; }
+    for (let i = 0; i < 160; i++) { const a = roll(s) * 6.283, r = 9 + i * .12, x = Math.round(MID + Math.cos(a) * r), z = Math.round(MID + Math.sin(a) * r); if (siteProblem(s, T, M.kind, x, z) || !siteProblem(s, T, 'canoes', x, z)) continue; T.places.push({ id: T.nextId++, kind: M.kind, mark: id, x, z, turn: 0, work: 0, want: null, built: 1, fed: 1 }); more(); return; }
 }
 aftermath.push((s, D, ready) => { if (!ready) leaveMark(s, D.id); });
 // In the goods of today: hides become cloth, bricks become stone.

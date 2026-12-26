@@ -9,7 +9,7 @@ export const INSIGHT = .3, SPREAD = .08;
 export const known = (s, id) => !!s.tech.done[id];
 // What this people will never learn as long as its calling binds. Nothing waits for it: what it needs itself is asked for in its place.
 export const closed = (s, id) => binds(s) && !!CALLINGS[s.calling]?.ideas.includes(id);
-export const needsOf = (s, id) => [...new Set(TECHS[id].needs.flatMap(n => closed(s, n) && !known(s, n) ? needsOf(s, n) : n))];
+export const needsOf = (s, id) => { const N = TECHS[id].needs, gone = n => closed(s, n) && !known(s, n); return N.some(gone) ? [...new Set(N.flatMap(n => gone(n) ? needsOf(s, n) : n))] : N; };
 export const ready = (s, id) => needsOf(s, id).every(n => known(s, n));
 // One of a pair of ways: taking one closes the other for good.
 export const barred = (s, id) => { const x = TECHS[id].not; return x && known(s, x) ? x : null; };

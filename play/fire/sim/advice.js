@@ -8,7 +8,7 @@ import { finished, goals, onward, turnNeeds } from './story.js';
 import { ask } from './ask.js';
 
 // The best building of a line that can be built now, or the idea that opens the first one.
-export const bestOf = (s, line, T = home(s)) => Object.values(BUILDS).filter(b => b.line === line && open(s, b.id) && fits(b, T) && (!b.shore || roomFor(s, T, b.id))).sort((a, b) => b.age - a.age || !!b.own - !!a.own || (b.homes || 0) - (a.homes || 0))[0]?.id;
+export const bestOf = (s, line, T = home(s)) => Object.values(BUILDS).filter(b => b.line === line && open(s, b.id) && fits(b, T)).sort((a, b) => b.age - a.age || !!b.own - !!a.own || (b.homes || 0) - (a.homes || 0)).find(b => !b.shore || roomFor(s, T, b.id))?.id;
 // Would paying for this set back what a goal is saving for? No advice may do that.
 export const clashes = (s, cost) => { const save = saveFor(s), T = home(s); return !!save && Object.entries(cost).some(([g, n]) => save.cost[g] && (T.goods[g] || 0) - n < save.cost[g]); };
 // The way to a building: put it up, or turn the older one into it. { cmd, label, show, cost }
