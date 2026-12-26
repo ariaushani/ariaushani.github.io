@@ -19,10 +19,10 @@ export const headcount = (s, n = home(s).people) => Math.round(n * PEOPLE[s.age 
 const cells = (kind, x, z) => { const [w, d] = BUILDS[kind].size, out = []; for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) out.push([x + i, z + j]); return out; };
 const covers = (p, x, z) => { const [w, d] = build(p).size; return !build(p).ring && x >= p.x && z >= p.z && x < p.x + w && z < p.z + d; };
 export const placeAt = (T, x, z) => T.places.find(p => !p.hidden && covers(p, Math.floor(x), Math.floor(z)));
-// Why a building cannot stand here: a short sentence, or null when it can.
-export function siteProblem(s, T, kind, x, z) {
+// Why a building cannot stand here: a short sentence, or null when it can. `clear` when it is known that nothing stands there.
+export function siteProblem(s, T, kind, x, z, clear = false) {
     if (BUILDS[kind].ring) return null; const B = BUILDS[kind], L = land(T); let water = 0, bank = false; const mine = cells(kind, x, z);
-    for (const [i, j] of mine) { if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) return 'That is too far out.'; const k = L.kind[j * N + i], wet = k === KIND.water || k === KIND.deep; if (wet) water++; const there = T.places.find(p => !(B.on && p.kind === B.on) && covers(p, i, j)); if (there) return there.hidden ? 'The ground is strange here. Better leave it free: one day somebody will know what it is good for.' : 'Something is standing there.'; if (!wet && L.steep(i, j) > 1.25) return 'It is too steep there.'; }
+    for (const [i, j] of mine) { if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) return 'That is too far out.'; const k = L.kind[j * N + i], wet = k === KIND.water || k === KIND.deep; if (wet) water++; const there = !clear && T.places.find(p => !(B.on && p.kind === B.on) && covers(p, i, j)); if (there) return there.hidden ? 'The ground is strange here. Better leave it free: one day somebody will know what it is good for.' : 'Something is standing there.'; if (!wet && L.steep(i, j) > 1.25) return 'It is too steep there.'; }
     if (B.on) { const at = T.places.find(p => p.kind === B.on && !p.hidden && mine.some(([i, j]) => covers(p, i, j))); return at ? null : `This has to stand on ${BUILDS[B.on].the || BUILDS[B.on].name.toLowerCase()}.`; }
     if (B.shore) { for (const [i, j] of mine) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = L.kind[(j + b) * N + i + a]; if (k === KIND.water || k === KIND.deep) bank = true; } return bank && water <= mine.length / 2 ? null : 'This has to stand at the edge of the water.'; }
     return water ? 'It cannot stand in the water.' : null;
@@ -34,11 +34,11 @@ export function siteFor(s, T, kind) {
     if (BUILDS[kind].ring) return { x: MID, z: MID };
     const B = BUILDS[kind]; if (B.on) { const p = spotsFor(s, T, kind)[0]; return p ? { x: p.x, z: p.z } : null; }
     const by = B.near && T.places.filter(p => !p.hidden && (p.kind === B.near.what || build(p).line === B.near.what)), hub = by?.length ? by[0] : { x: MID, z: MID }; let best = null, least = 1e9;
-    for (let z = 2; z < N - 4; z++) for (let x = 2; x < N - 4; x++) { const d = Math.hypot(x - hub.x, z - hub.z) * (by?.length ? 1.5 : 1) + Math.hypot(x - MID, z - MID) * .6; if (d >= least || d < 1.5) continue; if (siteProblem(s, T, kind, x, z) || !roomRound(T, kind, x, z)) continue; best = { x, z }; least = d; }
+    const tight = crowded(T, B.size); for (let z = 2; z < N - 4; z++) for (let x = 2; x < N - 4; x++) { if (tight[z * N + x]) continue; const d = Math.hypot(x - hub.x, z - hub.z) * (by?.length ? 1.5 : 1) + Math.hypot(x - MID, z - MID) * .6; if (d >= least || d < 1.5 || siteProblem(s, T, kind, x, z, true)) continue; best = { x, z }; least = d; }
     return best;
 }
-// Leaves a path's width between buildings when the game picks the place.
-const roomRound = (T, kind, x, z) => { const [w, d] = BUILDS[kind].size; return !T.places.some(p => { const [a, b] = build(p).size; return x < p.x + a + 1 && p.x < x + w + 1 && z < p.z + b + 1 && p.z < z + d + 1; }); };
+// The corners where a building of this size would not leave a path's width to its neighbours. The game picks no such place by itself.
+const crowded = (T, [w, d]) => { const out = new Uint8Array(N * N); for (const p of T.places) { const [a, b] = build(p).size; for (let z = Math.max(0, p.z - d); z <= Math.min(N - 1, p.z + b); z++) out.fill(1, z * N + Math.max(0, p.x - w), z * N + Math.min(N - 1, p.x + a) + 1); } return out; };
 
 /* ---------- what things cost ---------- */
 
