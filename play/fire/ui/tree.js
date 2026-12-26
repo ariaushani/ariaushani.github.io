@@ -8,8 +8,9 @@ import { goals, learnedIn } from '../sim/story.js';
 import { howTo, moreOf } from '../sim/advice.js';
 import { BRANCHES, GUEST, H, SEEDS, W, emptyPlan, plan, rowsFor } from './treeplan.js';
 import { attr, block, button, count, deed, each, fresh, icon, listed, lower, make, mark, meter, num, panel, per, picture, refill, show, soon, span, style, switcher, text, uid, upper } from './dom.js';
-import { inYourTown, leaning, plain } from './plain.js';
-const UNITS = await import('../data/units.js').then(m => m.UNITS || {}, () => ({})), PARTS = await import('../data/parts.js').then(m => m.PARTS || {}, () => ({}));
+import { inYourTown, leaning, plain, gives as inShort } from './plain.js';
+import { UNITS } from '../data/units.js';
+import { PARTS } from '../data/parts.js';
 
 const inAge = AGES.map((_, i) => Object.values(TECHS).filter(t => t.age === i + 1)), ROWS = rowsFor(inAge.filter(l => l.length)), BRANCH = Object.fromEntries(BRANCHES), plans = new Map();
 const planOf = age => { if (!plans.has(age)) plans.set(age, inAge[age - 1].length ? plan(inAge[age - 1], ROWS, SEEDS[age]) : emptyPlan(ROWS)); return plans.get(age); };
@@ -42,7 +43,7 @@ export function gives(s, id) {
     if (T.shows && BUILDS[T.shows]) out.push({ pic: T.shows, text: `You can now see: ${lower(BUILDS[T.shows].name)}`, sub: BUILDS[T.shows].says });
     for (const [key, by] of T.does || []) out.push(plain(key, by, s.age)); for (const l of leaning(T.lean)) out.push({ text: `Your people lean towards ${l.name.toLowerCase()}`, sub: l.says }); return out;
 }
-const brief = (s, id) => { const T = TECHS[id], opens = (T.opens || []).map(k => (BUILDS[k] || UNITS[k] || PARTS[k])?.name).filter(Boolean); return opens.length ? `Opens: ${listed(opens.map(lower))}` : T.gives || (T.does || []).slice(0, 2).map(([k, v]) => plain(k, v, s.age).text).join(', '); };
+const brief = (s, id) => { const T = TECHS[id], opens = (T.opens || []).map(k => (BUILDS[k] || UNITS[k] || PARTS[k])?.name).filter(Boolean); return opens.length ? `Opens: ${listed(opens.map(lower))}` : inShort(T, s.age); };
 
 /* ---------- the sheet ---------- */
 

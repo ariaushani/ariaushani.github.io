@@ -9,7 +9,7 @@ import { SEASON, YEAR, can, clamp, command, everySecond, lasting, news, remember
 import { acts, happen, learnedIn, opened, turning, KEYNAMES } from './story.js';
 import { cost, known, ready } from './research.js';
 import { cap, eaten, home, join as arrive, total } from './town.js';
-import { questions } from './ask.js';
+import { questions, real } from './ask.js';
 import { hash, pick, roll, weighted } from './rng.js';
 import { advisers } from './advice.js';
 import { habits } from './bot.js';
@@ -155,7 +155,7 @@ command('treaty', {
     act: (s, c) => { const p = personOf(s, c.people); send(s, p, TREATIES[c.kind].name); sign(s, p, c.kind); }
 });
 export function sign(s, p, kind) {
-    const T = TREATIES[kind]; if (!T || p.treaties[kind]) return; if (T.instead) delete p.treaties[T.instead]; p.treaties[kind] = { since: s.t, ...(T.for ? { until: s.t + T.for * YEAR } : {}) }; if (kind === 'vassal') delete p.treaties.tribute; s.tally.treaties = (s.tally.treaties || 0) + 1; s.tally[`treaty.${kind}`] = (s.tally[`treaty.${kind}`] || 0) + 1; tune(s, p); flows(s);
+    const T = TREATIES[kind]; if (!T || p.treaties[kind]) return; if (T.instead) delete p.treaties[T.instead]; p.treaties[kind] = { since: s.t, ...(T.for ? { until: s.t + T.for * YEAR } : {}) }; if (kind === 'vassal') delete p.treaties.tribute; s.tally.treaties = (s.tally.treaties || 0) + 1; s.tally[`treaty.${kind}`] = (s.tally[`treaty.${kind}`] || 0) + 1; tune(s, p); flows(s); touch(s);
     say(s, `${T.name} with the ${p.name}. ${T.says}`); tale(s, `${s.name} and the ${p.name}: ${T.name.toLowerCase()}.`, ['us', p.id], 'envoy'); if (s.tally[`treaty.${kind}`] === 1) remember(s, kind === 'friendship' ? `The first friendship was sworn, with the ${p.name}.` : kind === 'marriage' ? `A wedding joined the house of ${s.name} and the ${p.name}.` : `${T.name}, the first of its kind, with the ${p.name}.`, 'envoy'); touch(s);
 }
 command('endtreaty', { can: (s, c) => personOf(s, c.people)?.treaties[c.kind] ? [] : [{ text: 'There is no such treaty.' }], act: (s, c) => { const p = personOf(s, c.people), T = TREATIES[c.kind]; drop(s, p, c.kind); if (T.cost > 0) { remind(s, p, -T.cost, T.miss, YEAR * 14); for (const q of met(s)) if (q !== p && T.cost >= 20) remind(s, q, -4, 'You do not keep your word', YEAR * 8); } else remind(s, p, -T.cost, 'You set them free', YEAR * 16); tale(s, `${s.name} ended a treaty with the ${p.name}: ${T.name.toLowerCase()}.`, [p.id], 'talk', true); } });
@@ -236,7 +236,7 @@ function spreadOut(s, p) {
     if (!list.length) return false; const to = pick(s, list); own(s, to, p.id); p.lands.push(to); touch(s); const beside = LAND(to)?.near?.some(x => here.has(x)); if (beside || p.lands.length === 2 || roll(s) < .22) tale(s, `The ${p.name} have settled ${landName(to)}.`, [p.id], 'person', beside && p.met > 0); return true;
 }
 const busyLand = (s, land) => (s.world.going || []).some(g => g.to === land);
-const seaNear = l => { const L = LAND(l); if (!L?.sea?.length ) return []; seaMap ||= Object.values(LANDOF).reduce((m, x) => { for (const q of x.sea || []) (m[q] ||= []).push(x.id); return m; }, {}); return L.sea.flatMap(q => seaMap[q] || []).filter(x => x !== l); }; let seaMap = null;
+export const seaNear = l => { const L = LAND(l); if (!L?.sea?.length ) return []; seaMap ||= Object.values(LANDOF).reduce((m, x) => { for (const q of x.sea || []) (m[q] ||= []).push(x.id); return m; }, {}); return L.sea.flatMap(q => seaMap[q] || []).filter(x => x !== l); }; let seaMap = null;
 
 const inAges = (list, age) => list.filter(x => x[0] <= age && age <= x[1]).map(x => x[2]);
 // One of a list, but not one that was used not long ago: a history should not tell the same story every year. `key` keeps the lists apart.
@@ -308,7 +308,7 @@ function lens(s, p) {
         enemy: foe, losing: foe && mine < -24, attacked: w && w.b === p.id, old: w && s.t - w.since > 260, cold, ratio: share, tech, crowd: s.peoples.length, small: p.lands.length === 1 && p.strength < war.might(s) * .7 + 10 && close(s, p) && (p.hurt > .12 || s.peoples.length > 12), offer: Object.keys(TREATIES).filter(k => ['friendship', 'trade', 'defence', 'alliance', 'customs', 'borders', 'arms', 'mission', 'climate', 'union'].includes(k) && !p.treaties[k] && !Object.keys(p.treaties).some(o => TREATIES[o]?.instead === k) && !inWay(s, p, k).length && p.opinion >= needFor(s, p, k) + 4)[0], mayWed: s.flags.envoys && !p.treaties.marriage && !inWay(s, p, 'marriage').length && p.opinion >= needFor(s, p, 'marriage') - 6,
         n: x => amount(s, x), have: g => T.goods[g] || 0, open: x => opened(s).has(x), safeWith, close: q => close(s, q), trading: q => trade(s, q.id).routes > 0, land: landName, techName: t => TECHS[t].name, ideas: k => Math.max(4, Math.round(k * 60 * (.4 + s.age * .5))), power: q => Math.round(q.strength * .7), brave: q => clamp(Math.round((war.safety(s).now / Math.max(1, q.strength * .7 + war.safety(s).now)) * 20) / 20, .15, .9), weFight: id => !!war.warWith(s, id), first: q => FIRST[(q.firstAge || 1) - 1], since: q => Math.round((s.t - q.met) / YEAR), trait: q => TRAITS[q.ruler.trait].says,
         pay: q => q.has.find(g => g !== 'food') || (s.age > 1 ? 'coin' : 'stone'), worth: (g, n, to) => Math.max(1, Math.round(n * VALUE[g] / VALUE[to] * 1.15)), spare: q => giftIdeas(s, q.id)[0]?.good || 'food', gift: q => giftIdeas(s, q.id)[0]?.n || amount(s, 10), toll: k => Math.max(amount(s, 14), Math.min(amount(s, 60), Math.round((T.goods.coin || 0) * k))),
-        get motion() { const key = pick(s, Object.keys(MOTIONS).filter(m => !lately(s, `vote.${m}`, 14)).concat(Object.keys(MOTIONS).slice(0, 1))), M = MOTIONS[key], yes = s.peoples.filter(q => Object.keys(M.likes).reduce((n, k) => n + M.likes[k] * (q.character[k] - 1), 0) + (hash(num(q.id), num(key), Math.floor(s.t / 2400)) - .5) > 0); return { motion: key, says: M.says, yes: yes.length, no: s.peoples.length - yes.length, for: yes[0]?.id, against: s.peoples.find(q => !yes.includes(q))?.id }; }
+        get motion() { const key = pick(s, Object.keys(MOTIONS).filter(m => !lately(s, `vote.${m}`, 14)).concat(Object.keys(MOTIONS).slice(0, 1))), M = MOTIONS[key], yes = ayes(s, key); return { motion: key, says: M.says, yes: yes.length, no: s.peoples.length - yes.length, for: yes[0]?.id, against: s.peoples.find(q => !yes.includes(q))?.id }; }
     };
 }
 const gapAsk = s => [330, 260, 240, 230, 220, 220, 220, 220][s.age - 1] * (.8 + roll(s) * .5);
@@ -338,7 +338,9 @@ export function takeLand(s, p, land, why) { p.lands = p.lands.filter(l => l !== 
 export function joinUs(s, p, forced) { const room = roomFor(s), lands = [...p.lands], n = joinN(s, p); for (const l of lands) { if (room && l === p.home || room && roomFor(s)) takeLand(s, p, l, `The ${p.name} joined us`); else own(s, l, null); } arrive(s, home(s), n, `Families of the ${p.name} have come to live with you.`); for (const q of met(s)) if (q !== p) remind(s, q, forced ? -14 : 3, forced ? `You swallowed the ${p.name}` : `You took in the ${p.name}`, YEAR * 14); lasting(s, 'ideas', .06, YEAR * 8, `What the ${p.name} knew`); if (!forced) lasting(s, 'spirits', 6, YEAR * 3, `The ${p.name} have joined you`); tale(s, `The ${p.name} have become part of ${s.name}.`, ['us', p.id], 'envoy', true); remember(s, forced ? `The ${p.name} were beaten, and their children became ours.` : `The ${p.name} came of their own will, and two fires became one.`, 'person'); vanish(s, p, 'us'); }
 // The world council: everyone has one voice, and influence gives us more.
 const voice = s => 1 + Math.floor(sum(s, 'influence') * 10) + (s.affairs.blocs.find(b => b.lead === 'us')?.members.length || 0);
-function vote(s, e) { const M = MOTIONS[e.motion], v = voice(s), yes = s.peoples.filter(q => Object.keys(M.likes).reduce((n, k) => n + M.likes[k] * (q.character[k] - 1), 0) > 0), y = yes.length + (e.yes ? v : 0), n = s.peoples.length - yes.length + (e.yes ? 0 : v), won = y > n; s.affairs.recent[`vote.${e.motion}`] = s.t; if (won) for (const d of M.does) lasting(s, d.key, d.by, d.for, d.why); for (const p of met(s)) remind(s, p, yes.includes(p) === e.yes ? 3 : -2, 'How you vote', YEAR * 6, 15); s.tally.votes = (s.tally.votes || 0) + 1; say(s, `${y} for, ${n} against. ${won ? 'It is decided.' : 'It is not decided, and there will be another meeting about it.'}`); tale(s, `The world council votes. ${M.says} ${won ? 'Yes' : 'No'}, by ${Math.max(y, n)} to ${Math.min(y, n)}.`, ['us'], 'talk'); }
+// Who is for it: what they are like, and the mood of the day.
+const ayes = (s, key) => { const { likes } = MOTIONS[key]; return s.peoples.filter(q => Object.keys(likes).reduce((n, k) => n + likes[k] * (q.character[k] - 1), 0) + (hash(num(q.id), num(key), Math.floor(s.t / 2400)) - .5) > 0); };
+function vote(s, e) { const M = MOTIONS[e.motion], v = voice(s), yes = ayes(s, e.motion), y = yes.length + (e.yes ? v : 0), n = s.peoples.length - yes.length + (e.yes ? 0 : v), won = y > n; s.affairs.recent[`vote.${e.motion}`] = s.t; if (won) for (const d of M.does) lasting(s, d.key, d.by, d.for, d.why); for (const p of met(s)) remind(s, p, yes.includes(p) === e.yes ? 3 : -2, 'How you vote', YEAR * 6, 15); s.tally.votes = (s.tally.votes || 0) + 1; say(s, `${y} for, ${n} against. ${won ? 'It is decided.' : 'It is not decided, and there will be another meeting about it.'}`); tale(s, `The world council votes. ${M.says} ${won ? 'Yes' : 'No'}, by ${Math.max(y, n)} to ${Math.min(y, n)}.`, ['us'], 'talk'); }
 
 /* ---------- blocs and sanctions, from the sixth age ---------- */
 
@@ -361,11 +363,10 @@ everySecond(60, s => {
     // A friend does not let us starve.
     if (home(s).goods.food <= 0 && s.t % 10 === 0 && !lately(s, 'fed', 3)) { const p = met(s).find(p => (p.treaties.friendship || p.treaties.alliance || p.treaties.marriage) && p.opinion >= 10); if (p) { A.recent.fed = s.t; give(s, 'food', amount(s, 20)); touch(s); say(s, `The ${p.name} have heard that you are hungry. They send ${amount(s, 20)} food, and do not want to talk about it.`, [{ text: `+${amount(s, 20)} food`, good: true }]); } }
 });
-turning.push((s, from) => { if (!s.affairs) return; for (const p of s.peoples) { stock(s, p); ideasOf(s, p); } cover(s); flows(s); s.affairs.ask = Math.max(s.affairs.ask, s.t + 200); if (s.age === 6) sides(s); void from; });
+turning.push((s, from) => { if (!s.affairs) return; for (const p of s.peoples) { stock(s, p); ideasOf(s, p); } cover(s); flows(s); touch(s); s.affairs.ask = Math.max(s.affairs.ask, s.t + 200); if (s.age === 6) sides(s); void from; });
 
 /* ---------- questions, advice, and the newcomer's habits ---------- */
 
-const old = { ...questions }, real = (name, fn) => { questions[name] = (s, ...a) => s.affairs ? fn(s, ...a) : old[name] ? old[name](s, ...a) : 0; };
 real('met', s => met(s).length); real('bestTrust', s => met(s)[0]?.opinion ?? 0); real('treaties', (s, kind) => s.peoples.reduce((n, p) => n + (p.met ? kind ? +!!p.treaties[kind] : Object.keys(p.treaties).length : 0), 0)); real('allies', s => s.peoples.filter(p => p.met && (p.treaties.alliance || p.treaties.defence || p.treaties.union)).length); real('vassals', s => partners(s, 'vassal').length); real('blocs', s => { const b = s.affairs.blocs.find(b => b.members.includes('us')); return b ? b.members.length : 0; }); real('peoples', s => s.peoples.length); real('friend', (s, not) => met(s).find(p => p.id !== not && p.opinion >= 40)?.id || 0); real('friends', (s, not) => s.peoples.filter(p => p.met && p.id !== not && (p.treaties.alliance || p.treaties.defence)).length); real('crowded', s => s.peoples.length > MIN + 1);
 
 // The one treaty that would be signed now and matters most.

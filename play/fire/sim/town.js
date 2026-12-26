@@ -29,16 +29,27 @@ export function siteProblem(s, T, kind, x, z, clear = false) {
 }
 // The free spots for a building that needs a certain ground under it: a coal seam, a vein of copper.
 export const spotsFor = (s, T, kind) => T.places.filter(p => p.kind === BUILDS[kind].on && !p.hidden && !siteProblem(s, T, kind, p.x, p.z));
-// A good spot for it near the fire, or near the thing it helps, for "Show me" and for a player who does not want to choose.
+// A good spot for it near the fire, or near the thing it helps, for "Show me" and for a player who does not want to choose. With a path around it if there is room for one.
 export function siteFor(s, T, kind) {
     if (BUILDS[kind].ring) return { x: MID, z: MID };
     const B = BUILDS[kind]; if (B.on) { const p = spotsFor(s, T, kind)[0]; return p ? { x: p.x, z: p.z } : null; }
     const by = B.near && T.places.filter(p => !p.hidden && (p.kind === B.near.what || build(p).line === B.near.what)), hub = by?.length ? by[0] : { x: MID, z: MID }; let best = null, least = 1e9;
-    const tight = crowded(T, B.size); for (let z = 2; z < N - 4; z++) for (let x = 2; x < N - 4; x++) { if (tight[z * N + x]) continue; const d = Math.hypot(x - hub.x, z - hub.z) * (by?.length ? 1.5 : 1) + Math.hypot(x - MID, z - MID) * .6; if (d >= least || d < 1.5 || siteProblem(s, T, kind, x, z, true)) continue; best = { x, z }; least = d; }
+    for (const path of [1, 0]) { const tight = crowded(T, B.size, path); for (let z = 2; z < N - 4; z++) for (let x = 2; x < N - 4; x++) { if (tight[z * N + x]) continue; const d = Math.hypot(x - hub.x, z - hub.z) * (by?.length ? 1.5 : 1) + Math.hypot(x - MID, z - MID) * .6; if (d >= least || d < 1.5 || siteProblem(s, T, kind, x, z, true)) continue; best = { x, z }; least = d; } if (best) break; }
     return best;
 }
-// The corners where a building of this size would not leave a path's width to its neighbours. The game picks no such place by itself.
-const crowded = (T, [w, d]) => { const out = new Uint8Array(N * N); for (const p of T.places) { const [a, b] = build(p).size; for (let z = Math.max(0, p.z - d); z <= Math.min(N - 1, p.z + b); z++) out.fill(1, z * N + Math.max(0, p.x - w), z * N + Math.min(N - 1, p.x + a) + 1); } return out; };
+// The corners where a building of this size would touch another, or with `path` 1 not leave a path's width to it.
+const crowded = (T, [w, d], path) => { const out = new Uint8Array(N * N); for (const p of T.places) { const [a, b] = build(p).size; if (!path && build(p).ring) continue; for (let z = Math.max(0, p.z - d + 1 - path); z <= Math.min(N - 1, p.z + b - 1 + path); z++) out.fill(1, z * N + Math.max(0, p.x - w + 1 - path), z * N + Math.min(N - 1, p.x + a - 1 + path) + 1); } return out; };
+// Whether there is room for it at all. Buildings of one size share the answer, and it is looked for again only when something was put up or taken down.
+const LIKE = new Map(), like = kind => { const B = BUILDS[kind], k = `${B.size}|${!!B.shore}`; if (!LIKE.has(k)) LIKE.set(k, kind); return LIKE.get(k); }, grounds = new WeakMap();
+export function roomFor(s, T, kind) { const B = BUILDS[kind], one = like(kind), now = `${T.nextId}|${T.places.length}`; if (B.ring || B.on) return true; let m = grounds.get(T); if (m?.now !== now) grounds.set(T, m = { now, by: new Map() }); if (!m.by.has(one)) m.by.set(one, !!siteFor(s, T, one)); return m.by.get(one); }
+// What could make room when no ground is left: the fewest buildings that the town can spare. Empty homes come first, then places where nobody works, then one of many. → [{ p, why }], the first to go first
+const clearing = kept((s, T, kind) => {
+    const [w, d] = BUILDS[kind].size, extra = homes(s, T) - T.people - 4, many = {}, who = new Array(N * N), spare = new Map(); for (const p of T.places) many[p.kind] = (many[p.kind] || 0) + 1;
+    for (const p of T.places) { const B = build(p), [a, b] = B.size, n = many[p.kind]; if (B.ring) continue; for (let z = 0; z < b; z++) for (let x = 0; x < a; x++) who[(p.z + z) * N + p.x + x] = p; const [by, why] = B.wild || B.unique || B.wonder || B.line === 'hearth' || !working(p) || p.next ? [] : B.homes ? B.homes <= extra ? [1, 'nobody would miss it'] : [] : B.slots && !p.work && n > 1 ? [2, 'nobody works there'] : n > 3 ? [5, `you have ${n} of them`] : []; if (by) spare.set(p, { p, by, why }); }
+    let best = null, least = 1e9; for (let z = 2; z < N - 4; z++) for (let x = 2; x < N - 4; x++) { const all = new Set(); let v = Math.hypot(x - MID, z - MID) * .01; for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const p = who[(z + j) * N + x + i]; if (p && !all.has(p)) { all.add(p); v += spare.get(p)?.by ?? 1e9; } } if (v < least && all.size && !siteProblem(s, T, kind, x, z, true)) { best = all; least = v; } }
+    return best ? [...best].map(p => spare.get(p)).sort((a, b) => a.by - b.by) : [];
+});
+const noRoom = (s, T, kind) => { const q = clearing(s, T, like(kind))[0]; return q ? { text: `No free ground is left for it. You could take down: ${build(q.p).name.toLowerCase()} (${q.why}).`, clear: q.p.id, show: { place: q.p.id } } : { text: BUILDS[kind].shore ? 'There is no free place at the water for it.' : 'No free ground is left for it. Take something down first.', show: BUILDS[kind].shore ? undefined : { busy: true } }; };
 
 /* ---------- what things cost ---------- */
 
@@ -70,16 +81,18 @@ export function lack(s, T, g, n) {
 
 /* ---------- what a place makes ---------- */
 
-const nearBy = (T, p, N2) => { if (!N2) return 0; const [w, d] = build(p).size, n = T.places.filter(q => q !== p && working(q) && !q.hidden && (q.kind === N2.what || build(q).line === N2.what) && Math.hypot(q.x + build(q).size[0] / 2 - p.x - w / 2, q.z + build(q).size[1] / 2 - p.z - d / 2) <= N2.range).length; return Math.min(N2.max || 1, n) * N2.by; };
+export const nearBy = (T, p, N2) => { if (!N2) return 0; const [w, d] = build(p).size, n = T.places.filter(q => q !== p && working(q) && !q.hidden && (q.kind === N2.what || build(q).line === N2.what) && Math.hypot(q.x + build(q).size[0] / 2 - p.x - w / 2, q.z + build(q).size[1] / 2 - p.z - d / 2) <= N2.range).length; return Math.min(N2.max || 1, n) * N2.by; };
 export const slots = (s, p) => { const B = build(p); return B.slots ? Math.max(0, B.slots + Math.round(sum(s, `slots@${p.kind}`, `slots@${B.line}`))) : 0; };
 export const usable = (s, p) => working(p) && !p.hidden && !p.closed && (!build(p).needs || !!s.tech.done[build(p).needs]);
+// How well staffed and fed a building is, 0 to 1. One without workers always is.
+export const staffed = (s, p) => build(p).slots ? p.work / Math.max(1, slots(s, p)) * (p.fed ?? 1) : 1;
 const spiritK = T => .75 + T.spirits / 200;
 // Everything that decides what `p` gives with `n` people in it, a season: { makes: {good}, uses: {good}, ideas, why: [{ by, why }] }.
 export function output(s, T, p, n = p.work) {
     const B = build(p), out = { makes: {}, uses: {}, ideas: 0, why: [] }; if (!usable(s, p)) return out; const now = season(s);
     const near = nearBy(T, p, B.near), keys = [`make@${p.kind}`, `make@${B.line}`]; let k = 1; if (near) { k += near; out.why.push({ by: near, why: `Close to ${BUILDS[B.near.what]?.name.toLowerCase() || B.near.name || B.near.what}` }); }
     for (const key of keys) for (const e of list(s, key)) { k += e.by; out.why.push(e); }
-    for (const h of T.places) { const H = build(h).helps; if (H && usable(s, h) && H.what.some(w => w === p.kind || w === B.line)) { const share = build(h).slots ? h.work / slots(s, h) * h.fed : 1, by = H.by * share; if (by > .001) { k += by; out.why.push({ by, why: build(h).name }); } } }
+    for (const h of T.places) { const H = build(h).helps; if (H && usable(s, h) && H.what.some(w => w === p.kind || w === B.line)) { const by = helpNow(s, h); if (by > .001) { k += by; out.why.push({ by, why: build(h).name }); } } }
     let time = 1; if (B.seasons && T.body === 'earth') { time = B.seasons[now]; if (now === 3) time = Math.min(1, time + Math.max(0, sum(s, 'winterfood')) * (B.makes?.food ? 1 : 0)); if (Math.abs(time - 1) > .01) out.why.push({ by: time - 1, why: SEASONS[now], season: true }); }
     const spirit = spiritK(T); if (n && Math.abs(spirit - 1) > .02) out.why.push({ by: spirit - 1, why: T.spirits > 50 ? 'Good spirits' : 'Low spirits' });
     const lit = B.power < 0 ? .3 + .7 * powerShare(s, T) : 1; if (lit < .99) out.why.push({ by: lit - 1, why: 'Not enough power' }); const fed = p.fed ?? 1, base = Math.max(.1, k) * time * spirit * fed * lit, made = {}, given = {};
@@ -88,10 +101,10 @@ export function output(s, T, p, n = p.work) {
     if (B.ideas) out.ideas = B.ideas * n * base; if (B.ideasGiven) out.ideas += B.ideasGiven; return out;
 }
 // Power is not stored: what the stations give now against what everything asks for. A building asks with power: -2, a station gives with power: 12 when it is fully staffed and fed.
-export const power = kept((s, T) => { let give = 0, ask = 0; for (const p of T.places) { const n = build(p).power; if (!n || !usable(s, p)) continue; if (n > 0) give += n * (build(p).slots ? p.work / Math.max(1, slots(s, p)) * (p.fed ?? 1) : 1); else if (!build(p).slots || p.work) ask -= n; } return { give: give * (1 + sum(s, 'power')), ask: ask * Math.max(.3, 1 + sum(s, 'use.power')) }; });
+export const power = kept((s, T) => { let give = 0, ask = 0; for (const p of T.places) { const n = build(p).power; if (!n || !usable(s, p)) continue; if (n > 0) give += n * staffed(s, p); else if (!build(p).slots || p.work) ask -= n; } return { give: give * (1 + sum(s, 'power')), ask: ask * Math.max(.3, 1 + sum(s, 'use.power')) }; });
 const powerShare = (s, T) => { const { give, ask } = power(s, T); return ask <= give ? 1 : ask ? give / ask : 1; };
-export const helpNow = (s, p) => { const H = build(p).helps; return H ? H.by * (build(p).slots ? p.work / Math.max(1, slots(s, p)) * (p.fed ?? 1) : 1) : 0; };
-export const eaten = (s, T) => T.people * Math.max(.3, 1 + sum(s, 'eat')), burnt = (s, T) => T.body === 'earth' && inAge('wood', s.age) && winter(s) ? T.people * .34 * Math.max(.1, 1 + sum(s, 'cold')) * ({ cold: 1.4, desert: .4, hot: .3, wet: .6, dry: .8 }[T.site.climate] || 1) : 0;
+export const helpNow = (s, p) => { const H = build(p).helps; return H ? H.by * staffed(s, p) : 0; };
+export const eaten = (s, T) => T.people * Math.max(.3, 1 + sum(s, 'eat')), winterWood = (s, T) => T.body === 'earth' && inAge('wood', s.age) ? T.people * .34 * Math.max(.1, 1 + sum(s, 'cold')) * ({ cold: 1.4, desert: .4, hot: .3, wet: .6, dry: .8 }[T.site.climate] || 1) : 0, burnt = (s, T) => winter(s) ? winterWood(s, T) : 0;
 // All that comes and goes, a season: { food: { make, use, net, parts: [{ why, by }] }, … }. What the world outside sends (routes, provinces) comes from s.flows, which other parts of the rules fill.
 // From the third age on people want more than bread: what one person uses in a season, age by age. They take what the stores can spare, and more of what there is plenty of.
 const DAILY = [{}, {}, { cloth: .16, luxury: .06 }, { cloth: .24, luxury: .08, books: .12 }, { wares: .5, luxury: .1, coal: .7 }, { wares: .9, oil: .5 }, { wares: 1.2, electronics: .4 }, { wares: 1.5, electronics: .6 }];
@@ -155,13 +168,15 @@ export const limit = (s, kind) => { const B = BUILDS[kind]; return B.unique ? 1 
 // How many places of its line are taken, as the limit counts them.
 const taken = (s, T, kind) => { const B = BUILDS[kind]; return T.places.filter(p => build(p).line === B.line && (p.kind === kind || !B.unique) && !build(p).wild).length; };
 // The older building here that grows into this kind, where a second one beside it makes no sense or has no room. It is turned into the new one; nothing else is put up.
+// A building here that can become this one.
+export const older = (T, kind) => T.places.find(p => leadsTo(p.kind, kind) && !p.next);
 export function elder(s, T, kind) { const B = BUILDS[kind]; if (B.unique && T.places.some(p => p.kind === kind || p.next?.kind === kind) || !(B.unique || B.ring || B.line === 'hearth' || taken(s, T, kind) >= limit(s, kind))) return null; const old = T.places.filter(p => leadsTo((p.next || p).kind, kind)); return old.find(p => working(p) && !p.next) || old[0] || null; }
 // What this place can become: now, and later with an idea that is still missing. A step that has been overtaken is left out.
 export function becomes(s, T, p) { const all = Object.keys(BUILDS).filter(k => BUILDS[k].age <= s.age && fits(BUILDS[k], T) && leadsTo(p.kind, k)), now = all.filter(k => open(s, k)); return { now: now.filter(k => !now.some(n => leadsTo(k, n))), later: all.filter(k => !now.includes(k) && !s.shut[k] && !now.some(n => leadsTo(k, n)) && BUILDS[k].from.some(f => f === p.kind || now.includes(f))) }; }
 const need = (s, T, kind) => { const B = BUILDS[kind]; if (!B || B.wild) return [{ text: 'That cannot be built.' }]; if (B.age > s.age) return [{ text: 'That belongs to a later age.' }]; if (!fits(B, T)) return [{ text: T.body === 'earth' ? 'That is for other worlds.' : 'That is for Earth.' }]; if (s.shut[kind]) return [{ text: s.shut[kind] }]; if (!open(s, kind)) return [{ text: 'Your people do not know how yet.', show: { opens: kind } }]; if (B.grown && !T.places.some(p => B.from.includes(p.kind) && p.built >= 1)) return [{ text: `First: ${BUILDS[B.from[0]].name}.`, show: { build: B.from[0] } }]; return []; };
 command('build', {
     can: (s, c) => { const T = town(s, c), B = BUILDS[c.kind], no = need(s, T, c.kind); if (no.length) return no; const n = taken(s, T, c.kind), most = limit(s, c.kind), out = [];
-        if (B.unique && T.places.some(p => p.kind === c.kind || p.next?.kind === c.kind)) return [{ text: T.places.some(p => p.kind === c.kind && p.built >= 1) ? 'You have one, and one is enough.' : 'The builders are at it already.', show: { kind: c.kind } }]; const old = elder(s, T, c.kind); if (old) return [{ text: `Turn the ${build(old).name.toLowerCase()} into this. You need no second one.`, show: { upgrade: c.kind } }]; if (n >= most) out.push({ text: `You can have ${most} of these for now.`, show: B.more_ ? { tech: B.more_ } : undefined }); else if (B.on && !spotsFor(s, T, c.kind).length) return [{ text: `There is no free place for another: it has to stand on ${BUILDS[B.on].the || BUILDS[B.on].name.toLowerCase()}.` }]; out.push(...missing(s, T, costOf(s, c.kind, T))); if (c.x !== undefined) { const p = siteProblem(s, T, c.kind, c.x, c.z); if (p) out.push({ text: p, spot: true }); } return out; },
+        if (B.unique && T.places.some(p => p.kind === c.kind || p.next?.kind === c.kind)) return [{ text: T.places.some(p => p.kind === c.kind && p.built >= 1) ? 'You have one, and one is enough.' : 'The builders are at it already.', show: { kind: c.kind } }]; const old = elder(s, T, c.kind); if (old) return [{ text: `Turn the ${build(old).name.toLowerCase()} into this. You need no second one.`, show: { upgrade: c.kind } }]; if (n >= most) out.push({ text: `You can have ${most} of these for now.`, show: B.more_ ? { tech: B.more_ } : undefined }); else if (B.on && !spotsFor(s, T, c.kind).length) return [{ text: `There is no free place for another: it has to stand on ${BUILDS[B.on].the || BUILDS[B.on].name.toLowerCase()}.` }]; out.push(...missing(s, T, costOf(s, c.kind, T))); if (c.x !== undefined) { const p = siteProblem(s, T, c.kind, c.x, c.z); if (p) out.push({ text: p, spot: true }); } else if (!out.length && !roomFor(s, T, c.kind)) out.push(noRoom(s, T, c.kind)); return out; },
     act: (s, c) => { const T = town(s, c), B = BUILDS[c.kind], cost = costOf(s, c.kind, T), at = c.x === undefined ? siteFor(s, T, c.kind) : c; if (!at) return null; for (const g in cost) T.goods[g] -= cost[g]; let spare = 0; if (B.on) { const p = T.places.find(p => p.kind === B.on && !p.hidden && cells(c.kind, at.x, at.z).some(([i, j]) => covers(p, i, j))); if (p) { spare = p; T.places.splice(T.places.indexOf(p), 1); } } const p = { id: T.nextId++, kind: c.kind, x: at.x, z: at.z, turn: c.turn || 0, work: 0, want: null, built: 0, fed: 1, paid: cost, ...(spare ? { was: spare.kind } : {}) }; T.places.push(p); news(s, { type: 'start', place: p.id, town: T.id }); return p.id; }
 });
 command('upgrade', {

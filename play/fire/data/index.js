@@ -11,7 +11,6 @@ files.forEach((f, i) => {
     for (const k in f.events || {}) EVENTS[k] = { id: k, ...f.events[k] }; TRADITIONS.push(...(f.traditions || [])); Object.assign(LAWS, f.laws || {}); Object.assign(ENDINGS, f.endings || {});
 });
 // How many ages are written, from the first on. The last of them ends with a pause instead of a new age.
-export const WRITTEN = (n => n < 0 ? files.length : n)(files.findIndex(f => !Object.keys(f.techs || {}).length));
 // Which idea opens which building.
 export const OPENS = {}; for (const id in TECHS) for (const k of TECHS[id].opens || []) (OPENS[k] ||= []).push(id);
 export { LAWS, LEANINGS, TRADITIONS };

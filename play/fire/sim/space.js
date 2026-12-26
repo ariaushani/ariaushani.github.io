@@ -10,19 +10,19 @@ import { PARTS } from '../data/parts.js';
 import { MISSIONS } from '../data/missions.js';
 import { BODIES, WORLDS } from '../data/bodies.js';
 import { READY } from '../data/designs.js';
-import { SEASON, act, can, clamp, command, everySecond, kept, lasting, news, remember, setFlows, source, span, sum, touch } from './core.js';
-import { assign, build, cap, elder, costOf, count, eaten, fits, free, home, homes, join, lack, most, newTown, open, place, power, rates, siteFor, sites, slots, total, usable, working } from './town.js';
+import { SEASON, act, can, clamp, command, everySecond, kept, lasting, listed, news, remember, setFlows, source, span, sum, touch } from './core.js';
+import { assign, build, cap, elder, costOf, count, eaten, fits, free, home, homes, join, lack, most, newTown, open, place, power, rates, siteFor, sites, slots, staffed, total, usable, working } from './town.js';
 import { MID } from './land.js';
 import { roll } from './rng.js';
 import { questions } from './ask.js';
-import { KEYNAMES, acts } from './story.js';
+import { KEYNAMES, acts, apply } from './story.js';
 import * as A from './advice.js';
 import { habits } from './bot.js';
 import { arrived, fly, launch, newFlight, tryOut } from './flight.js';
 import { bestDesign, costOfDesign, extrasFor, verdict } from './design.js';
 import { makeStars, windowOf } from './sky.js';
 
-const { round, floor, min, max, sqrt } = Math, low = t => t.charAt(0).toLowerCase() + t.slice(1), listed = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
+const { round, floor, min, max, sqrt } = Math, low = t => t.charAt(0).toLowerCase() + t.slice(1);
 Object.assign(KEYNAMES, { launchcost: 'cost of rockets', missionrisk: 'faults in flight', cargo: 'what supply ships carry', 'make@farm': 'farms', planes: 'planes', bond: 'closeness of far towns' });
 export const space = s => s.space ||= { next: 1, pad: null, ships: [], sats: [], done: {}, first: {}, hand: {}, lost: {}, lessons: {}, half: {}, launches: 0, losses: 0, designs: {}, drawer: [], lines: {}, free: {}, worlds: {}, flying: null, stars: null, target: null, log: [] };
 
@@ -32,7 +32,8 @@ export const partOpen = (s, id) => !!PARTS[id] && (PARTS[id].free ? s.age >= 7 :
 export const openParts = kept(s => new Set(Object.keys(PARTS).filter(id => partOpen(s, id))));
 // The idea that brings a part.
 export const partIdea = id => (OPENS[id] || []).find(i => !TECHS[i].not) || (OPENS[id] || [])[0];
-export const extraNow = (s, M) => M.travel ? windowOf(s, 'earth', M.id === 'icedrop' ? 'belt' : M.to === 'europa' || M.to === 'neptune' ? 'jupiter' : M.to).extra || 0 : 0;
+// How the planets stand for a mission now, and what that costs on top.
+export const skyNow = (s, M) => M.travel ? windowOf(s, 'earth', M.road) : null, extraNow = (s, M) => skyNow(s, M)?.extra || 0;
 // The ready-made rocket: the cheapest of the tested ones that these people can build today.
 const chosen = new Map(), tested = (s, id, extra = extraNow(s, MISSIONS[id])) => { const O = openParts(s); return (READY[id] || []).filter(d => d.extra >= extra - .001 && O.has(MISSIONS[id].payload) && d.stages.every(st => O.has(st.engine) && st.tanks.every(t => O.has(t)) && (!st.boosters || O.has(st.boosters)))); };
 export function readyMade(s, id, extra = 0) {
@@ -69,7 +70,7 @@ export const risk = s => max(.12, 1 + total(s, home(s), 'missionrisk'));
 // The chance of each fault on this rocket, and whether it would be the end of it: [{ kind, p, name, bad }]
 const seen = new Map();
 export function dangers(s, D, M) {
-    const S = space(s), k = risk(s) * (D.extras?.includes('p_brain') ? .67 : 1) * (PARTS[D.payload].crew ? .6 : 1) * (S.done[M.id] ? .4 : 1) * (M.id === 'hop' ? 0 : 1) * ((S.lost[M.id] || 0) > 1 ? .25 : 1); if (M.orbit) return [];
+    const S = space(s), k = risk(s) * (D.extras?.includes('p_brain') ? .67 : 1) * (PARTS[D.payload].crew ? .6 : 1) * (S.done[M.id] ? .4 : 1) * (M.safe ? 0 : 1) * ((S.lost[M.id] || 0) > 1 ? .25 : 1); if (M.orbit) return [];
     return Object.entries(FAULTS).filter(([kind]) => kind !== 'booster' || D.stages[0]?.boosters).map(([kind, f]) => { const key = `${kind}|${M.id}|${JSON.stringify([D.stages, D.extras])}`; if (!seen.has(key)) { if (seen.size > 300) seen.clear(); let bad = 0; if (kind === 'booster') bad = 1; else if (kind !== 'drift') for (const [stage, at] of [[0, .4], [1, .35]]) if (D.stages[stage]) bad += (fly(newFlight(D, M, { faults: [{ kind, stage, at }] })).over.ok ? 0 : 1) / min(2, D.stages.length); seen.set(key, bad); } const n = kind === 'engine' ? 1 + (D.stages.reduce((a, st) => a + (st.n || 1), 0) - 1) * .06 : 1; return { kind, name: f.name, p: f.p * n * k * .5 ** (S.lessons[kind] || 0), bad: seen.get(key) }; });
 }
 export const chance = (s, D, M) => dangers(s, D, M).reduce((a, d) => a * (1 - d.p * d.bad), 1);
@@ -111,7 +112,7 @@ command('report', {
 command('arrive', { can: (s, c) => { const q = space(s).ships.find(q => q.id === c.ship); return q?.there ? [] : [{ text: 'It is still on the way.', wait: q ? q.t1 - s.t : null }]; }, act: (s, c) => { const S = space(s), q = S.ships.find(q => q.id === c.ship), M = MISSIONS[q.mission]; S.ships.splice(S.ships.indexOf(q), 1); const P = { mission: q.mission, design: q.design }; if (c.how === 'crew') { const F = fly(flight(s, P, 1, q.res.craft)); return ended(s, M, q.design, { ok: F.over.ok, why: F.why, text: F.over.text }); } S.flying = { ...P, part: 1, t: s.t }; const F = flight(s, P, 1, q.res.craft); F.auto = c.how !== 'hand'; F.hand = !F.auto; launch(F); return F; } });
 everySecond(25, s => {
     const S = s.space; if (!S) return; if (S.flying && s.t > S.flying.t + 3) { const W = S.flying, M = MISSIONS[W.mission]; S.flying = null; if (W.part) ended(s, M, W.design, { ok: true }); else { const F = fly(flight(s, W)); send(s, W, M, { ok: F.over.ok, why: F.why, text: F.over.text, craft: M.travel ? arrived(F, M) : null }); } } // the page was closed in the middle of a flight
-    for (const q of [...S.ships]) { if (s.t < q.t1) continue; if (q.kind === 'supply' || q.gone) { S.ships.splice(S.ships.indexOf(q), 1); continue; } const M = MISSIONS[q.mission]; if (q.res.ok && M.arrive) { if (!q.there) { q.there = s.t; q.t1 = s.t; news(s, { type: 'there', ship: q.id, mission: M.id, body: M.to, icon: 'space', text: `${M.name}: the ship has arrived. You can land it yourself.`, show: { tab: 'missions', mission: M.id } }); touch(s); if (M.id !== 'starark' && !flown(s, M.id)) continue; } if (s.t - q.there < 60 && !flown(s, M.id)) continue; act(s, { do: 'arrive', ship: q.id, how: 'crew' }); continue; } S.ships.splice(S.ships.indexOf(q), 1); ended(s, M, q.design, q.res); }
+    for (const q of [...S.ships]) { if (s.t < q.t1) continue; if (q.kind === 'supply' || q.gone) { S.ships.splice(S.ships.indexOf(q), 1); continue; } const M = MISSIONS[q.mission]; if (q.res.ok && M.arrive) { if (!q.there) { q.there = s.t; q.t1 = s.t; news(s, { type: 'there', ship: q.id, mission: M.id, body: M.to, icon: 'space', text: `${M.name}: the ship has arrived. You can land it yourself.`, show: { tab: 'missions', mission: M.id } }); touch(s); } if (s.t - q.there < 60 && !flown(s, M.id)) continue; act(s, { do: 'arrive', ship: q.id, how: 'crew' }); continue; } S.ships.splice(S.ships.indexOf(q), 1); ended(s, M, q.design, q.res); }
 });
 
 /* ---------- what stays of it ---------- */
@@ -120,16 +121,16 @@ const LESSON = { engine: 'They found the crack in the pump. An engine stops half
 function ended(s, M, D, { ok, why, text, hand, watched }) {
     const S = space(s), n = (S.done[M.id] || 0) + (ok ? 1 : 0), first = ok && n === 1, out = { ok, mission: M.id, first, why, text, lines: [] }; S.log.unshift({ t: s.t, mission: M.id, ok, why, hand: !!hand }); S.log.length = min(S.log.length, 40);
     if (!ok) { S.losses++; S.lost[M.id] = (S.lost[M.id] || 0) + 1; S.half[M.id] = true; if (FAULTS[why]) S.lessons[why] = (S.lessons[why] || 0) + 1; const ideas = 80 + 40 * (M.age - 6) + (M.travel ? 120 : 0); s.tech.spare = (s.tech.spare || 0) + ideas; out.lines.push(`+${ideas} ideas from what is left of it.`, LESSON[why] || 'They know now what was missing.', 'The next rocket for this costs half.'); if (PARTS[D.payload].crew) out.lines.push('The small rocket on top pulled the cabin clear. Everybody is alive.'); remember(s, `${M.name}: it did not work this time. ${text || ''}`, 'rocket'); news(s, { type: 'mission', id: M.id, ok: false, why, says: text, lines: out.lines, ...(watched ? {} : { icon: 'warn', tone: 'bad', text: `${M.name}: it did not work this time. ${text || ''} The next rocket for this costs half.`, show: { tab: 'missions', mission: M.id } }) }); touch(s); return out; }
-    S.done[M.id] = n; delete S.half[M.id]; if (first) { S.first[M.id] = s.t; for (const e of M.once || []) if (e.ideas) s.tech.spare = (s.tech.spare || 0) + e.ideas; if (M.sky) S.sats.push({ id: S.next++, name: M.name, body: 'earth', kind: M.sky, parts: 1 }); if (M.id === 'stationlab') { const st = S.sats.find(q => q.kind === 'station'); if (st) st.parts = 2; } if (M.id === 'sunshade') s.flags.sunshade = true; if (M.line) S.lines[M.line] = s.t; remember(s, M.then, 'rocket'); lasting(s, 'spirits', PARTS[D.payload].crew ? 8 : 4, 120, M.name); }
+    S.done[M.id] = n; delete S.half[M.id]; if (first) { S.first[M.id] = s.t; apply(s, M.once); if (M.sky) S.sats.push({ id: S.next++, name: M.name, body: 'earth', kind: M.sky, parts: 1 }); const with_ = M.joins && S.sats.find(q => q.kind === M.joins); if (with_) with_.parts++; if (M.line) S.lines[M.line] = s.t; remember(s, M.then, 'rocket'); lasting(s, 'spirits', PARTS[D.payload].crew ? 8 : 4, 120, M.name); }
     if (M.town && !s.towns.some(T => T.body === M.town)) out.town = found(s, M.town, M.settlers); if (!first && M.job) { const coin = jobPay(s, M); home(s).goods.coin = min(cap(s, home(s), 'coin'), (home(s).goods.coin || 0) + coin); out.lines.push(`+${coin} coin from those who asked for it.`); }
-    if (M.id === 'starark') { S.target ||= stars(s)[0].id; const q = { id: S.next++, name: M.name, mission: M.id, from: 'earth', to: 'star', t0: s.t, t1: s.t + 1e9, kind: 'ark', gone: true }; S.ships.push(q); news(s, { type: 'arrived' }); } flowsNow(s); touch(s); if (first) out.lines.push(...gains(s, M).map(g => g.text)); news(s, { type: 'mission', id: M.id, ok: true, first, hand: !!hand, lines: out.lines, town: out.town?.id, ...(watched ? {} : { icon: 'space', text: `${M.name}: it worked. ${out.lines.slice(0, 2).map(l => l.replace(/\.$/, '')).join('. ')}.`, show: out.town ? { tab: 'missions', world: M.town } : { tab: 'missions', mission: M.id } }) }); return out;
+    if (M.to === 'star') { S.target ||= stars(s)[0].id; const q = { id: S.next++, name: M.name, mission: M.id, from: 'earth', to: 'star', t0: s.t, t1: s.t + 1e9, kind: 'ark', gone: true }; S.ships.push(q); news(s, { type: 'arrived' }); } flowsNow(s); touch(s); if (first) out.lines.push(...gains(s, M).map(g => g.text)); news(s, { type: 'mission', id: M.id, ok: true, first, hand: !!hand, lines: out.lines, town: out.town?.id, ...(watched ? {} : { icon: 'space', text: `${M.name}: it worked. ${out.lines.slice(0, 2).map(l => l.replace(/\.$/, '')).join('. ')}.`, show: out.town ? { tab: 'missions', world: M.town } : { tab: 'missions', mission: M.id } }) }); return out;
 }
 export const jobPay = (s, M) => { const D = designFor(s, M.id), c = D ? rocketCost(s, D, M) : {}; return round(((c.alloys || 0) * 1.3 + (c.fuel || 0) * .8 + (c.electronics || 0) * 1.8 + 60) * 1.2 / 10) * 10; };
 // The gains of a mission in words, with the numbers: [{ text }]
-const POINT = { spirits: 'spirits', trust: 'trust with every people', reach: 'lands of reach', planes: 'trade plane' }, WORDS = { 'make@farm': 'from every farm', 'make.alloys': 'alloys', ideas: 'ideas', load: 'on every trade', influence: 'influence', grow: 'growth', missionrisk: 'faults in flight', cargo: 'on every supply ship' };
+const POINT = { spirits: 'spirits', reach: 'lands of reach', planes: 'trade plane' }, WORDS = { trust: 'trust gained with every people', 'make@farm': 'from every farm', 'make.alloys': 'alloys', ideas: 'ideas', load: 'on every trade', influence: 'influence', grow: 'growth', missionrisk: 'faults in flight', cargo: 'on every supply ship' };
 export function gains(s, M) {
     const out = [], add = text => out.push({ text }); if (M.town) add(`A town ${WORLDS[M.town].at}, with ${M.settlers} people`); if (M.line) add(`Supply ships to ${WORLDS[M.line].name === 'The Moon' ? 'the Moon' : WORLDS[M.line].name} fly by themselves, with three times as much, and bring settlers`); if (M.flow?.ideas) add(`+${M.flow.ideas} ideas a season`); if (M.flow?.coin) add(`+${M.flow.coin} coin a season`); if (M.flow?.alloys) add(`+${M.flow.alloys} alloys a season`);
-    for (const [key, by] of M.does) add(POINT[key] ? `+${key === 'trust' ? by.toString().replace('0.', '0.') : by} ${POINT[key]}` : `${by < 0 ? '−' : '+'}${round(Math.abs(by) * 100)}% ${WORDS[key] || KEYNAMES[key] || key}`); for (const e of M.once || []) if (e.ideas) add(`+${e.ideas} ideas at once`); if (M.aloft) add(`${M.aloft} people live up there`); if (M.green) add(`Mars comes ${M.green > 20 ? 'a good step' : 'a step'} closer to life`); const next = Object.values(MISSIONS).filter(x => x.needs.flown?.includes(M.id) && x.age <= s.age).map(x => low(x.name)); if (next.length && !M.town) add(`Opens the way to: ${listed(next.slice(0, 3))}`); return out;
+    for (const [key, by] of M.does) add(POINT[key] ? `+${by} ${POINT[key]}` : `${by < 0 ? '−' : '+'}${round(Math.abs(by) * 100)}% ${WORDS[key] || KEYNAMES[key] || key}`); for (const e of M.once || []) if (e.ideas) add(`+${e.ideas} ideas at once`); if (M.aloft) add(`${M.aloft} people live up there`); if (M.green) add(`Mars comes ${M.green > 20 ? 'a good step' : 'a step'} closer to life`); const next = Object.values(MISSIONS).filter(x => x.needs.flown?.includes(M.id) && x.age <= s.age).map(x => low(x.name)); if (next.length && !M.town) add(`Opens the way to: ${listed(next.slice(0, 3))}`); return out;
 }
 source(s => { const S = s.space, out = []; if (S) for (const id in S.done) for (const [key, by] of MISSIONS[id]?.does || []) out.push({ key, by, why: MISSIONS[id].name }); return out; });
 
@@ -141,7 +142,7 @@ export function found(s, body, people = 4) {
 }
 command('byself', { can: (s, c) => s.towns[c.town]?.id ? [] : [{ text: 'That is for towns on other worlds.' }], act: (s, c) => { s.towns[c.town].byself = c.on; } });
 // Air is like power: what gives it now, against what breathes it. { give, ask }
-export function air(s, T) { let give = 0, ask = T.people; for (const p of T.places) { const n = build(p).air; if (!n || !usable(s, p)) continue; if (n > 0) give += n * (build(p).slots ? p.work / max(1, slots(s, p)) * (p.fed ?? 1) : 1); else ask -= n; } const bad = T.broken?.air; return { give: round(give * (bad ? 1 + bad.by : 1) * 10) / 10, ask }; }
+export function air(s, T) { let give = 0, ask = T.people; for (const p of T.places) { const n = build(p).air; if (!n || !usable(s, p)) continue; if (n > 0) give += n * staffed(s, p); else ask -= n; } const bad = T.broken?.air; return { give: round(give * (bad ? 1 + bad.by : 1) * 10) / 10, ask }; }
 export const watts = (s, T) => { const w = power(s, T), bad = T.broken?.power; return bad ? { give: w.give * (1 + bad.by), ask: w.ask } : w; };
 export const breath = (s, T) => { const a = air(s, T), w = watts(s, T), part = ({ give, ask }) => ask <= 0 ? 1 : min(1, give / ask); return round(100 * min(part(a), part(w))); };
 // What a town there lacks first, and the building that helps: { why, build, feel } or null.
@@ -167,10 +168,10 @@ export function flowsNow(s) {
         const r = rates(s, T), down = {}, up = {}; let room = carries(s, T), back = carries(s, T); const own = g => r[g] ? r[g].net - (T.flows || []).reduce((n, f) => n + (f.goods[g] || 0), 0) : 0;
         for (const g of WANTED) { if (!inAge(g, s.age)) continue; const c = max(1, cap(s, T, g)), have = T.goods[g] || 0, mine = own(g), want = clamp(c * (g === 'wares' ? .3 : .75) - have, 0, c), need = g === 'food' ? max(0, -mine) + want / 2 : max(0, want / 2.5 - max(0, mine)), store = E.goods[g] || 0, spare = max(0, store - (g === 'food' ? eaten(s, E) * .5 : cap(s, E, g) * .12)); const n = min(room, need, spare / 1.5); if (n >= 1) { down[g] = round(n); room -= n; } }
         for (const g of HOME) { if (!inAge(g, s.age) || down[g]) continue; const have = T.goods[g] || 0, c = max(1, cap(s, T, g)), mine = own(g); if (have < c * .55 && !(mine > 1 && have > c * .4) || (E.goods[g] || 0) > cap(s, E, g) * .98) continue; const n = min(back, max(0, mine) + (have - c * .4) / 3); if (n >= 1) { up[g] = round(n); back -= n; } }
-        const both = {}, back2 = {}; for (const g in down) both[g] = down[g]; for (const g in up) back2[g] = -up[g]; T.flows = [...(Object.keys(down).length ? [{ goods: both, why: 'Ships from Earth' }] : []), ...(Object.keys(up).length ? [{ goods: back2, why: 'Ships to Earth' }] : [])]; const show = { tab: 'missions', world: T.body }; if (Object.keys(down).length) out.push({ goods: Object.fromEntries(Object.entries(down).map(([g, n]) => [g, -n])), why: `Ships to ${T.name}`, show }); if (Object.keys(up).length) out.push({ goods: up, why: `Ships from ${T.name}`, show });
+        const both = {}, back2 = {}; for (const g in down) both[g] = down[g]; for (const g in up) back2[g] = -up[g]; T.flows = [...(Object.keys(down).length ? [{ way: 'down', goods: both, why: 'Ships from Earth' }] : []), ...(Object.keys(up).length ? [{ way: 'up', goods: back2, why: 'Ships to Earth' }] : [])]; const show = { tab: 'missions', world: T.body }; if (Object.keys(down).length) out.push({ goods: Object.fromEntries(Object.entries(down).map(([g, n]) => [g, -n])), why: `Ships to ${T.name}`, show }); if (Object.keys(up).length) out.push({ goods: up, why: `Ships from ${T.name}`, show });
     } setFlows(s, 'space', [...ideas, ...out]);
 }
-export const supplies = (s, T) => ({ down: T.flows?.find(f => f.why === 'Ships from Earth')?.goods || {}, up: Object.fromEntries(Object.entries(T.flows?.find(f => f.why === 'Ships to Earth')?.goods || {}).map(([g, n]) => [g, -n])), room: carries(s, T) });
+export const supplies = (s, T) => ({ down: T.flows?.find(f => f.way === 'down')?.goods || {}, up: Object.fromEntries(Object.entries(T.flows?.find(f => f.way === 'up')?.goods || {}).map(([g, n]) => [g, -n])), room: carries(s, T) });
 const settle = (s, T) => T.people < homes(s, T) && T.people < most(s, T) && !T.halt && T.goods.food > 5; // is there a bed, a meal and air for one more?
 everySecond(26, s => {
     const S = s.space; if (!S) return; if (s.t % 10 === 0) flowsNow(s); if (s.age >= 8 && !S.stars) { S.stars = makeStars(s.seed); S.target = S.stars[0].id; touch(s); }
@@ -178,7 +179,7 @@ everySecond(26, s => {
         for (const w in T.broken || {}) if (T.broken[w].until <= s.t) { delete T.broken[w]; touch(s); } if (s.t % 3 === T.id % 3) { keepAir(s, T); look(s, T); } if (T.halt) T.grown = 0;
         const each = (S.lines[T.body] ? 24 : 70) * s.pace ** .5; if (s.t - (T.settler || T.since || 0) >= each && settle(s, T)) { T.settler = s.t; join(s, T, 1, `A new settler has landed ${WORLDS[T.body].at}.`); }
         if (s.t % 7 === T.id % 7 && T.byself) byself(s, T);
-        const lap = 26 + 12 * (WORLDS[T.body]?.far || 0); if (s.t % 45 === T.id * 9 % 45 && T.flows?.length) { const back = !T.flows.some(f => f.why === 'Ships from Earth') || T.lastback === false && T.flows.length > 1; T.lastback = back; S.ships.push({ id: S.next++, name: back ? `Ship from ${T.name}` : `Ship to ${T.name}`, mission: 'supply', from: back ? T.body : 'earth', to: back ? 'earth' : T.body, t0: s.t, t1: s.t + lap, kind: 'supply', back }); if (s.t % 270 < 45) news(s, { type: 'shipin', town: T.id }); }
+        const lap = 26 + 12 * (WORLDS[T.body]?.far || 0); if (s.t % 45 === T.id * 9 % 45 && T.flows?.length) { const back = !T.flows.some(f => f.way === 'down') || T.lastback === false && T.flows.length > 1; T.lastback = back; S.ships.push({ id: S.next++, name: back ? `Ship from ${T.name}` : `Ship to ${T.name}`, mission: 'supply', from: back ? T.body : 'earth', to: back ? 'earth' : T.body, t0: s.t, t1: s.t + lap, kind: 'supply', back }); if (s.t % 270 < 45) news(s, { type: 'shipin', town: T.id }); }
         if (s.t % 15 === T.id % 15) bondStep(s, T);
     }
 });

@@ -16,7 +16,8 @@ export const everySecond = (order, fn) => { systems.push([order, fn]); systems.s
 
 export function can(s, c) { const d = commands[c.do]; if (!d) return { ok: false, why: [{ text: 'That is not possible.' }] }; const why = (d.can?.(s, c) || []).filter(Boolean); return { ok: !why.length, why }; }
 export function act(s, c) { const r = can(s, c); if (r.ok) { r.got = commands[c.do].act(s, c); touch(s); } return r; }
-export function step(s) { s.t++; if (s.t % SEASON === 0) touch(s); if (s.hold && s.hold.until <= s.t) { s.hold = null; touch(s); } if (s.effects.length && s.effects.some(e => e.until <= s.t)) { s.effects = s.effects.filter(e => e.until > s.t); touch(s); } for (const [, fn] of systems) fn(s); }
+// One second. With `oops`, a part that throws is told to it and the others still get their second.
+export function step(s, oops) { s.t++; if (s.t % SEASON === 0) touch(s); if (s.hold && s.hold.until <= s.t) { s.hold = null; touch(s); } if (s.effects.length && s.effects.some(e => e.until <= s.t)) { s.effects = s.effects.filter(e => e.until > s.t); touch(s); } for (const [, fn] of systems) if (!oops) fn(s); else try { fn(s); } catch (e) { oops(e); } }
 
 export const touch = s => { s.rev = (s.rev || 0) + 1; };
 // Work something out once and keep it until the state is touched.
@@ -36,7 +37,9 @@ export const take = s => s.news.splice(0);
 export const remember = (s, text, icon = 'star') => { s.book.push({ t: s.t, age: s.age, text, icon }); if (s.book.length > 400) s.book.splice(1, 1); };
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const listed = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`, plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // How long something still takes, in words a person would use. Seconds of the game, at normal speed.
 export const span = n => { n = Math.max(1, Math.round(n)); return n < 50 ? `${Math.max(5, Math.round(n / 5) * 5)} s` : n < 100 ? '1 min' : n < 5400 ? `${Math.round(n / 60)} min` : `${Math.round(n / 360) / 10} h`; };
 // What comes in from outside the town (routes, provinces, other worlds). Each part of the rules keeps its own list: { goods: { food: 3 }, ideas, why, show }, a season.
-export const setFlows = (s, src, list) => { s.flows = s.flows.filter(f => f.src !== src).concat(list.map(f => ({ src, goods: {}, ...f }))); touch(s); };
+// Told again and again; only a list that differs from the last one makes anything be worked out anew.
+export const setFlows = (s, src, list) => { const now = list.map(f => ({ src, goods: {}, ...f })), old = s.flows.filter(f => f.src === src); if (JSON.stringify(old) === JSON.stringify(now)) return; s.flows = s.flows.filter(f => f.src !== src).concat(now); touch(s); };

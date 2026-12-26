@@ -1,5 +1,5 @@
 // The title: go on, begin, or open a saved game; and the choices before a new one.
-import { AGES, TRADITIONS, WRITTEN } from '../data/index.js';
+import { AGES, TRADITIONS } from '../data/index.js';
 import { newGame } from '../sim/game.js';
 import { GROUND, LANDS, SIGNS } from './starts.js';
 import { plain } from './plain.js';
@@ -33,7 +33,7 @@ export function createTitle(app) {
     title.open = async () => {
         document.body.dataset.mode = 'title'; root.hidden = false; const all = await app.store.slots(), last = all?.find(n => n && n.slot === app.store.lastSlot()) || all?.filter(Boolean).sort((a, b) => b.at - a.at)[0], keys = make('div', 'keys');
         if (last) { const b = button('btn', `Go on with ${last.name}`, () => resume(last.slot)); keys.append(b, make('p', 'muted note', `${describe(last)}. Saved ${ago(last.at)}.`)); app.store.get(last.slot).then(r => { if (r.s && !app.playing) { title.s = r.s; app.views.town?.show(r.s, 0); app.views.town?.title?.(true); } }).catch(() => {}); } keys.append(button(last ? 'btn quiet' : 'btn', 'New game', begin), button('btn quiet', last ? 'Saved games' : 'Open a saved game', saved));
-        page('front', head('h1', 'First Fire'), make('p', 'lead', 'One people, from a campfire to several planets.'), keys, make('p', 'muted small', WRITTEN < AGES.length ? `The first ${WRITTEN} of ${AGES.length} ages are ready, ${WRITTEN} to ${WRITTEN + 1} hours of play. Your game is kept on this device, and it waits for you.` : 'A full game takes 20 to 35 hours. It is kept on this device, and it waits for you.')); app.views.town?.title?.(true); app.shell?.measure();
+        page('front', head('h1', 'First Fire'), make('p', 'lead', 'One people, from a campfire to several planets.'), keys, make('p', 'muted small', 'A full game takes 15 to 30 hours. It is kept on this device, and it waits for you.')); app.views.town?.title?.(true); app.shell?.measure();
     };
     title.close = () => { root.hidden = true; root.replaceChildren(); app.views.town?.title?.(false); };
     async function saved() {
@@ -52,7 +52,7 @@ export function createTitle(app) {
         const sw = c => { const i = make('i', 'swatch'); i.style.background = c; return i; }, sign = l => { const w = SIGNS[l.climate] || SIGNS.mild; return make('span', 'signs', icon(w[0]), make('span', '', [w[1], (GROUND[l.land] || '').toLowerCase(), l.river && 'river', l.coast && 'coast'].filter(Boolean).join(', '))); };
         page('sheet', head('h2', 'A new people'), make('div', 'field', lab, make('div', 'row', name, button('btn quiet small', 'Another', () => { name.value = mine.name = any(NAMES.filter(n => n !== name.value)); say.textContent = ''; }, 'Suggest another name')), say), group('Their colour', 'colours', COLOURS.map(([c, n]) => [c, [sw(c)], n]), mine.colour, v => { mine.colour = v; }),
             group('Where do they stop?', 'lands', LANDS.map(l => [l.id, [make('span', 'words', make('b', '', l.name), make('small', '', typeof l.start === 'string' ? l.start : ''), sign(l))]]), mine.land, v => { mine.land = v; }), old ? group('Which old story do they tell?', 'stories', [[null, [make('span', 'words', make('b', '', 'None'), make('small', '', 'A people with no past.'))]], ...old.all.map(t => [t.id, [make('span', 'words', make('b', '', t.name), make('small', '', `From ${old.name}. ${t.does.map(([k, v]) => plain(k, v, 1).text).join(', ')}.`))]])], mine.story, v => { mine.story = v; }) : '', group('How long should it take?', 'paces', [[1, [make('span', 'words', make('b', '', 'The full game'), make('small', '', '20 to 35 hours, in as many sittings as you like.'))]], [.5, [make('span', 'words', make('b', '', 'A shorter one'), make('small', '', 'About half as long. Ideas and buildings take half the time.'))]]], mine.pace, v => { mine.pace = v; }), make('div', 'keys stick', start, button('btn quiet', 'Back', title.open)));
-        async function go() { const words = name.value.replace(/\s+/g, ' ').trim(); if (!words) { say.textContent = 'Give the place a name first.'; name.focus(); return; } attr(start, 'aria-disabled', 'true'); const at = await freeSlot(); if (!at) return; const L = LANDS.find(l => l.id === mine.land) || LANDS[0], site = L.own ? { climate: L.climate, land: L.land, river: L.river, coast: L.coast } : undefined; app.start(newGame({ seed: seed(), name: words, colour: mine.colour, land: L.own ? 0 : L.id, site, pace: mine.pace, story: old && mine.story }), at, true); }
+        async function go() { const words = name.value.replace(/\s+/g, ' ').trim(); if (!words) { say.textContent = 'Give the place a name first.'; name.focus(); return; } attr(start, 'aria-disabled', 'true'); const at = await freeSlot(); if (!at) return; app.start(newGame({ seed: seed(), name: words, colour: mine.colour, land: mine.land || LANDS[0].id, pace: mine.pace, story: old && mine.story }), at, true); }
     }
     return title;
 }

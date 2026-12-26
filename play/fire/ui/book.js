@@ -3,7 +3,7 @@ import { AGES } from '../data/index.js';
 import { SEASON, SEASONS, YEAR } from '../sim/core.js';
 import { headcount, home } from '../sim/town.js';
 import { block, count, each, fact, facts, icon, make, num, panel, show, switcher, text } from './dom.js';
-const world = await import('../sim/peoples.js').then(m => m.history, () => null);
+import { history as world } from '../sim/peoples.js';
 const when = t => `Year ${Math.floor(t / YEAR) + 1}, ${SEASONS[Math.floor(t / SEASON) % 4].toLowerCase()}`;
 
 panel('book', {

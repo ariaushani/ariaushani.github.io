@@ -18,6 +18,8 @@ const SAYS = {
     trust: [pc('trust gained with other peoples')], envoys: [pts('envoy')], influence: [pc('influence')], spread: [pc('ideas picked up from others')], 'limit@provinces': [by => `You can hold ${count(Math.abs(by), 'more land', 'more lands')}`], loyalty: [by => `${signed(by)} loyalty in all your lands`], works: [pc('sent home by your lands')], scouts: [pts('scout')], scoutspeed: [pc('speed of scouts')],
     strength: [pc('strength in battle')], armies: [pts('army', 'armies')], soldiers: [by => `Room for ${count(Math.abs(by), 'more unit')} of soldiers`], unrest: [pc('unrest'), 1], launchcost: [pc('cost of a launch'), 1], missionrisk: [pc('danger on missions'), 1], cargo: [pc('cargo for each flight')], laws: [by => by === 1 ? 'You can keep one more law' : `You can keep ${by} more laws`]
 };
+// What an idea gives, in a few words.
+export const gives = (T, age) => T.gives || (T.does || []).slice(0, 2).map(([k, v]) => plain(k, v, age).text).join(', ');
 export function plain(key, by, age = 8) {
     const own = SAYS[key]; if (own) return { text: own[0](by), good: by > 0 === !own[1] }; const [a, b] = key.split(/[.@]/), dot = key.includes('.'), g = dot && GOODS[b] && lower(GOODS[b].name);
     if (a === 'make') return { text: `${share(by)} ${g || `from ${called(b, age)}`}`, good: by > 0 }; if (a === 'store') return { text: `${share(by)} room for ${g || b}`, good: by > 0 }; if (a === 'idea') return { text: `${share(by)} cost of ${b} ideas`, good: by < 0 }; if (a === 'cost') return { text: `${share(by)} cost of ${called(b, age)}`, good: by < 0 };

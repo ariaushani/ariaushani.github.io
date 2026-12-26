@@ -1,4 +1,5 @@
 // Puts the game together: one canvas, the pictures on it, the clock, the rules, the page over it, and saving.
+import { WORLDS } from './data/bodies.js';
 import { act, can, take, touch } from './sim/core.js';
 import { newGame, step } from './sim/game.js';
 import { LANDS } from './ui/starts.js';
@@ -33,6 +34,11 @@ const app = {
     // Which picture is in front.
     // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
     look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { app.picture = name; app.flight = options?.flight || null; app.drawn = 0; app.views.town?.front?.(name === 'town'); v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
+    // To another of our towns: the page, the picture and every command are about that one from now on. `build` opens the building page there; `stay` keeps the page that is open.
+    visit(id, { build, stay } = {}) {
+        const T = app.s.towns[id] || app.s.towns[0]; if (stay && app.townId === T.id) return; app.townId = T.id; if (!stay) app.shell.close(); if (stay && app.picture !== 'town') return app.shell.refresh(true);
+        app.look('town', true); app.shell.measure(); app.views.town?.focus(T.id ? { kind: T.places.some(p => p.kind === 'greatdome') ? 'greatdome' : 'hub' } : { fire: true }); if (build) app.shell.open('build', { build }); else if (T.id) app.shell.say(`${T.name}, ${WORLDS[T.body].at}`);
+    },
     get view() { return app.views[app.picture]; },
     pause(on = !app.paused) { app.paused = on; app.shell.refresh(true); }, pace(n) { app.speed = n; if (n > 1 && app.s) app.s.ui.fast = 1; app.paused = false; app.shell.refresh(true); },
     async keep() { if (!app.s || !app.slot) return false; const ok = await store.put(app.slot, app.s); app.kept = ok ? Date.now() : app.kept; app.unsafe = !ok; return ok; },
@@ -51,9 +57,11 @@ function apply() { document.body.dataset.words = settings.words; document.body.c
 let before = 0, owed = 0, tick = 0, saved = 0, broken = 0, heard = 0;
 // Everything the rules have told since the last time goes to the picture, the sound and the page.
 function hear() { const all = take(app.s); if (!all.length) return; try { app.view?.news?.(all); } catch (e) { console.error(e); } try { app.sound?.news(all); } catch (e) { console.error(e); } app.shell.news(all); }
+// A part of the rules that throws is named once; every other part goes on.
+const wrong = e => { if (!broken++) { console.error(e); app.shell.tell('A rule of the game went wrong. The game goes on, and your last save is safe.', { icon: 'warn' }); } };
 function frame(now) {
     requestAnimationFrame(frame); const dt = Math.min(.1, Math.max(0, (now - before) / 1000)); before = now; const s = app.s; if (document.hidden) return;
-    const runs = app.playing && !app.paused && !app.shell.busy; if (runs) { owed += dt * app.speed; for (let n = 0; owed >= 1 && n < 6; n++) { owed -= 1; try { step(s); } catch (e) { if (!broken++) { console.error(e); app.shell.tell('A rule of the game went wrong. The game goes on, and your last save is safe.', { icon: 'warn' }); } } if (s.story.event) { owed = 0; break; } } if (owed > 2) owed = 0; hear(); }
+    const runs = app.playing && !app.paused && !app.shell.busy; if (runs) { owed += dt * app.speed; for (let n = 0; owed >= 1 && n < 6; n++) { owed -= 1; step(s, wrong); if (s.story.event) { owed = 0; break; } } if (owed > 2) owed = 0; hear(); }
     // The town stands still while a rocket flies, but the flight does not.
     const v = app.view; if (v && (s || app.title.s)) try { v.frame(dt, s && app.playing ? s : app.title.s || s, { paused: app.flight && app.picture === 'flight' ? false : !runs }); } catch (e) { if (!v.broke) { v.broke = true; console.error(e); } }
     // What is in the air here: wind, birds, the river, and the engine of a flight.

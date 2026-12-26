@@ -1,5 +1,5 @@
 // The thread of the game on the page: all goals, things that happen and their answers, the scenes between chapters and ages, and the turn to a new age.
-import { AGES, BUILDS, ENDINGS, GOODS, LEANINGS, WRITTEN, goodsOf, inAge } from '../data/index.js';
+import { AGES, BUILDS, ENDINGS, GOODS, LEANINGS, goodsOf, inAge } from '../data/index.js';
 import { year } from '../sim/core.js';
 import { headcount, home } from '../sim/town.js';
 import { answers, chapter, chapters, showing, traditions, turnNeeds } from '../sim/story.js';
@@ -72,18 +72,11 @@ export function ageScene(app, n) {
 // Choosing what the people are known for, and turning the age.
 export function openScene(app, which) {
     if (which !== 'turn') return; const s = app.s, needs = turnNeeds(s), ready = needs.every(n => n.done); if (!ready) return app.open('story', { chapter: true }); const all = traditions(s); let pick = all.length ? null : undefined;
-    if (s.age >= WRITTEN) return pauseScene(app);
     stage('turn', `Into the next age: ${AGES[s.age].name}`, (d, h, close) => {
         const list = make('div', 'choices'), go = deed(app, { label: 'Begin the new age', command: () => ({ do: 'turn', tradition: pick }), then: close }); list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-label', 'What your people are known for');
         for (const t of all) { const id = uid('t'), r = document.createElement('input'); r.type = 'radio'; r.name = 'tradition'; r.id = id; r.addEventListener('change', () => { pick = t.id; go.refresh(); }); const l = make('label', 'choice', r, make('span', 'words', make('span', 'row between', make('b', '', t.name), make('span', 'tag', LEANINGS[t.lean].name)), make('small', '', t.says), signs(t.does.map(([key, by]) => plain(key, by, s.age))))); l.htmlFor = id; list.append(l); }
         add(d, h, make('p', 'says', all.length ? 'Your answers over the years have made your people what they are. What should they be known for? It stays with them for good.' : 'Your people are ready.'), list, make('ul', 'plain', make('li', '', 'Everything you have built stays, and all of it can grow into something new.'), make('li', '', 'Goods that go out of use are turned into new ones.')), make('div', 'keys', go.el, button('btn quiet', 'Not yet', close)));
     }, { esc: close => close() });
-}
-
-// The last age that is written is done. Nothing is lost: the game stays as it is, and goes on from here when there is more.
-function pauseScene(app) {
-    const s = app.s, T = home(s), lands = Object.keys(s.world.held).length + 1, wonders = T.places.filter(p => BUILDS[p.kind].wonder && p.built >= 1).map(p => BUILDS[p.kind].name), friends = s.peoples.filter(p => p.alive !== false && p.met && p.opinion >= 30).length, facts = [['people', `${num(headcount(s))} people`, `${count(T.people, 'worker')} in ${T.name || s.name}`], ['idea', `${count(Object.keys(s.tech.done).length, 'idea')} learned`, 'From keeping a fire to writing things down.'], ['world', `${count(lands, 'land')} of your own`, `${count(Object.keys(s.world.seen).length, 'land')} known`], friends && ['envoy', `${count(friends, 'people', 'peoples')} who like you`, 'They will remember you in the next age.'], wonders.length && ['crown', wonders.join(' and '), wonders.length > 1 ? 'They will still stand in a thousand years.' : 'It will still stand in a thousand years.']].filter(Boolean);
-    stage('age', `${s.name} is ready for iron`, (d, h, close) => add(d, make('p', 'over', `Year ${year(s)}. End of age ${s.age} of ${AGES.length}`), h, make('p', 'says', 'You have finished every age that is ready so far. The next one is being written.'), make('ul', 'opens', ...facts.map(([i, a, b]) => make('li', '', icon(i), make('span', 'words', make('b', '', a), make('small', '', b))))), make('p', 'muted', 'Your game is kept as it is. When the next age is there, you go on from this very moment.'), make('div', 'keys', button('btn', 'Stay a while', close), button('btn quiet', 'To the title', () => { close(); app.leave(); }))), { esc: close => close() });
 }
 
 // The end of the whole story. One can stay, or begin again: a new people may tell the story of this one, and take one of its traditions along.

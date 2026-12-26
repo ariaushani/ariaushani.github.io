@@ -14,7 +14,7 @@ export const heightOf = D => { const P = PARTS[D.payload]; return P.h + D.stages
 const NEED = { hop: 2700, up: 9600, raise: 2500, circle: 1500, reach: 3150, catch: 840, brake: 95, entry: 0, dock: 20, land: 0 };
 export function needFor(M, extra = 0) { let n = 0; for (const L of M.legs) n += L.do === 'away' ? Math.sqrt((L.fast * (1 + extra)) ** 2 + 1.217e8) - 7800 : L.do === 'raise' && L.h > 1e8 ? 3150 : NEED[L.do] || 0; return n; }
 // How much of that the payload can do with its own engine, after what it needs for landing.
-function own(M) { const P = PARTS[M.payload], o = P.own; if (!o || o.thrust / P.mass < .5 && !M.arrive) return 0; if (M.legs.some(l => l.do === 'catch')) return Math.max(0, o.isp * G0 * Math.log(P.mass / (P.mass - o.fuel)) - 2150); if (M.id === 'relay' || M.id === 'sunshade') return o.isp * G0 * Math.log(P.mass / (P.mass - o.fuel)) - 80; return 0; }
+function own(M) { const P = PARTS[M.payload], o = P.own; if (!o || o.thrust / P.mass < .5 && !M.arrive) return 0; if (M.legs.some(l => l.do === 'catch')) return Math.max(0, o.isp * G0 * Math.log(P.mass / (P.mass - o.fuel)) - 2150); if (M.legs.some(l => l.do === 'raise')) return o.isp * G0 * Math.log(P.mass / (P.mass - o.fuel)) - 80; return 0; }
 
 const TRY = [1, 2, 3, 4, 5, 6, 7, 9];
 function search(M, open, need, { stages: most = 3, port } = {}) {

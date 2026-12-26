@@ -11,17 +11,17 @@
 // s.routes: [{ id, with, way, give, get, giveN, getN, lost, risk, since, years, on 0–1, state, note, from, to, path, seas, auto }]. Commands: route { with, give, get, way }, endroute { id }, merchants { on }.
 import { BUILDS, GOODS, goodsOf, inAge } from '../data/index.js';
 import { CRAFTS, GROUND, GROWTH, LAND, SEA, STREAMS, VALUE, findGives } from '../data/earth.js';
-import { SEASON, YEAR, act, clamp, command, everySecond, kept, news, remember, setFlows, touch } from './core.js';
+import { SEASON, YEAR, act, clamp, command, everySecond, kept, news, remember, setFlows, touch, plural, listed } from './core.js';
 import { cap, home, rates, yearFood } from './town.js';
 import { turning } from './story.js';
 import { questions } from './ask.js';
 import { advisers, saveFor } from './advice.js';
 import { habits } from './bot.js';
 import { hash } from './rng.js';
-import { amountOf, byShip, dist, footPath, listed, moreFor, myLands, onFoot, reach, sourcesOf, wish } from './world.js';
+import { amountOf, byShip, dist, footPath, moreFor, myLands, onFoot, reach, sourcesOf, wish } from './world.js';
 export { reach };
 
-const low = g => GOODS[g].name.toLowerCase(), plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, tidy = n => n >= 10 ? Math.round(n) : Math.max(.5, Math.round(n * 2) / 2), Cap = t => t[0].toUpperCase() + t.slice(1);
+const low = g => GOODS[g].name.toLowerCase(), tidy = n => n >= 10 ? Math.round(n) : Math.max(.5, Math.round(n * 2) / 2), Cap = t => t[0].toUpperCase() + t.slice(1);
 // The ways goods travel. `load`: against a group on foot. `risk`: what robbers take on a short way, before anyone guards it.
 export const WAYS = {
     path: { name: 'On foot', by: 'carriers', load: 1, risk: .12, from: 1 }, road: { name: 'By cart', by: 'carriers', load: 1.35, risk: .1, from: 2 }, river: { name: 'By river', by: 'carriers', load: 1.7, risk: .07, from: 1 },

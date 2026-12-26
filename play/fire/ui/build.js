@@ -1,7 +1,7 @@
 // What can be built, and putting it on the ground: a ghost to push about, "Put it here", and "Choose a good place for me".
 import { BUILDS, OPENS, TECHS } from '../data/index.js';
 import { span } from '../sim/core.js';
-import { build, buildTime, crews, elder, fits, newest, open as openKind, siteFor, siteProblem, sites, spotsFor } from '../sim/town.js';
+import { build, buildTime, crews, elder, fits, newest, open as openKind, siteFor, siteProblem, sites, spotsFor, nearBy } from '../sim/town.js';
 import { goals } from '../sim/story.js';
 import { bestOf, stepsOf, wayTo } from '../sim/advice.js';
 import { path } from '../sim/research.js';
@@ -51,7 +51,7 @@ export function placing(app) {
     const snap = () => { const spots = spotsFor(app.s, app.town, P.kind).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)); if (spots[0]) { P.x = spots[0].x; P.z = spots[0].z; } };
     const look = () => app.view?.focus?.({ cell: [P.x, P.z] });
     function draw() { const B = BUILDS[P.kind], no = siteProblem(app.s, app.town, P.kind, P.x, P.z), can = app.can({ do: 'build', kind: P.kind }); P.ok = !no && can.ok; const near = !no && B.near && closeTo(B); text(says, no || (can.ok ? near || (B.near ? `It can stand here, but it is too far from ${B.near.name || lower(BUILDS[B.near.what]?.name || '')} to work better.` : 'It can stand here.') : can.why[0].text)); mark(says, 'bad', !P.ok); attr(put, 'aria-disabled', P.ok ? null : 'true'); app.view?.ghost?.({ kind: P.kind, x: P.x, z: P.z, turn: P.turn, ok: P.ok }); }
-    const closeTo = B => { const [w, d] = B.size; return app.town.places.some(q => !q.hidden && (q.kind === B.near.what || build(q).line === B.near.what) && Math.hypot(q.x + build(q).size[0] / 2 - P.x - w / 2, q.z + build(q).size[1] / 2 - P.z - d / 2) <= B.near.range) ? `A good place: close to ${B.near.name || lower(BUILDS[B.near.what]?.name || '')}, it works ${Math.round(B.near.by * 100)}% better.` : null; };
+    const closeTo = B => { const by = nearBy(app.town, P, B.near); return by ? `A good place: close to ${B.near.name || lower(BUILDS[B.near.what]?.name || '')}, it works ${Math.round(by * 100)}% better.` : null; };
     function place() { if (!P.ok) { app.shell.say(says.textContent); says.classList.remove('nudge'); void says.offsetWidth; says.classList.add('nudge'); return; } const { kind, x, z, turn } = P, r = app.act({ do: 'build', kind, x, z, turn }); if (r.ok) { shell.endPlacing(); app.tell(`${BUILDS[kind].name}: ${sites(app.town).length > crews(app.s) ? 'it waits until a crew of builders is free.' : `the builders have begun. Ready in about ${span(buildTime(app.s, kind))}.`}`, { icon: 'build' }); } }
     shell.startPlacing = kind => { const at = siteFor(app.s, app.town, kind); shell.close(); if (app.picture !== 'town') app.look('town'); P = { kind, x: 36, z: 42, turn: 0, ok: false }; shell.placing = P; text(name, BUILDS[kind].name); bar.querySelector('.slot').replaceChildren(picture(kind, 40)); show(spin, BUILDS[kind].size[0] === BUILDS[kind].size[1] && !BUILDS[kind].shore); bar.hidden = false; shell.refresh(true); shell.measure(); if (at) set(at.x, at.z); else draw(); look(); put.focus({ preventScroll: true }); };
     shell.endPlacing = again => { if (!P) return; const kind = P.kind; P = null; shell.placing = null; bar.hidden = true; app.view?.ghost?.(null); shell.refresh(true); shell.measure(); if (again) shell.open('build', { build: kind }); };
