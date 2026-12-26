@@ -1,9 +1,9 @@
-// What the town sounds like: small warm noises when something happens, and the quiet air of the place. No music and no files: everything is worked out here from noise and tones.
+// What the town sounds like: small warm noises when something happens, and the quiet air of the place, worked out here from noise and tones; and the music (music.js), which is played through here too.
 //
-//   const sound = createSound()      sound.on      sound.set(on)     the player's switch. Off until then; when it is off nothing runs and nothing is kept
+//   const sound = createSound()      sound.on      sound.set(noises, tunes)     the player's two switches. Off until then; when both are off nothing runs and nothing is kept
 //   sound.news(list)                 what the rules have told: one thing is heard at a time, the rest waits its turn or is left out
 //   sound.air({ s, town, view, time })       about once a second (time: how long a battle has been running already): fire, wind, birds, river, voices, engines, rain, other worlds. Fades by itself when the calls stop
-//   sound.engine({ throttle, air })          every frame of a flight       sound.tap(name)  'tap' or 'no'       sound.rest()  the page is hidden
+//   sound.engine({ throttle, air })          every frame of a flight       sound.tap(name)  'tap' or 'no'       sound.rest()  the page is hidden       sound.heard  seconds since it began to run, 0 while it does not
 //
 // Every sound has a gesture and a material. The gesture says what has happened and stays the same for the whole game: something is set down; three blows and it stands; a spark, then a glow.
 // The material is that of the age: wood and stone, clay and bronze, iron and bells, brass and rope, steam, electric things, soft machines, glass and pressure doors.
@@ -11,9 +11,10 @@
 import { BUILDS } from './data/index.js';
 import { season as seasonOf } from './sim/core.js';
 import { hourAt, weather } from './view/light.js';
+import { createMusic } from './music.js';
 
 // Louder or softer? Here: how loud news is and how loud the air of the place is (LUFS), and the highest any single sound may reach.
-export const LEVEL = { news: -23, air: -35, top: .6 };
+export const LEVEL = { news: -18, air: -27, top: .75 };
 const RATE = 24000, SLOW = 16000, { abs, ceil, exp, floor, max, min, pow, round, sqrt, tanh } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, k) => a + (b - a) * k, ramp = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, times = db => pow(10, db / 20);
 const dice = seed => { let t = seed | 0; return () => { t = t + 0x6D2B79F5 | 0; let n = Math.imul(t ^ t >>> 15, t | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; }, number = word => { let h = 2166136261; for (let i = 0; i < word.length; i++) h = Math.imul(h ^ word.charCodeAt(i), 16777619); return h; };
 
@@ -25,7 +26,9 @@ const filter = (c, type, hz, q) => { const f = c.createBiquadFilter(); f.type = 
 // What a thing does when it is struck: [how much higher than its lowest tone, how loud, seconds until it is still], then the click of the blow: pitch, loud. bend: a skin gives way.
 const MATTER = {
     wood: [[[1, 1, .20], [2.42, .5, .11], [3.9, .28, .07], [5.7, .12, .045]], 1700, .55], hollow: [[[1, 1, .40], [1.51, .3, .22], [2.9, .22, .12], [4.4, .1, .07]], 1300, .3], stone: [[[1, 1, .07], [1.83, .7, .055], [2.71, .5, .04], [4.1, .3, .03]], 3600, .8], clay: [[[1, 1, .28], [1.68, .55, .2], [2.74, .4, .13], [4.15, .2, .08]], 2300, .4], skin: [[[1, .7, .4], [1.59, .6, .28], [2.14, .55, .22], [2.65, .45, .18], [3.5, .4, .14], [4.6, .3, .1]], 800, .9, .87],
-    bronze: [[[1, .8, 1.5], [1.006, .4, 1.3], [2.32, .6, .9], [3.9, .32, .55], [5.2, .22, .4]], 2800, .22], iron: [[[1, .7, .6], [2.76, .6, .42], [5.4, .3, .26], [8.93, .1, .14]], 3300, .45], bell: [[[.5, .45, 2.3], [1, .7, 1.8], [1.19, .5, 1.3], [1.51, .22, .9], [2, .7, 1.1], [3.01, .18, .5], [4.2, .07, .3]], 2400, .2], glass: [[[1, .9, 1], [1.004, .5, .9], [2.32, .26, .5], [4.25, .12, .25]], 3800, .1]
+    bronze: [[[1, .8, 1.5], [1.006, .4, 1.3], [2.32, .6, .9], [3.9, .32, .55], [5.2, .22, .4]], 2800, .22], iron: [[[1, .7, .6], [2.76, .6, .42], [5.4, .3, .26], [8.93, .1, .14]], 3300, .45], bell: [[[.5, .45, 2.3], [1, .7, 1.8], [1.19, .5, 1.3], [1.51, .22, .9], [2, .7, 1.1], [3.01, .18, .5], [4.2, .07, .3]], 2400, .2], glass: [[[1, .9, 1], [1.004, .5, .9], [2.32, .26, .5], [4.25, .12, .25]], 3800, .1],
+    // the two that are played: the tongue of a thumb piano, the string of a lyre
+    key: [[[1, 1, 1.5], [2.003, .2, .8], [5.4, .14, .13], [8.9, .05, .05]], 1700, .24], string: [[[1, 1, 1.4], [2.001, .62, 1], [3.003, .42, .7], [4.006, .22, .5], [5.01, .16, .32], [6.02, .1, .24], [7.03, .06, .16]], 2600, .3]
 };
 // Everywhere below: pitch (or a list of two: somewhere between them), when, seconds, how loud. t is a time, k a loudness.
 function bench(c, end, r, { warm = 6000, wet = 0, tail = .3 } = {}) {
@@ -38,6 +41,8 @@ function bench(c, end, r, { warm = 6000, wet = 0, tail = .3 } = {}) {
         tone(h, t, len, k, { type = 'sine', to, over = len, attack = .003, hold, wob, speed = 5 } = {}) { const o = c.createOscillator(), hz = hzOf(h); o.type = type; slide(o.frequency, hz, to, t, over); if (wob) { const l = c.createOscillator(), d = c.createGain(); l.frequency.value = speed; d.gain.value = hz * wob; l.connect(d).connect(o.frequency); l.start(t); l.stop(t + len); } o.connect(swell(t, len, k, attack, hold)); o.start(t); o.stop(t + len + .05); },
         hiss(h, t, len, k, { type = 'lowpass', to, over = len, attack = .002, hold, q = .7 } = {}) { const n = c.createBufferSource(), hz = hzOf(h), f = filter(c, type, hz, q); n.buffer = hissing(); n.loop = true; slide(f.frequency, hz, to, t, over); n.connect(f).connect(swell(t, len, k, attack, hold)); n.start(t, r() * 2.8); n.stop(t + len + .05); }, rush: (h, t, len, k, o) => s.hiss(h, t, len, k, { type: 'bandpass', ...o }),
         hit(what, h, t, k, len = 1, gentle = 0) { const [tones, click, loud, bend] = MATTER[what], hz = hzOf(h); for (const [m, a, d] of tones) { const f = hz * m * s.r(.993, 1.007); if (f < 10000) s.tone(f, t, d * len * s.r(.9, 1.1), k * a * s.r(.8, 1.1), { to: bend && f * bend, over: .07, attack: .0015 + gentle }); } if (!gentle) s.rush(click, t, .011, k * loud); },
+        // Notes of the scale that every piece of the music has in common (D E G A), one after the other, each in tune.
+        sing(a, t, notes, gap, k) { const what = a.voice || 'string', [tones, click, loud] = MATTER[what]; notes.forEach((n, i) => { const hz = 440 * pow(2, (n - 69) / 12), at = t + (gap.length ? gap[i] : gap * i), v = k * (i === notes.length - 1 ? 1 : .8); for (const [m, x, d] of tones) if (hz * m < 10000) s.tone(hz * m, at, d * pow(440 / hz, .35), v * x, { attack: .0015 }); s.rush(click, at, .012, v * loud); }); },
         thud(t, k, hz) { s.tone(hz * 1.9, t, .22, k * .55, { to: hz, over: .05 }); s.rush(520, t, .11, k * 1.1, { q: .6 }); s.rush(950, t, .05, k * .6); }, dust(t, k, len) { s.rush(1500, t, len, k * .22, { attack: .03, q: .5 }); s.some(5, t, t + len * .7, at => s.hit('stone', [1600, 3000], at, k * s.r(.03, .09))); }, puff(t, k, len) { s.rush(1900, t, len, k * .5, { attack: .015, q: .6, to: 1100 }); s.hiss(500, t, len * .7, k * .4, { attack: .012 }); },
         whoosh(t, len, k, from, top, to = from, q = 1) { s.rush(from, t, len * 1.02, k, { q, to: top, over: len * .5, attack: len * .5 }); s.rush(top, t + len * .35, len * .65, k * .6, { q, to, attack: len * .2 }); },
         creak(t, len, k, from, to) { for (const [hz, a] of [[[570, 670], 1], [[1090, 1270], .7], [[1750, 2050], .35]]) s.via(hzOf(hz), 0, t, 0, () => s.tone(from, t, len, k * a, { type: 'sawtooth', to, attack: len * .3, hold: len * .6 }), 'bandpass', 13); },
@@ -59,18 +64,18 @@ function bench(c, end, r, { warm = 6000, wet = 0, tail = .3 } = {}) {
 
 // put: something heavy set down · hit: a tool at work · ring: what answers when all is well · spark: a thought · step: a foot on the ground · door: somebody is there · alarm · horn: from far away · move: goods on their way · goods: what they bring
 const AGES = [null, {
-    warm: 5200, wet: .10, tail: .22,
+    warm: 5200, wet: .10, tail: .22, voice: 'key',
     put(s, t, k) { s.thud(t, k, 100); s.hit('wood', [195, 230], t, k * .8); s.hit('wood', [390, 440], t + .03, k * .45); }, hit(s, t, k) { s.hit('stone', [1450, 1800], t, k * .6); s.hit('wood', [500, 600], t, k * .6); },
-    ring(s, t, k) { s.hit('hollow', [560, 620], t, k); s.hit('hollow', [860, 930], t + .006, k * .4); s.some(9, t + .05, t + .5, at => s.hit('stone', [2600, 4400], at, k * s.r(.05, .13))); },
+    ring(s, t, k) { s.hit('hollow', 587.3, t, k); s.hit('hollow', 880, t + .006, k * .4); s.some(9, t + .05, t + .5, at => s.hit('stone', [2600, 4400], at, k * s.r(.05, .13))); },
     spark(s, t, k) { for (const d of [0, s.r(.14, .18)]) { s.hit('stone', [2200, 2700], t + d, k * .5); s.rush(4200, t + d, .07, k * .5); } s.hiss(380, t + .22, .9, k * .8, { to: 1300, over: .3, attack: .2 }); s.some(10, t + .28, t + .9, at => s.rush([1500, 3400], at, .02, k * s.r(.08, .3))); },
-    step: (s, t, k) => s.foot(t, k, 300, 1500), door(s, t, k) { for (const [d, a] of [[0, .8], [.2, .9], [.47, 1]]) { s.hit('hollow', [300, 325], t + d, k * a, .5); s.hit('wood', [640, 690], t + d, k * a * .4); } }, alarm(s, t, k) { for (const d of [0, .27]) { s.hit('skin', [158, 170], t + d, k * (d ? 1 : .8)); s.hit('hollow', 420, t + d, k * .25, .4); } s.some(12, t + .5, t + .85, at => s.hit('stone', [1900, 3000], at, k * s.r(.08, .2))); },
-    horn: (s, t, k) => s.blow([200, 216], t, 1, k, 1000, .3), move(s, t, k) { for (let i = 0; i < 4; i++) s.foot(t + i * .25 + s.r(0, .03), k * mix(.4, .9, i / 3), 300, 1500); s.creak(t + .15, .3, k * .5, 40, 60); s.creak(t + .65, .28, k * .6, 44, 58); }, goods(s, t, k) { s.some(15, t, t + .45, at => s.hit(s.any(['hollow', 'stone', 'wood']), [1000, 2300], at, k * s.r(.2, .6), .5)); }
+    step: (s, t, k) => s.foot(t, k, 300, 1500), door(s, t, k) { for (const [d, a] of [[0, .8], [.2, .9], [.47, 1]]) { s.hit('hollow', [300, 325], t + d, k * a, .5); s.hit('wood', [640, 690], t + d, k * a * .4); } }, alarm(s, t, k) { for (const d of [0, .27]) { s.hit('skin', [158, 170], t + d, k * (d ? 1 : .8)); s.hit('hollow', 440, t + d, k * .45, .5); s.hit('hollow', 880, t + d, k * .4, .4); } s.some(12, t + .5, t + .85, at => s.hit('stone', [1900, 3000], at, k * s.r(.08, .2))); },
+    horn: (s, t, k) => s.blow(220, t, 1, k, 1200, .3), move(s, t, k) { for (let i = 0; i < 4; i++) s.foot(t + i * .25 + s.r(0, .03), k * mix(.4, .9, i / 3), 300, 1500); s.creak(t + .15, .3, k * .5, 40, 60); s.creak(t + .65, .28, k * .6, 44, 58); }, goods(s, t, k) { s.some(15, t, t + .45, at => s.hit(s.any(['hollow', 'stone', 'wood']), [1000, 2300], at, k * s.r(.2, .6), .5)); }
 }, {
     warm: 5400, wet: .13, tail: .28,
     put(s, t, k) { s.thud(t, k, 115); s.hit('clay', [300, 350], t, k * .7, .5); s.dust(t + .03, k * .9, .22); }, hit(s, t, k) { s.hit('bronze', [1500, 1750], t, k * .45, .16); s.hit('stone', [900, 1100], t, k * .7); },
-    ring(s, t, k) { s.hit('bronze', [500, 545], t, k * .8, .75, .002); s.hit('clay', [880, 960], t, k * .35); }, spark(s, t, k) { for (const [d, l] of [[0, .13], [.17, .1], [.31, .2]]) s.whoosh(t + d, l, k * .9, 1500, 3000, 1900, 2.2); s.hit('bronze', [1180, 1260], t + .56, k * .5, .5, .004); },
+    ring(s, t, k) { s.hit('bronze', 587.3, t, k * .8, .75, .002); s.hit('clay', 880, t, k * .35); }, spark(s, t, k) { for (const [d, l] of [[0, .13], [.17, .1], [.31, .2]]) s.whoosh(t + d, l, k * .9, 1500, 3000, 1900, 2.2); s.hit('bronze', 1174.7, t + .56, k * .5, .5, .004); },
     step: (s, t, k) => s.foot(t, k, 420, 1900), door(s, t, k) { for (const [d, a] of [[0, .9], [.17, .8], [.36, 1]]) { s.hit('wood', [230, 250], t + d, k * a, 1.3); s.hit('wood', [520, 570], t + d, k * a * .6); s.hiss(420, t + d, .06, k * a * .5); } }, alarm(s, t, k) { for (const d of [0, .42]) { s.hit('bronze', [272, 284], t + d, k, .55, .006); s.hit('skin', 150, t + d, k * .5); } },
-    horn: (s, t, k) => s.blow([286, 300], t, .95, k, 1900, .1), move(s, t, k) { for (let i = 0; i < 5; i++) s.hoof(t + i * .21 + i % 2 * .05, k * mix(.35, .8, i / 4)); s.creak(t + .05, .55, k * .7, 30, 40); s.creak(t + .7, .4, k * .6, 34, 28); }, goods(s, t, k) { s.some(6, t, t + .4, at => s.hit('clay', [620, 1150], at, k * s.r(.3, .65), .6)); s.some(5, t + .15, t + .5, at => s.coin(at, k * s.r(.08, .2))); }
+    horn: (s, t, k) => s.blow(293.7, t, .95, k, 1900, .1), move(s, t, k) { for (let i = 0; i < 5; i++) s.hoof(t + i * .21 + i % 2 * .05, k * mix(.35, .8, i / 4)); s.creak(t + .05, .55, k * .7, 30, 40); s.creak(t + .7, .4, k * .6, 34, 28); }, goods(s, t, k) { s.some(6, t, t + .4, at => s.hit('clay', [620, 1150], at, k * s.r(.3, .65), .6)); s.some(5, t + .15, t + .5, at => s.coin(at, k * s.r(.08, .2))); }
 }, {
     warm: 5800, wet: .24, tail: .55,
     put(s, t, k) { s.thud(t, k, 90); s.hit('stone', [420, 500], t, k * .9, 1.6); s.hit('stone', [700, 800], t + .045, k * .5); s.some(4, t + .06, t + .22, at => s.hit('iron', [1500, 2300], at, k * .09, .2)); }, hit(s, t, k) { s.hit('iron', [1040, 1120], t, k * .75, .55); s.hit('stone', 700, t, k * .35); },
@@ -115,14 +120,14 @@ const era = age => age < 3 ? 1 : age < 4 ? 2 : age < 5 ? 3 : 4; // how people fi
 const shot = (s, t, k, e) => { s.hiss(e > 3 ? 1500 : 2200, t, .05, k * .9, { to: 600 }); s.hiss(520, t, .16, k * .7, { to: 180 }); }, clash = (s, t, k, e) => s.hit(s.any(e < 2 ? ['wood', 'wood', 'stone', 'hollow'] : ['iron', 'wood', 'iron']), e < 2 ? [380, 900] : [900, 1700], t, k * s.r(.3, .8), e < 2 ? .8 : .3), burst = (s, t, k, size) => s.via(1700, 420, t, .5 * size, () => { s.hiss(1300, t, .6 * size, k, { to: 180, attack: .004 }); s.tone(120, t, .5 * size, k * .9, { to: 42 }); s.hiss(420, t + .04, 1.4 * size, k * .5, { to: 130, attack: .05 }); });
 // name: [seconds, versions, decibels louder or softer than the rest, how much it matters (more goes first), seconds before it is heard again, what makes it (bench, material of the age, of the age before, age), 1: the same in all ages]
 export const KINDS = {
-    tap: [.16, 3, -13, 0, .06, s => s.via(2600, 0, 0, 0, () => s.hit('wood', [950, 1200], 0, .8, .4)), 1], no: [.4, 2, -7, 0, .5, s => s.via(1100, 900, 0, .3, () => { s.hit('wood', 330, 0, .9); s.hit('wood', 275, .12, 1); }), 1],
+    tap: [.16, 3, -9, 0, .06, s => s.via(2600, 0, 0, 0, () => s.hit('wood', [950, 1200], 0, .8, .4)), 1], no: [.4, 2, -7, 0, .5, s => s.via(1100, 900, 0, .3, () => { s.hit('wood', 330, 0, .9); s.hit('wood', 275, .12, 1); }), 1],
     start: [.75, 3, -2, 5, .12, (s, a) => { a.put(s, 0, 1); a.hit(s, s.r(.3, .34), .35); }], gone: [1.1, 2, -3, 4, .4, (s, a) => { s.creak(0, .22, .5, 50, 30); s.via(3200, 900, .1, .8, () => { s.some(9, .12, .55, t => a.hit(s, t, s.r(.15, .5))); a.put(s, .32, .7); a.put(s, .5, .4); s.dust(.4, 1.1, .55); }); }],
-    built: [1.2, 3, 0, 5, 2.5, (s, a) => { const d = s.r(.17, .2); for (let i = 0; i < 3; i++) a.hit(s, d * i, .75 + i * .1); a.put(s, d * 2 + .24, .9); s.dust(d * 2 + .32, .8, .4); }],
-    great: [3.4, 2, 2, 8, 5, (s, a) => { a.hit(s, 0, .7); a.hit(s, .2, .8); a.put(s, .46, 1.1); s.tone(95, .46, .9, .8, { to: 55 }); a.ring(s, .5, .9); s.cheer(.85, 2.3, 1.1); a.goods(s, .95, .2); }],
-    idea: [1.9, 3, 0, 6, 1.5, (s, a) => { a.spark(s, 0, 1); a.ring(s, .86, .42); }], hint: [.55, 2, -5, 3, 15, (s, a) => a.spark(s, 0, 1)],
-    person: [1.25, 3, -4, 3, 12, (s, a) => { s.via(600, 5000, 0, .8, () => { for (let i = 0; i < 4; i++) a.step(s, i * .25 + s.r(0, .02), mix(.3, .9, i / 3)); }); s.hiss(700, .97, .14, .35, { attack: .012 }); s.creak(.95, .16, .22, 60, 44); }], lost: [1.9, 2, -2, 7, 5, (s, a) => { s.via(3200, 420, 0, 1.4, () => { for (let i = 0; i < 5; i++) a.step(s, i * .31 + s.r(0, .02), mix(1, .22, i / 4)); }); s.whoosh(.5, 1.2, .32, 900, 620, 340, 1.2); }],
-    goal: [1.6, 3, 1, 6, 1.2, (s, a) => { a.put(s, 0, .5); a.ring(s, .02, 1); a.goods(s, .3, .22); }], chapter: [3, 2, 2, 9, 4, (s, a) => { s.whoosh(0, 1.5, .5, 260, 1500, 500, .7); a.hit(s, .1, .3); a.hit(s, .42, .45); a.put(s, .8, 1); s.tone(110, .8, .8, .8, { to: 60 }); a.ring(s, .82, 1); s.hiss(420, .85, 1.3, .5, { to: 900, over: .4, attack: .2 }); }],
-    age: [5, 1, 3, 10, 8, (s, a, old) => { old.ring(s, 0, .55); old.hit(s, .5, .3); s.whoosh(.4, 3, .8, 180, 1700, 320, .6); a.hit(s, 1.2, .3); a.hit(s, 1.5, .45); s.tone(82, 1.9, 1.8, .9, { to: 41 }); a.put(s, 1.9, 1); a.ring(s, 1.93, 1); s.hiss(360, 1.95, 2.4, .7, { to: 1100, over: .5, attack: .3 }); s.cheer(2.2, 2.3, .5); a.ring(s, 2.75, .4); }],
+    built: [1.7, 3, 0, 5, 2.5, (s, a) => { const d = s.r(.17, .2); for (let i = 0; i < 3; i++) a.hit(s, d * i, .75 + i * .1); a.put(s, d * 2 + .24, .9); s.dust(d * 2 + .32, .8, .4); s.sing(a, d * 2 + .3, [62, 69], .11, .5); }],
+    great: [3.4, 2, 2, 8, 5, (s, a) => { a.hit(s, 0, .7); a.hit(s, .2, .8); a.put(s, .46, 1.1); s.tone(95, .46, .9, .8, { to: 55 }); a.ring(s, .5, .5); s.sing(a, .56, [62, 69, 74, 81, 86], .13, .9); s.cheer(.95, 2.2, .8); a.goods(s, 1.1, .2); }],
+    idea: [2.3, 3, 0, 6, 1.5, (s, a) => { a.spark(s, 0, .7); s.sing(a, .62, [76, 81, 86], .1, .8); }], hint: [.55, 2, -5, 3, 15, (s, a) => a.spark(s, 0, 1)],
+    person: [1.6, 3, -4, 3, 12, (s, a) => { s.via(600, 5000, 0, .8, () => { for (let i = 0; i < 4; i++) a.step(s, i * .25 + s.r(0, .02), mix(.3, .9, i / 3)); }); s.hiss(700, .97, .14, .35, { attack: .012 }); s.creak(.95, .16, .22, 60, 44); s.sing(a, 1.02, [74, 76], .1, .3); }], lost: [1.9, 2, -2, 7, 5, (s, a) => { s.via(3200, 420, 0, 1.4, () => { for (let i = 0; i < 5; i++) a.step(s, i * .31 + s.r(0, .02), mix(1, .22, i / 4)); }); s.whoosh(.5, 1.2, .32, 900, 620, 340, 1.2); }],
+    goal: [1.6, 3, 1, 6, 1.2, (s, a) => { a.put(s, 0, .4); a.ring(s, .02, .3); s.sing(a, .03, [69, 74, 81], .12, 1); a.goods(s, .4, .16); }], chapter: [3.6, 2, 2, 9, 4, (s, a) => { s.whoosh(0, 1.5, .5, 260, 1500, 500, .7); a.hit(s, .1, .3); a.hit(s, .42, .45); a.put(s, .8, 1); s.tone(110, .8, .8, .8, { to: 60 }); a.ring(s, .82, .4); s.sing(a, .82, [74, 72, 69, 67, 69], [0, .42, .56, .7, 1.12], 1); s.sing(a, .82, [50, 57], 0, .7); s.hiss(420, .85, 1.3, .5, { to: 900, over: .4, attack: .2 }); }],
+    age: [5, 1, 3, 10, 8, (s, a, old) => { old.ring(s, 0, .55); old.hit(s, .5, .3); s.whoosh(.4, 3, .8, 180, 1700, 320, .6); a.hit(s, 1.2, .3); a.hit(s, 1.5, .45); s.tone(82, 1.9, 1.8, .9, { to: 41 }); a.put(s, 1.9, 1); a.ring(s, 1.93, 1); s.hiss(360, 1.95, 2.4, .7, { to: 1100, over: .5, attack: .3 }); s.sing(a, 1.94, [86, 84, 81, 79, 81], [0, .5, .67, .84, 1.34], .9); s.sing(a, 1.94, [50, 57, 62], 0, .8); s.cheer(2.3, 2.2, .4); }],
     trade: [2, 3, -1, 5, 5, (s, a) => { a.move(s, 0, .9); a.goods(s, 1.3, .9); }], shut: [.8, 2, -4, 4, 3, (s, a) => s.via(1800, 1000, 0, .5, () => { s.creak(0, .26, .6, 46, 30); a.put(s, .27, .9); })], full: [.5, 2, -8, 1, 25, s => s.via(1300, 0, 0, 0, () => { s.hit('hollow', 330, 0, .8, .5); s.hit('wood', 420, .09, .8); }), 1],
     warn: [1.5, 2, 0, 8, 6, (s, a) => a.alarm(s, 0, 1)], ask: [1.4, 3, -1, 8, 1.5, (s, a) => a.door(s, 0, 1)], met: [2, 2, -1, 7, 4, (s, a) => { s.via(700, 1700, 0, .9, () => a.horn(s, 0, .8)); for (let i = 0; i < 3; i++) a.step(s, 1.12 + i * .23, .3 + i * .12); }],
     far: [1.9, 3, -3, 4, 12, (s, a) => { s.whoosh(0, 1.7, .8, 320, 1300, 520, .8); s.whoosh(.35, 1.2, .3, 1500, 3300, 1900, 1.2); for (let i = 0; i < 3; i++) a.step(s, .1 + i * .27, .42 - i * .09); }], stake: [1.6, 2, -1, 5, 6, (s, a) => { for (let i = 0; i < 3; i++) { s.hit('wood', 300 + i * 30, i * .27, .75 + i * .12, 1.2); a.hit(s, i * .27, .3); } s.some(8, .85, 1.35, t => s.rush([700, 1300], t, .07, s.r(.2, .4), { attack: .012 })); }],
@@ -180,27 +185,29 @@ export async function makeLoop(name, which = 0) {
 // The sound of one piece of news, or nothing. Most lines of text are quiet on purpose.
 const NEWS = { start: 'start', gone: 'gone', built: 'built', mended: 'built', danger: 'warn', way: 'goal', learned: 'idea', insight: 'hint', person: 'person', lost: 'lost', full: 'full', hunger: 'warn', cold: 'warn', landlost: 'warn', goal: 'goal', chapter: 'chapter', age: 'age', ending: 'great', closed: 'great', event: 'ask', aside: 'hint', held: 'goal', met: 'met', explored: 'far', settled: 'stake', land: 'stake', route: 'trade', routeend: 'shut', battle: 'battle', army: 'army', shipin: 'docked' }, FLIGHT = { liftoff: 'liftoff', boosters: 'stage', stage: 'stage', fairing: 'stage', orbit: 'orbit', touch: 'touch', dock: 'docked', boom: 'boom', fault: 'warn' };
 export const soundOf = n => n.type === 'flight' ? FLIGHT[n.does] : n.type === 'mission' ? n.ok === false ? 'boom' : 'orbit' : n.type === 'world' ? n.icon === 'war' && !n.quiet ? 'warn' : undefined : n.type === 'built' && BUILDS[n.kind]?.line === 'wonder' ? 'great' : NEWS[n.type];
-const ROCKET = ['liftoff', 'stage', 'orbit', 'touch', 'boom', 'docked']; const FIRST = ['tap', 'start', 'no', 'built', 'goal', 'idea', 'ask', 'person', 'warn', 'hint', 'chapter', 'trade', 'full', 'far', 'met', 'gone', 'stake', 'lost'], TOUCH = ['pointerup', 'touchend', 'click', 'keydown'];
+const ROCKET = ['liftoff', 'stage', 'orbit', 'touch', 'boom', 'docked']; const SUNG = ['built', 'great', 'idea', 'goal', 'chapter', 'age', 'person', 'met'], FIRST = ['tap', 'start', 'no', 'built', 'goal', 'idea', 'ask', 'person', 'warn', 'hint', 'chapter', 'trade', 'full', 'far', 'met', 'gone', 'stake', 'lost'], TOUCH = ['pointerup', 'touchend', 'click', 'keydown'];
 
 export function createSound({ where = null, seed = 7, context = null } = {}) {
     const r = dice(seed), between = (a, b) => a + r() * (b - a), book = new Map(), heard = {}, tired = {}, live = new Set(), beds = {}, due = {}, page = globalThis.document;
-    let on = false, c = null, main, front, sky, age = 1, body = 'earth', view = '', townId = 0, asked = -9, record = null, closing = 0, sleep = 0, preparing = 0, waiting = false, laying = false, until = 0, weight = 0, much = 0, last = 0, played = 0, left = 0;
-    const awake = () => on && c && (context || c.state === 'running'), toward = (p, v, slow, t = c.currentTime) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, slow); };
+    let on = false, noises = false, tunes = false, c = null, main, front, sky, music = null, since = 0, age = 1, body = 'earth', view = '', townId = 0, asked = -9, record = null, closing = 0, sleep = 0, preparing = 0, waiting = false, laying = false, until = 0, weight = 0, much = 0, last = 0, played = 0, left = 0;
+    const awake = () => on && c && (context || c.state === 'running'), told = () => noises && awake(), toward = (p, v, slow, t = c.currentTime) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, slow); };
 
     /* ---------- waking and sleeping ---------- */
 
     // A browser lets a page make noise only after a touch, a click or a key; an iPhone also takes the sound away for a call or a lock. As long as it does not run, every touch asks again.
     const touch = () => { if (on && !page?.hidden) wake(); }, wait = yes => { if (waiting === yes || !page) return; waiting = yes; for (const t of TOUCH) yes ? addEventListener(t, touch, true) : removeEventListener(t, touch, true); };
     function begin() {
-        c = context || new AudioContext({ latencyHint: 'interactive' }); [main, front, sky] = [0, 1, 1].map(v => { const g = c.createGain(); g.gain.value = v; return g; }); front.connect(main); sky.connect(main); main.connect(c.destination);
-        // Do not stop what the player is listening to, and stay silent when the phone is set to silent.
-        try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* not this browser */ } c.onstatechange = () => { if (!on || context) return; if (c.state === 'running') runs(); else if (!page.hidden) wait(true); };
+        c = context || new AudioContext({ latencyHint: 'interactive' }); [main, front, sky] = [0, 1, 1].map(v => { const g = c.createGain(); g.gain.value = v; return g; }); front.connect(main); sky.connect(main); 
+        // The lid: music, a battle and a cheer together never crackle.
+        const lid = c.createDynamicsCompressor(); for (const [k, v] of [['threshold', -5], ['knee', 3], ['ratio', 16], ['attack', .002], ['release', .18]]) lid[k].value = v; main.connect(lid).connect(c.destination); session(); c.onstatechange = () => { if (!on || context) return; if (c.state === 'running') runs(); else if (!page.hidden) wait(true); };
     }
-    const runs = () => { wait(false); toward(main.gain, 1, .4); prepare(); };
+    // With music the game is heard like a film, also when an iPhone is set to silent, and other music stops. With the noises alone it is a guest: the player's own music goes on, and silent means silent.
+    const session = () => { try { if (navigator.audioSession) navigator.audioSession.type = tunes ? 'playback' : 'ambient'; } catch { /* not this browser */ } };
+    const runs = () => { wait(false); since ||= performance.now(); toward(main.gain, 1, .25); if (tunes) music ||= createMusic(c, main, context ? r : Math.random); if (noises) prepare(); };
     function wake() { clearTimeout(sleep); clearTimeout(closing); try { if (!c) begin(); if (context || c.state === 'running') runs(); else { wait(true); c.resume().catch(() => {}); } } catch (e) { console.warn('No sound on this device.', e); on = false; wait(false); } }
     function rest() { if (!c || context) return; toward(main.gain, 0, .06); clearTimeout(sleep); sleep = setTimeout(() => { if (!on || page.hidden) c?.suspend().catch(() => {}); }, 350); }
     // Switched off for a while: everything is given back.
-    function end() { c?.close().catch(() => {}); c = null; book.clear(); live.clear(); until = 0; for (const o of [beds, heard, tired, due]) for (const k in o) delete o[k]; }
+    function end() { c?.close().catch(() => {}); c = music = null; since = 0; book.clear(); live.clear(); until = 0; for (const o of [beds, heard, tired, due]) for (const k in o) delete o[k]; }
     const shown = () => page.hidden ? rest() : wake(), clicked = e => { if (e.target.closest?.('button, summary, a[href], [role="button"], [role="switch"], [role="tab"]')) api.tap(); };
 
     /* ---------- the store of sounds that are worked out ---------- */
@@ -208,7 +215,7 @@ export function createSound({ where = null, seed = 7, context = null } = {}) {
     const shelfOf = (name, a = age) => { const key = keyOf(name, a); if (!book.has(key)) book.set(key, { name, age: a, most: (KINDS[name] || THINGS[name])[1], all: [], making: null, last: -1 }); return book.get(key); };
     const add = q => q.making ||= makeSound(q.name, q.age, q.all.length).then(x => { q.all.push(x); }, () => { /* the next one asks again */ }).finally(() => { q.making = null; });
     // One after the other, with a pause between, so that the picture does not stutter. Those of ages gone by are thrown away.
-    async function prepare() { const mine = ++preparing; for (const [k, q] of book) if (ofAge(q.name) && q.age !== age) book.delete(k); for (let v = 0; v < 3; v++) for (const name of view === 'flight' ? [...ROCKET, ...FIRST] : FIRST) { const q = shelfOf(name); if (v >= q.most || q.all.length > v) continue; await add(q); await new Promise(f => setTimeout(f, v ? 200 : 60)); if (mine !== preparing || !on) return; } }
+    async function prepare() { const mine = ++preparing; for (const [k, q] of book) if (ofAge(q.name) && q.age !== age) book.delete(k); for (let v = 0; v < 3; v++) for (const name of view === 'flight' ? [...ROCKET, ...FIRST] : FIRST) { const q = shelfOf(name); if (v >= q.most || q.all.length > v) continue; await add(q); await new Promise(f => setTimeout(f, v ? 200 : 60)); if (mine !== preparing || !noises) return; } }
 
     /* ---------- playing ---------- */
 
@@ -219,12 +226,12 @@ export function createSound({ where = null, seed = 7, context = null } = {}) {
     }
     const hush = how => { for (const o of live) if (o.how === how) { toward(o.g.gain, 0, .05); try { o.n.stop(c.currentTime + .4); } catch { /* over already */ } } };
     function say(name, db = 0, side = 0, late) {
-        const [, , , w, gap] = KINDS[name], t = c.currentTime, q = shelfOf(name), hand = gap < .5; much *= exp((last - t) / 40); last = t; if (t - (heard[name] ?? -99) < gap || !hand && w < much - 2) { left++; return; } if (!q.all.length) { if (!late) add(q).then(() => { if (awake() && c.currentTime - t < (w > 4 ? 1.5 : .5) && q.all.length) say(name, db, side, true); else left++; }); else left++; return; }
+        const [, , , w, gap] = KINDS[name], t = c.currentTime, q = shelfOf(name), hand = gap < .5; much *= exp((last - t) / 40); last = t; if (t - (heard[name] ?? -99) < gap || !hand && w < much - 2) { left++; return; } if (!q.all.length) { if (!late) add(q).then(() => { if (told() && c.currentTime - t < (w > 4 ? 1.5 : .5) && q.all.length) say(name, db, side, true); else left++; }); else left++; return; }
         // `much` is how much there was to hear in the last minute: the more, the greater a thing must be. What the player does by hand answers at once.
         // One at a time: something greater cuts in, something that matters waits its turn, the rest is left out.
         let at = t; if (until > t + .02) { if (w > weight + 1 || hand && weight < 8) { hush('news'); at = t + .05; } else if (w >= 4 && !hand && until - t < 2.4) at = until; else { left++; return; } }
         // What is heard again and again sinks back; after a few quiet minutes it is itself again. On the Moon little comes through the suit.
-        const m = tired[name] ||= { n: 0, t }; m.n *= exp((m.t - t) / 150); m.t = heard[name] = t; const len = play(q, { at, db: db - min(8, m.n * 1.5) + between(-1, 1), side: side || between(-.12, .12), lowpass: body === 'earth' ? 0 : body === 'mars' ? 3200 : 1700, rate: between(.965, 1.035), how: 'news' }); m.n++; much++; until = at + len; weight = w; played++;
+        const m = tired[name] ||= { n: 0, t }; m.n *= exp((m.t - t) / 150); m.t = heard[name] = t; const len = play(q, { at, db: db - min(8, m.n * 1.5) + between(-1, 1), side: side || between(-.12, .12), lowpass: body === 'earth' ? 0 : body === 'mars' ? 3200 : 1700, rate: SUNG.includes(name) ? 1 : between(.965, 1.035), how: 'news' }); m.n++; if (w > 4) music?.duck(len); much++; until = at + len; weight = w; played++;
         toward(sky.gain, .5, .1); sky.gain.setTargetAtTime(1, until, .9);
     }
 
@@ -253,27 +260,28 @@ export function createSound({ where = null, seed = 7, context = null } = {}) {
     }
 
     const api = {
-        get on() { return on; },
-        set(yes) {
-            yes = !!yes; if (yes === on || !page && !context) return; on = yes; if (page) { const f = yes ? 'addEventListener' : 'removeEventListener'; page[f]('visibilitychange', shown); page[f]('click', clicked); } clearTimeout(closing); if (!yes) { wait(false); rest(); closing = setTimeout(end, 30000); return; }
+        get on() { return on; }, get heard() { return since && awake() ? (performance.now() - since) / 1000 : 0; },
+        set(some, tune = some) {
+            const yes = !!(some || tune); if (!page && !context) return; const was = noises; noises = !!some; if (tunes !== !!tune) { tunes = !!tune; session(); if (!tunes) { music?.stop(.5); music = null; } }
+            if (yes === on) { if (awake()) { if (tunes || noises && !was) runs(); if (!noises) { hush('news'); hush('fight'); for (const k in beds) level(k, 0, .3); } } return; } on = yes; if (page) { const f = yes ? 'addEventListener' : 'removeEventListener'; page[f]('visibilitychange', shown); page[f]('click', clicked); } clearTimeout(closing); if (!yes) { wait(false); rest(); closing = setTimeout(end, 30000); return; }
             // Asked for in a click: at once. Remembered from last time: with the first touch.
             if (context || navigator.userActivation?.hasBeenActive !== false) wake(); else wait(true);
         },
         news(list) {
-            if (!on || !list?.length) return; for (const n of list) { if (n.type === 'age') { age = clamp(n.age, 1, 8); if (awake()) prepare(); } if (n.type === 'battle') record = n.battle; } if (!awake()) return;
+            if (!on || !list?.length) return; for (const n of list) { if (n.type === 'age') { age = clamp(n.age, 1, 8); if (told()) prepare(); if (awake()) music?.turn(age === 2 ? 'mudbrick' : 'river', 6); } if (n.type === 'closed' && awake()) music?.turn('first', 4); if (n.type === 'battle') record = n.battle; } if (!told()) return;
             // Of what comes together, the greatest is heard, and one more after it; a goal after what has led to it.
             const all = []; for (const n of list) { const name = soundOf(n); if (name && !all.some(x => x.name === name)) all.push({ name, n, w: KINDS[name][3] }); } all.sort((a, b) => b.w - a.w); all.length = min(all.length, all[0]?.w >= 9 ? 1 : 2); all.sort((a, b) => (a.name === 'goal') - (b.name === 'goal'));
             for (const { name, n } of all) { let p = null; try { p = where?.(n); } catch { /* the picture is not there */ } say(name, (n.town ?? townId) !== townId ? -7 : p?.on === false ? -4 : 0, p ? clamp((p.x / innerWidth * 2 - 1) * .55, -.6, .6) : 0); }
         },
         air(i = {}) {
-            if (!on) return; const was = age, before = view; age = clamp(i.age ?? i.s?.age ?? age, 1, 8); view = i.view || 'town'; townId = i.town || 0; if (!awake()) return; if (was !== age || view === 'flight' && before !== view) prepare(); const t = c.currentTime; if (view === before && t - asked < .7) return; asked = t;
+            if (!on) return; const was = age, before = view; age = clamp(i.age ?? i.s?.age ?? age, 1, 8); view = i.view || 'town'; townId = i.town || 0; if (!awake()) return; music?.mood({ s: i.s, view, age, speed: i.speed }); if (!noises) return; if (was !== age || view === 'flight' && before !== view) prepare(); const t = c.currentTime; if (view === before && t - asked < .7) return; asked = t;
             if (before === 'battle' && view !== before) hush('fight'); if (view === 'battle' && before !== view) fight(i.s?.affairs?.battles?.at(-1) || record || {}, t - (i.time || 0)); const W = scene(i); // each of them comes and goes a little by itself, so that the place breathes and nothing goes on for ever
             for (const k in W) W[k] *= .68 + .32 * Math.sin(t / (13 + k.length * 2.3) + k.charCodeAt(1)); for (const k in beds) if (k !== 'roar') W[k] ||= 0; for (const k in W) level(k, W[k] * (i.paused ? .45 : 1), view === before ? 1.3 : .5);
         },
         // The roar of a rocket. Without air only what comes through the hull is left.
-        engine(f) { if (!f || !awake()) return; const k = f.phase === 'pad' || f.phase === 'lost' ? 0 : clamp(f.throttle || 0, 0, 1), a = clamp(f.air ?? 1, 0, 1), b = beds.roar, v = sqrt(k) * mix(1.4, 4.5, a), t = c.currentTime; if (b && abs(b.k - v) < .05 && t - b.t < .3 || !b && !k) return; level('roar', v, .12, .8); if (beds.roar) { beds.roar.t = t; toward(beds.roar.dull.frequency, mix(260, 2600, a) * (.4 + .6 * k), .15); } },
-        tap(name = 'tap') { if (!awake()) return; const t = c.currentTime, q = shelfOf(name); if (t - (heard[name] ?? -9) < KINDS[name][4] || until > t) return; if (!q.all.length) { add(q); return; } heard[name] = t; play(q, { rate: between(.95, 1.05), db: between(-1, 1) }); },
-        rest, get stats() { return { on, state: c?.state || 'none', age, view, played, left, live: live.size, sounds: [...book.values()].reduce((n, q) => n + q.all.length, 0), beds: Object.fromEntries(Object.entries(beds).map(([k, b]) => [k, round(b.k * 100) / 100])) }; }
+        engine(f) { if (!f || !told()) return; const k = f.phase === 'pad' || f.phase === 'lost' ? 0 : clamp(f.throttle || 0, 0, 1), a = clamp(f.air ?? 1, 0, 1), b = beds.roar, v = sqrt(k) * mix(1.4, 4.5, a), t = c.currentTime; if (b && abs(b.k - v) < .05 && t - b.t < .3 || !b && !k) return; level('roar', v, .12, .8); if (beds.roar) { beds.roar.t = t; toward(beds.roar.dull.frequency, mix(260, 2600, a) * (.4 + .6 * k), .15); } },
+        tap(name = 'tap') { if (!told()) return; const t = c.currentTime, q = shelfOf(name); if (t - (heard[name] ?? -9) < KINDS[name][4] || until > t) return; if (!q.all.length) { add(q); return; } heard[name] = t; play(q, { rate: between(.95, 1.05), db: between(-1, 1) }); },
+        rest, get stats() { return { on, state: c?.state || 'none', music: music?.now || null, age, view, played, left, live: live.size, sounds: [...book.values()].reduce((n, q) => n + q.all.length, 0), beds: Object.fromEntries(Object.entries(beds).map(([k, b]) => [k, round(b.k * 100) / 100])) }; }
     };
     // Someone watches a battle: its story line by line.
     async function fight(B, t0) { const T = clamp(B.seconds || 20, 14, 22); for (const b of B.beats || []) { const q = shelfOf({ shot: 'fightshot', fast: 'fightfast', heavy: 'fightheavy', plane: 'fightfast', ship: 'fightheavy', missile: 'fightheavy' }[b.does === 'break' ? '' : b.role] || 'fightline'); if (!q.all.length) await add(q); if (!awake() || view !== 'battle') return; const at = t0 + b.at * T; if (q.all.length && at > c.currentTime - .3) play(q, { at, side: b.side ? .35 : -.35, db: between(-3, 0), how: 'fight' }); } }

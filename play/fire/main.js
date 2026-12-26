@@ -12,7 +12,7 @@ import { createFlat } from './ui/flat.js';
 import './ui/place.js'; import './ui/build.js'; import './ui/story.js'; import './ui/settings.js';
 
 const canvas = document.getElementById('picture'), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const settings = { quality: 'auto', words: 'normal', still: false, advice: true, sound: false, ...read() };
+const settings = { quality: 'auto', words: 'normal', still: false, advice: true, tunes: true, noises: true, ...read() };
 function read() { try { const o = JSON.parse(localStorage.getItem('first-fire-settings')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
 
 /* ---------- pictures: each is loaded on its own, and the game goes on without it ---------- */
@@ -34,6 +34,8 @@ const app = {
     can: c => can(app.s, app.townId && c.town === undefined ? { ...c, town: app.townId } : c),
     act(c) { const r = act(app.s, app.townId && c.town === undefined ? { ...c, town: app.townId } : c); if (r.ok) { hear(); saved = Math.max(saved, 17); } else app.shell.refuse(r.why); app.shell.refresh(true); return r; },
     set(name, v) { settings[name] = v; try { localStorage.setItem('first-fire-settings', JSON.stringify(settings)); } catch { /* a private window */ } if (name === 'quality' && px) { px.auto = v === 'auto'; px.setQuality?.(LEVEL()); size(); } apply(); },
+    // The speaker: everything off, or everything on. The tap that has just brought the sound to life does not take it away again.
+    get loud() { return settings.tunes || settings.noises; }, mute() { const n = app.sound; if (app.loud && (!n || n.on && !(n.heard > .7))) return; const on = !app.loud; settings.noises = on; app.set('tunes', on); app.shell.refresh(true); },
     // Which picture is in front.
     // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
     look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { front(name); app.flight = options?.flight || null; app.drawn = 0; v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
@@ -55,7 +57,7 @@ const app = {
 // The maps of the globe take a moment. They are fetched quietly once a game has settled down; whoever is quicker is told what the wait is for.
 let early = 0; const fetchMaps = () => { if (!early++ && px) import('./view/globe-map.js').then(m => m.loadMap({ quality: px.quality, early: true })).catch(() => { early = 0; }); };
 function drawn(v) { let ok = false; v.ready?.then(() => { ok = true; }).catch(() => {}); setTimeout(() => { if (!ok && app.picture === 'world') app.shell.tell('Drawing the map of the world …', { icon: 'world' }); }, 500); }
-function apply() { document.body.dataset.words = settings.words; document.body.classList.toggle('still', app.still); app.sound?.set(settings.sound); }
+function apply() { document.body.dataset.words = settings.words; document.body.classList.toggle('still', app.still); app.sound?.set(settings.noises, settings.tunes); }
 
 /* ---------- the clock ---------- */
 
@@ -69,8 +71,8 @@ function frame(now) {
     const runs = app.playing && !app.paused && !app.shell.busy; if (runs) { owed += dt * app.speed; for (let n = 0; owed >= 1 && n < 6; n++) { owed -= 1; step(s, wrong); if (s.story.event) { owed = 0; break; } } if (owed > 2) owed = 0; hear(); }
     // The town stands still while a rocket flies, but the flight does not.
     const v = app.view; if (v && (s || app.title.s)) try { v.frame(dt, s && app.playing ? s : app.title.s || s, { paused: app.flight && app.picture === 'flight' ? false : !runs }); } catch (e) { if (!v.broke) { v.broke = true; console.error(e); } }
-    // What is in the air here: wind, birds, the river, and the engine of a flight.
-    if (app.sound && settings.sound) { if (app.flight && app.picture === 'flight') app.sound.engine?.(app.flight); if ((heard += dt) > 1) { heard = 0; app.sound.air?.({ s: app.playing ? s : app.title.s, town: app.playing ? app.townId : 0, view: app.playing ? app.picture : 'title', paused: app.playing && !runs, speed: app.speed, time: app.picture === 'battle' ? app.view?.time : 0 }); } }
+    // What is in the air here: music, wind, birds, the river, and the engine of a flight.
+    if (app.sound && app.loud) { if (app.flight && app.picture === 'flight') app.sound.engine?.(app.flight); if ((heard += dt) > 1) { heard = 0; app.sound.air?.({ s: app.playing ? s : app.title.s, town: app.playing ? app.townId : 0, view: app.playing ? app.picture : 'title', paused: app.playing && !runs, speed: app.speed, time: app.picture === 'battle' ? app.view?.time : 0 }); } }
     // The pictures share one camera, so a view hears what the page covers only once it has drawn a picture of its own.
     if (v && !app.drawn) { app.drawn = 1; app.shell.measure(); }
     if (app.playing) { app.shell.frame(dt); tick += dt; if (tick > .25) { tick = 0; app.shell.refresh(); } saved += dt; if (saved > 20) { saved = 0; app.keep(); if (px && settings.quality === 'auto' && px.quality !== (settings.level ?? 2)) app.set('level', px.quality); if (app.shell.tabs().some(t => t[0] === 'world')) fetchMaps(); } }
@@ -84,8 +86,10 @@ const leaving = () => app.slot && store.putQuick(app.slot, app.s);
 document.addEventListener('touchstart', () => {}, { passive: true }); // without this an iPhone shows no pressed buttons
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.playing) { leaving(); app.keep(); } app.sound?.rest?.(); } else before = performance.now(); }); addEventListener('pagehide', () => { if (app.playing) leaving(); });
 await app.title.open(); before = performance.now(); requestAnimationFrame(frame);
+import('./sound.js').then(m => { app.sound = m.createSound({ where: n => n.place != null && app.picture === 'town' ? app.view?.where?.({ place: n.place }) : null }); apply(); }).catch(() => {}); // early: a browser lets sound begin with the first tap
 await pixels(); const v = await loadView('town'); if (app.playing) { v?.show(app.s, 0); app.shell.measure(); v?.focus({ fire: true }); } else if (app.title.s) v?.show(app.title.s, 0);
-if (px) import('./view/thumbs.js').then(m => { m.useThumbs?.(px); setThumbs(m.thumb); }).catch(() => {}); import('./sound.js').then(m => { app.sound = m.createSound({ where: n => n.place != null && app.picture === 'town' ? app.view?.where?.({ place: n.place }) : null }); app.sound.set(settings.sound); app.shell.refresh(true); }).catch(() => {});
+if (px) import('./view/thumbs.js').then(m => { m.useThumbs?.(px); setThumbs(m.thumb); }).catch(() => {});
+if (settings.tunes && !navigator.connection?.saveData) fetch(new URL('./music/first.mp3', import.meta.url)).then(r => r.arrayBuffer()).catch(() => {}); // so that the first piece is there when it is wanted
 // The panels of others. One that is missing says so when it is opened.
 for (const f of ['tree', 'world', 'trade', 'peoples', 'army', 'laws', 'book', 'workshop', 'missions']) import(`./ui/${f}.js`).then(() => app.shell.refresh(true)).catch(e => app.missing = { ...app.missing, [f]: String(e) });
 globalThis.fire = app;

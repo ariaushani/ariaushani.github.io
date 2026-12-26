@@ -20,6 +20,9 @@ export async function slotList(app, act) {
     all.forEach((n, i) => { const at = i + 1, dot = make('i', 'dot'); if (n) dot.style.background = /^#[0-9a-f]{6}$/i.test(n.colour) ? n.colour : ''; ul.append(make('li', at === app.slot && app.playing ? 'now' : '', dot, make('span', 'words', make('b', '', n ? n.name : `Place ${at}`), make('small', '', n ? `${describe(n)}. Saved ${ago(n.at)}.` : 'Empty')), make('span', 'row', ...act(n, at)))); }); return { ul, all };
 }
 
+// The speaker: on the title with a word beside it, on the map as a sign alone. show() after the switch was thrown somewhere else.
+export function speaker(app, cls, words) { let was = null; const b = button(cls, '', () => { app.mute(); b.show(); }); b.show = () => { const on = app.loud; if (on === was) return; was = on; b.replaceChildren(icon(on ? 'sound' : 'mute'), words ? on ? 'Sound on' : 'Sound off' : ''); attr(b, 'aria-pressed', String(on)); attr(b, 'aria-label', 'Music and sounds'); }; b.show(); return b; }
+
 export function createTitle(app) {
     const root = $('title'), title = { s: null };
     // Behind the title: the camp of the last game, or a first evening by the fire.
@@ -33,7 +36,7 @@ export function createTitle(app) {
     function problem(why, slot) { app.ask({ title: 'This game cannot be opened', text: `${why} You can keep it, or clear its place.`, yes: 'Keep it', no: 'Clear it' }).then(async keep => { if (!keep && slot) await app.store.drop(slot); title.open(); }); }
     title.open = async () => {
         ready = null; document.body.dataset.mode = 'title'; root.hidden = false; const all = await app.store.slots(), last = all?.find(n => n && n.slot === app.store.lastSlot()) || all?.filter(Boolean).sort((a, b) => b.at - a.at)[0], keys = make('div', 'keys');
-        if (last) { const b = button('btn', `Go on with ${last.name}`, () => resume(last.slot)); keys.append(b, make('p', 'muted note', `${describe(last)}. Saved ${ago(last.at)}.`)); ready = { slot: last.slot, game: app.store.get(last.slot) }; ready.game.then(r => { if (r.s && !app.playing) { title.s = r.s; app.views.town?.show(r.s, 0); app.views.town?.title?.(true); } }).catch(() => {}); } keys.append(button(last ? 'btn quiet' : 'btn', 'New game', begin), button('btn quiet', last ? 'Saved games' : 'Open a saved game', saved));
+        if (last) { const b = button('btn', `Go on with ${last.name}`, () => resume(last.slot)); keys.append(b, make('p', 'muted note', `${describe(last)}. Saved ${ago(last.at)}.`)); ready = { slot: last.slot, game: app.store.get(last.slot) }; ready.game.then(r => { if (r.s && !app.playing) { title.s = r.s; app.views.town?.show(r.s, 0); app.views.town?.title?.(true); } }).catch(() => {}); } keys.append(button(last ? 'btn quiet' : 'btn', 'New game', begin), button('btn quiet', last ? 'Saved games' : 'Open a saved game', saved), speaker(app, 'btn quiet speaker', true));
         page('front', head('h1', 'First Fire'), make('p', 'lead', 'One people, from a campfire to the first cities.'), keys, make('p', 'muted small', 'A story of about two hours. It is kept in this browser, and it waits for you.')); app.views.town?.title?.(true); app.shell?.measure();
     };
     title.close = () => { root.hidden = true; root.replaceChildren(); app.views.town?.title?.(false); };

@@ -8,7 +8,7 @@ import { advice, bestOf, compass, howTo, until } from '../sim/advice.js';
 import { $, add, attr, button, each, fresh, goodIcon, icon, lower, make, mark, meter, num, panels, per, show, signed, soon, span, style, text, uid } from './dom.js';
 import { placing } from './build.js';
 import { ageScene, backScene, battleScene, chapterScene, closingScene, endingScene, eventScene, openScene, tellScene } from './story.js';
-import { keepStory } from './title.js';
+import { keepStory, speaker } from './title.js';
 import { townRow } from './worlds.js';
 import { seenComing, watchRow } from './watch.js';
 
@@ -26,7 +26,7 @@ const chipOn = (s, T, g) => s.age > 1 || s.story.chapter > 1 || g === 'food' || 
 export const mood = n => n >= 80 ? 'splendid' : n >= 62 ? 'good' : n >= 42 ? 'fair' : n >= 25 ? 'low' : 'very low';
 
 export function createShell(app) {
-    const hud = $('hud'), tagBox = $('tags'); let cur = null, trail = [], last = 0, goalNow = null, cheer = null, waits = null, seen = null, lens;
+    const hud = $('hud'), tagBox = $('tags'); let cur = null, trail = [], last = 0, goalNow = null, cheer = null, waits = null, seen = null, lens, loud;
     const shell = { how: howTo, get busy() { return !!stage || !!document.querySelector('dialog[open]') || !!waits && !waits.stuck; }, get panel() { return cur?.id || null; }, placing: null, log: [] };
 
     /* ---------- the strip ---------- */
@@ -189,7 +189,7 @@ export function createShell(app) {
 
     /* ---------- the buttons on the picture ---------- */
 
-    lens = make('div', '', button('icon-btn', icon('fire'), () => { if (app.picture === 'town') app.view?.focus?.({ fire: true }); else app.look('town'); }, 'To the fire'), button('icon-btn more-wide', icon('plus'), () => app.view?.zoom?.(1.35), 'Closer'), button('icon-btn more-wide', icon('minus'), () => app.view?.zoom?.(1 / 1.35), 'Further away'), button('icon-btn', icon('turn'), () => app.view?.turn?.(1), 'Turn the picture')); lens.id = 'lens';
+    lens = make('div', '', loud = speaker(app, 'icon-btn'), button('icon-btn', icon('fire'), () => { if (app.picture === 'town') app.view?.focus?.({ fire: true }); else app.look('town'); }, 'To the fire'), button('icon-btn more-wide', icon('plus'), () => app.view?.zoom?.(1.35), 'Closer'), button('icon-btn more-wide', icon('minus'), () => app.view?.zoom?.(1 / 1.35), 'Further away'), button('icon-btn', icon('turn'), () => app.view?.turn?.(1), 'Turn the picture')); lens.id = 'lens';
 
     /* ---------- putting it together ---------- */
 
@@ -205,7 +205,7 @@ export function createShell(app) {
         if (wide) { i.left = Math.max(tb?.right || 0, pn?.right || 0) - c.left; i.right = gd ? c.right - gd.left : 0; i.bottom = pb ? c.bottom - pb.top : 0; } else i.bottom = c.bottom - Math.min(tb?.top ?? c.bottom, pn?.top ?? c.bottom, pb?.top ?? c.bottom); for (const k in i) i[k] = Math.max(0, Math.round(i[k])); shell.inset = i; style(document.documentElement, '--low', `${i.bottom}px`); tellView(i);
     }; const watch = new ResizeObserver(() => shell.measure()); for (const e of [strip, tabs, panel, guide]) watch.observe(e);
     // now: something was done. Otherwise four times a second; what is costly once a second.
-    shell.refresh = now => { const s = app.s; if (!s || hud.hidden) return; const T = app.town, t = performance.now(); try { strips(s, T); towns.refresh(s); if (now || t - last > 950) { last = t; guiding(s, T, !now); beside.refresh(s); tabbing(s); } if (cur) { cur.page.refresh?.(s); const own = cur.def.title; if (typeof own === 'function' && !cur.named) text(title, own(s, app)); } shell.placer?.refresh?.(s); labels(s, T); noting(s); staging(s); if (grand !== !!document.querySelector('dialog.age[open]')) { grand = !grand; shell.measure(); if (app.picture === 'town') app.view?.focus?.({ fire: true }); } if (waits) text(pill.children[1], waits.stuck ? 'Someone is waiting for your answer' : 'Time stands still. Someone is waiting for your answer'); show(pill, !!waits && !document.querySelector('dialog[open]')); mark(hud, 'placing', !!shell.placing); } catch (e) { if (seen !== String(e)) { seen = String(e); console.error(e); } } };
+    shell.refresh = now => { const s = app.s; if (!s || hud.hidden) return; const T = app.town, t = performance.now(); try { strips(s, T); loud.show(); towns.refresh(s); if (now || t - last > 950) { last = t; guiding(s, T, !now); beside.refresh(s); tabbing(s); } if (cur) { cur.page.refresh?.(s); const own = cur.def.title; if (typeof own === 'function' && !cur.named) text(title, own(s, app)); } shell.placer?.refresh?.(s); labels(s, T); noting(s); staging(s); if (grand !== !!document.querySelector('dialog.age[open]')) { grand = !grand; shell.measure(); if (app.picture === 'town') app.view?.focus?.({ fire: true }); } if (waits) text(pill.children[1], waits.stuck ? 'Someone is waiting for your answer' : 'Time stands still. Someone is waiting for your answer'); show(pill, !!waits && !document.querySelector('dialog[open]')); mark(hud, 'placing', !!shell.placing); } catch (e) { if (seen !== String(e)) { seen = String(e); console.error(e); } } };
     shell.frame = dt => { floating(); toasting(dt); fadeNotes(dt); };
     shell.begin = fresh => { drop(); for (const g in full) delete full[g]; trail = []; panel.hidden = true; delete hud.dataset.open; line = []; shownNow = null; toast.replaceChildren(); goalNow = null; cheer = null; waits = null; scenes.length = 0; kept = []; quiet.clear(); shell.log.length = 0; hud.hidden = false; document.body.dataset.mode = 'play'; document.documentElement.style.setProperty('--us', app.s.colour); app.canvas.tabIndex = 0; if (!fresh && !app.s.ui.tabs) app.s.ui.tabs = Object.fromEntries(shownTabs(app.s).map(t => [t[0], 2])); if (!fresh && app.s.t > 90) scenes.push(() => backScene(app)); shell.refresh(true); };
     shell.end = () => { if (shell.placing) shell.endPlacing(); drop(); panel.hidden = true; hud.hidden = true; for (const d of document.querySelectorAll('dialog')) d.remove(); app.canvas.tabIndex = -1; shell.measure(); };

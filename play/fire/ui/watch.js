@@ -11,7 +11,7 @@ import { build, buildTime, sites } from '../sim/town.js';
 import { compass, saveFor } from '../sim/advice.js';
 import { cost } from '../sim/research.js';
 import { plain, signs } from './plain.js';
-import { add, attr, badge, block, button, clock, count, each, fact, facts, icon, lower, make, mark, meter, num, panel, reasons, refill, show, soon, span, style, text, toggle, upper } from './dom.js';
+import { add, attr, badge, block, button, clock, count, each, fact, facts, icon, lower, make, mark, meter, num, panel, reasons, refill, show, soon, span, style, text, upper } from './dom.js';
 
 const enough = n => n >= ENOUGH ? 'You are ready' : `${n} of ${ENOUGH} ready`;
 // What is told when one is seen for the first time.
@@ -70,8 +70,7 @@ function card(s, id, press) {
 export const SCENES = {
     night(app, stage, e, act) {
         const s = app.s; stage('age night', e.title, (d, h, close) => {
-            const sound = app.settings.asked ? null : toggle('Sound', on => app.set('sound', on), 'Fire, wind, and a small sign for whatever happens. No music.'); sound?.set(app.settings.sound); if (sound) app.set('asked', true);
-            add(d, make('p', 'over', `Year 1 · ${s.name}`), h, make('p', 'says', e.text), make('ul', 'answers', ...answers(s).map(a => make('li', '', button('answer', [make('b', '', a.label), make('small', '', a.note), signs(a.tells, 1)], () => { close(); act(a.i); })))), sound?.el);
+            add(d, make('p', 'over', `Year 1 · ${s.name}`), h, make('p', 'says', e.text), make('ul', 'answers', ...answers(s).map(a => make('li', '', button('answer', [make('b', '', a.label), make('small', '', a.note), signs(a.tells, 1)], () => { close(); act(a.i); })))));
         });
     },
     council(app, stage, e, act, later) {
