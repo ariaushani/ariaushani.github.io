@@ -483,7 +483,7 @@ function daily(state) {
     const hot = min(70, T.wars.reduce((s, W) => s + 2 + 45 * [...W.sides[0], ...W.sides[1]].reduce((q, p) => q + T.might[p], 0), 0)), rest = (T.old ? 12 : 4) + hot;
     state.tension = round((state.tension + (rest - state.tension) * (state.tension > rest ? .006 : .02)) * 100) / 100;
     for (const k in T.claims) if (T.claims[k] <= state.t) { const [a, b] = k.split('-').map(Number); delete T.claims[k]; if (state.nations[a].alive && state.nations[b].alive && !atWar(state, a, b)) { remember(state, b, a, 'bluff'); tell(state, 'demand', `${The(state, a)} let its ultimatum to ${nameOf(state, b)} pass.`, a, b); } }
-    if (state.t % (TICK * 10)) return; if (random(T) < .5) stir(state);
+    if (state.t % (TICK * 10)) return; if (random(T) < .6) stir(state);
     // A treaty no computer believes in any more is ended by it, one or two at a time.
     let done = 0;
     for (const k in state.pacts) {
@@ -492,13 +492,21 @@ function daily(state) {
         for (const [x, y] of [[a, b], [b, a]]) if (state.nations[x].brain) { const op = opinionOf(state, x, y), what = ['ally', 'transit', 'trade'].find(q => p[q] && op < PACTS[q].least - 28); if (what) { talkTo(state, x, { to: y, act: 'end', what }); done++; break; } }
     }
 }
-// Now and then something happens between two countries that nobody planned. It brings those who already get on closer, and drives the others further apart.
+// Now and then something happens between two countries that nobody planned. It brings those who already get on closer, and drives the others further apart;
+// and a quarrel once begun may go on for years, so that every game has its own trouble spots.
 function stir(state) {
-    const T = state.talk, near = v => neighboursOf(state, v), a = pick(T, state.nations.filter(v => v.alive), v => sqrt(T.might[v.i]) + .02)?.i, all = a === undefined ? [] : state.nations.filter(v => v.alive && v.i !== a && !atWar(state, a, v.i) && !allied(state, a, v.i)), touch = new Set(a === undefined ? [] : near(a));
-    const b = pick(T, all, v => (touch.has(v.i) ? .5 : 0) + (min(T.might[a], T.might[v.i]) > .015 ? T.might[v.i] * 2 : 0))?.i; if (b === undefined) return; const op = min(opinionOf(state, a, b), opinionOf(state, b, a)), good = random(T) < clamp(.35 + op / 60, .12, .85), x = The(state, a), y = nameOf(state, b);
-    remember(state, a, b, good ? 'thaw' : 'incident', .7 + .6 * random(T)); remember(state, b, a, good ? 'thaw' : 'incident', .7 + .6 * random(T));
-    const text = good ? [`${x} and ${y} have settled an old question.`, `A state visit brings ${nameOf(state, a)} and ${y} closer.`, `${x} and ${y} agree to work together on research.`] : [touch.has(b) ? `A border incident strains relations between ${nameOf(state, a)} and ${y}.` : `A row between diplomats strains relations between ${nameOf(state, a)} and ${y}.`, `${x} and ${y} accuse each other of spying.`, `${x} and ${y} quarrel over trade.`];
-    tell(state, good ? 'thaw' : 'incident', text[random(T) * text.length | 0], a, b);
+    const T = state.talk, near = v => neighboursOf(state, v), fine = (a, b) => state.nations[a].alive && state.nations[b].alive && !atWar(state, a, b) && !allied(state, a, b); T.feuds = (T.feuds || []).filter(([a, b]) => fine(a, b));
+    let a, b, old = null; if (T.feuds.length && random(T) < .5) { old = T.feuds[random(T) * T.feuds.length | 0]; [a, b] = old; } else {
+        a = pick(T, state.nations.filter(v => v.alive), v => sqrt(T.might[v.i]) + .02)?.i; if (a === undefined) return; const touch = new Set(near(a));
+        b = pick(T, state.nations.filter(v => v.i !== a && fine(a, v.i)), v => (touch.has(v.i) ? .5 : 0) + (min(T.might[a], T.might[v.i]) > .015 ? T.might[v.i] * 2 : 0))?.i; if (b === undefined) return;
+    }
+    const op = min(opinionOf(state, a, b), opinionOf(state, b, a)), good = random(T) < (old ? .22 : clamp(.35 + op / 60, .12, .85)), x = The(state, a), y = nameOf(state, b), x2 = nameOf(state, a), border = near(a).includes(b), kind = good ? 'thaw' : 'incident';
+    remember(state, a, b, kind, .7 + .6 * random(T)); remember(state, b, a, kind, .7 + .6 * random(T));
+    if (old && good) T.feuds.splice(T.feuds.indexOf(old), 1); else if (!old && !good) { T.feuds.push([a, b]); if (T.feuds.length > 5) T.feuds.shift(); }
+    const text = old ? good ? [`${x} and ${y} have ended their quarrel.`] : [`The quarrel between ${x2} and ${y} grows worse.`, `${x} calls its ambassador home from ${y}.`, border ? `Shots are fired at the border between ${x2} and ${y}.` : `${x} and ${y} warn each other in sharp words.`]
+        : good ? [`${x} and ${y} have settled an old question.`, `A state visit brings ${x2} and ${y} closer.`, `${x} and ${y} agree to work together on research.`]
+            : [border ? `A border incident strains relations between ${x2} and ${y}.` : `A row between diplomats strains relations between ${x2} and ${y}.`, `${x} and ${y} accuse each other of spying.`, `${x} and ${y} quarrel over trade.`];
+    tell(state, kind, text[random(T) * text.length | 0], a, b);
 }
 function pick(h, list, w) { let r = random(h) * list.reduce((s, v) => s + w(v), 0); for (const v of list) if ((r -= w(v)) <= 0) return v; return null; }
 // What the fighting does to how countries see each other. True if land changed hands.

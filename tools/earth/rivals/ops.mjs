@@ -1,0 +1,2 @@
+import { start, T, at } from './play.mjs';
+for (const seed of [1, 2, 3]) { const s = start(seed).state; console.log(['ISR>IRQ', 'ISR>SYR', 'ISR>LBN', 'ISR>PSE', 'ISR>IRN', 'ISR>EGY', 'CHN>TWN', 'PAK>IND', 'IRN>SAU', 'KOR>PRK', 'PRK>KOR', 'EGY>ETH', 'GRC>TUR', 'ARM>AZE', 'MAR>DZA', 'ARG>GBR', 'CHN>JPN', 'VEN>GUY', 'RUS>UKR', 'USA>CUB'].map(k => { const [a, b] = k.split('>').map(at); return `${k} ${T.opinionOf(s, a, b).toFixed(0)} d${T.apart(s, a, b).toFixed(0)} f${T.forceOf(s, a).toFixed(0)}/${T.forceOf(s, b).toFixed(0)}`; }).join('  ')); }

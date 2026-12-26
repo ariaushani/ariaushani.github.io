@@ -1,0 +1,5 @@
+// With the rivals playing: twice the same game, and one saved and loaded in the middle, all end alike. node same.mjs [seed] [steps]
+import { N, sim, world, ok, tally } from './help.mjs'; const P = '/home/user/ariaushani.github.io/play/earth/', talk = await import(P + 'talk.js'), ai = await import(P + 'ai.js'); sim.setTalk(talk);
+const seed = +process.argv[2] || 3, steps = +process.argv[3] || 1200, play = (s, minds, n) => { for (let i = 0; i < n; i++) { sim.step(s); for (const m of minds) ai.think(s, m); } }, start = () => { const s = sim.newGame({ world, me: N('POL'), seed }); return [s, s.nations.filter(n => n.brain).map(n => ai.makeMind(s, n.i))]; };
+const [a, ma] = start(); play(a, ma, steps); const [b, mb] = start(); play(b, mb, steps / 2); const saved = JSON.stringify({ s: sim.save(b), m: mb }), { s, m } = JSON.parse(saved), c = sim.load(s, world); play(b, mb, steps / 2); play(c, m, steps / 2);
+ok(sim.save(a) === sim.save(b), 'the same seed, the same game'); ok(sim.save(b) === sim.save(c), 'saved in the middle'); process.exitCode = tally() ? 1 : 0;

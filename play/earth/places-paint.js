@@ -126,8 +126,8 @@ export async function treePaint(quality) {
             float sway = sin(uTime * 1.3 + own * 40. + dot(iPlace, vec3(900., 700., 800.))) * .012 * c.y; vec3 spot = bUp * fr.y + (side * (c.x + sway) + lift * c.y) * fr.x + toEye * fr.x * (clump ? .95 : .35);
             vec3 transformed = (transpose(bTurn) * spot) * tall;
             float autumn = sheds ? smoothstep(.25, .75, season.y + own * .3 - .15) : 0.; vec3 fall = mix(vec3(1.9, 1.05, .35), vec3(2.6, .72, .28), fract(own * 7.3)); vLeaf = mix(vec3(1.), fall, autumn) * (clump ? .84 + .32 * iTint.z : .74 + .52 * iTint.z) * mix(vec3(1.), vec3(1.75, 1.38, .72), iTint.w);
-            vLeaf *= sort == 3. || sort == 4. ? vec3(1., .92, .8) : sort == 7. || sort == 13. ? mix(vec3(1.05, 1.12, .82), vec3(1.45, 1.12, .66), own) : sort == 8. || sort == 15. ? mix(vec3(.66, .88, .50), vec3(1.2, 1.1, .8), min(iTint.w * 2.2, 1.)) : sort == 0. || sort == 10. ? vec3(1.45, 1.15, .95) : vec3(1.22, 1.08, .86);
-            vSnow = vec2(snowAt(iPlace, cold), bare ? .4 : 1.); if (bare) vLeaf = vec3(1.02, .95, .80) * (.86 + .3 * iTint.z);
+            vLeaf *= sort == 3. || sort == 4. ? vec3(1., .92, .8) : sort == 7. || sort == 13. ? mix(vec3(1.05, 1.12, .82), vec3(1.45, 1.12, .66), own) : sort == 8. || sort == 15. ? mix(vec3(.66, .88, .50), vec3(1.2, 1.1, .8), min(iTint.w * 2.2, 1.)) : sort == 0. || sort == 10. ? vec3(1.3, 1., .84) : vec3(1.22, 1.08, .86);
+            vSnow = vec2(snowAt(iPlace, cold), bare ? .4 : 1.); if (bare) vLeaf = vec3(.50, .51, .49) * (.84 + .34 * iTint.z);
             ${depth ? '' : 'vLow = dot(iPlace, uSun); vR = (viewMatrix * vec4(side * mirror, 0.)).xyz; vU = (viewMatrix * vec4(lift, 0.)).xyz; vD = (viewMatrix * vec4(toEye, 0.)).xyz;'}`)
             .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#if defined( USE_SHADOWMAP ) || defined ( USE_ENVMAP ) || defined ( DISTANCE )\nworldPosition.xyz += uKey * iSize * tall * .8;\n#endif');
         const take = `vec4 leaf = texture2D(uTrees, vFrames.xy); ${blend ? 'if (vBlend.x > .003) leaf = mix(leaf, texture2D(uTrees, vFrames.zw), vBlend.x);' : ''}`;
@@ -139,7 +139,7 @@ export async function treePaint(quality) {
             vec3 way = texture2D(uTreeWay, vFrames.xy).xyz; ${blend ? 'if (vBlend.x > .003) way = mix(way, texture2D(uTreeWay, vFrames.zw).xyz, vBlend.x);' : ''} float open = way.z; vec2 xy = way.xy * 2. - 1.; vec3 up = normalize(vU * .7 + vD * .3);
             vec3 leafN = normalize(vR * xy.x + vU * xy.y + vD * sqrt(max(1. - dot(xy, xy), .04))); diffuseColor.rgb = leaf.rgb * vLeaf * mix(${quality > 0 ? '.30, 1.2' : '.18, .9'}, smoothstep(.15, .95, open));
             float white = vSnow.x * smoothstep(.33, .92, dot(leafN, vU) * .75 + open * .5) * vSnow.y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .75, .82), white * .9);`)
-            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat low = 1. - smoothstep(.10, .55, vLow); reflectedLight.indirectDiffuse *= 1.55 + 1.5 * low; reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * .05 * smoothstep(-.12, .12, vLow) * (.4 + low);')
+            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat low = 1. - smoothstep(.10, .55, vLow); reflectedLight.indirectDiffuse *= 1.5 + 1.1 * low; reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * .05 * smoothstep(-.12, .12, vLow) * (.4 + low);')
             .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 keyV = (viewMatrix * vec4(uKey, 0.)).xyz; normal = normalize(leafN + vU * .22 + keyV * .22);');
     };
     bendMaterial(m, { place: 'instance' }); if (!m.userData.shadow.side) m.userData.shadow.side = THREE.DoubleSide; m.userData.free = () => { map.dispose(); way.dispose(); }; return m;
@@ -183,7 +183,8 @@ export function roadPaint() {
             float car = step(h, traffic) * on, len = h < traffic * .22 ? .024 : .0125, wd = len > .02 ? .0062 : .0052, body = box(at, 0., len, py) * box(abs(x), mid, wd, px) * car; float tint = hash1(vec2(h * 91., 3.)); vec3 coat = tint < .3 ? vec3(.62) : tint < .5 ? vec3(.03) : tint < .65 ? vec3(.22) : tint < .8 ? vec3(.28, .03, .02) : vec3(.04, .08, .2);
             float glass = box(at, len * .25, len * .16, py) + box(at, -len * .55, len * .12, py); c = mix(c, mix(coat, vec3(.02), clamp(glass, 0., 1.) * step(len, .02)), body);
             float soft = max(py * 1.2, .006), wx = max(px, .005); float front = exp(-pow((at - len) / soft, 2.)) * exp(-pow((abs(x) - mid) / wx, 2.)), back = exp(-pow((at + len) / soft, 2.)) * exp(-pow((abs(x) - mid) / wx, 2.)), beam = exp(-pow((at - len - .02) / .022, 2.)) * exp(-pow((abs(x) - mid) / .008, 2.));
-            rGlow = (vec3(1., .93, .78) * (front * 1.6 + beam * .22) + vec3(1., .06, .03) * back * 1.1) * car * vWhen.x + c * vec3(1., .66, .34) * vWhen.x * (traffic * .5 + town * 1.4) * on;
+            // Seen from far off a lamp fills a dot of the screen only in part.
+            float part = pow(.006 / soft * .005 / wx, .62); rGlow = (vec3(1., .90, .72) * (front * 1.6 * part + beam * .22) + vec3(1., .07, .03) * back * .9 * part) * car * vWhen.x + c * vec3(1., .66, .34) * vWhen.x * (traffic * .5 + town * 1.4) * on;
             diffuseColor.rgb = c; diffuseColor.a = fade;`)
             .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += rGlow;');
     };

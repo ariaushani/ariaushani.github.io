@@ -1,0 +1,1 @@
+rm -rf /tmp/claude-0/s/666865733579/scratchpad/earth/sim/prof; node --cpu-prof --cpu-prof-dir=/tmp/claude-0/s/666865733579/scratchpad/earth/sim/prof "$@" && node cpu.mjs prof/*.cpuprofile | head -${TOP:-22}

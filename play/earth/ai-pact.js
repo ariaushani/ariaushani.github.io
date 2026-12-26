@@ -118,15 +118,15 @@ export function abroad(W, q) {
 function dare(W, q, ease = 1) { const { state, p } = W, { force, nukes } = against(W, q); return { odds: (abroad(W, q) + .5) / (force + .8), need: W.kind.dare / W.level.nerve * (1.5 - .5 * mood(state, p, q)) * (1 + nukes * (nukesOf(state, p) ? .5 : 1.4)) * ease }; }
 function consider(W) {
     const { state, p, mind, t, kind, level, world, rich, n } = W; if (mind.dared > t || W.foes.length > (kind.greed > 1 ? 1 : 0)) return; mind.dared = t + days((W.major ? 26 : 60) * (.7 + .6 * random(mind)));
-    if (n.weary > 45 || n.short?.food > .1 || W.land.length < 3 || state.talk.wars.length > 9) return;
-    const near = new Set(neighboursOf(state, p)), ships = W.sea.length > 1 && rich > .15; if (ships) for (const v of state.nations) if (v.alive && v.i !== p && opinionOf(state, p, v.i) < -18 && apart(state, p, v.i) < 40) near.add(v.i); if (state.talk.nuke >= 0) near.add(state.talk.nuke);
+    if (n.weary > 45 || n.short?.food > .1 || W.land.length < (W.major ? 4 : 2) || state.talk.wars.length > 9) return;
+    const borders = new Set(neighboursOf(state, p)), near = new Set(borders), ships = W.sea.length > 1 && rich > .15; if (ships) for (const v of state.nations) if (v.alive && v.i !== p && opinionOf(state, p, v.i) < -18 && apart(state, p, v.i) < 40) near.add(v.i); if (state.talk.nuke >= 0) near.add(state.talk.nuke);
     let best = null, top = 35;
     for (const q of near) {
         if (q === p || !state.nations[q].alive || has(state, p, q, 'ally') || truce(state, p, q) || atWar(state, p, q)) continue; const op = opinionOf(state, p, q); if (op > 12 + kind.greed * 8) continue;
         const lost = world.nations[p].cities.filter(c => state.cities[c].owner === q), goal = goalAgainst(W, q, lost); if (goal === null) continue;
         const { odds, need } = dare(W, q, (lost.length ? .75 : 1) * (has(state, p, q, 'calm') ? 1.5 : 1)); if (odds < need) continue;
         // Greed alone is seldom reason enough; it takes bad blood as well.
-        const v = ((lost.length ? 34 : 0) - op * .55 + kind.greed * min(36, cityWorth(state, goal)) * .7 * level.nerve * clamp((8 - op) / 36, .05, 1.3) + min(10, log2(odds / need) * 8) + (state.talk.nuke === q ? 25 : 0) - (person(W, q) ? state.level === 'calm' ? 40 : 4 : 0) - n.weary * .4 - (has(state, p, q, 'trade') ? 8 : 0) - 8 * (mind.begun || 0) - (state.tension > 55 ? 8 : 0)) * mood(state, p, q);
+        const v = ((lost.length ? 34 : 0) - op * .55 + kind.greed * min(36, cityWorth(state, goal)) * .7 * level.nerve * clamp((8 - op) / 36, .05, 1.3) + min(10, log2(odds / need) * 8) + (state.talk.nuke === q ? 25 : 0) - (person(W, q) ? state.level === 'calm' ? 40 : 4 : 0) - n.weary * .4 - (has(state, p, q, 'trade') ? 8 : 0) - 9 * (mind.begun || 0) - (borders.has(q) ? 0 : 9) - (state.tension > 55 ? 8 : 0)) * mood(state, p, q);
         if (v > top) { top = v; best = { q, goal }; }
     }
     // Even then, most days nobody dares, and those who have fought already less than others.

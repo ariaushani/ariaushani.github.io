@@ -1,0 +1,2 @@
+import { start, code, at, sim, world } from './play.mjs'; import { BUILDINGS } from '/home/user/ariaushani.github.io/play/earth/data.js';
+const s = start(1).state; for (const c of process.argv.slice(2)) { const by = {}; for (const b of sim.buildingsOf(s, at(c))) if (['base', 'works', 'airbase', 'port', 'silo'].includes(b.type)) (by[b.type] ||= []).push(world.cities[b.city]?.name); console.log(c, JSON.stringify(by)); }

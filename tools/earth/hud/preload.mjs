@@ -1,0 +1,5 @@
+// Writes the modulepreload links into index.html from what main.js really imports. Run it once more when the files are final: node preload.mjs [write]
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, resolve } from 'node:path';
+const root = '/home/user/ariaushani.github.io', page = `${root}/play/earth/index.html`, seen = new Set(), walk = f => { if (seen.has(f) || !existsSync(f)) return; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"]*?['"](\.{0,2}\/[^'"]+\.js)['"]/gm)) walk(m[1].startsWith('/') ? root + m[1] : resolve(dirname(f), m[1])); };
+walk(`${root}/play/earth/main.js`); const links = [...seen].slice(1).map(f => `    <link rel="modulepreload" href="${f.slice(root.length)}">`), html = readFileSync(page, 'utf8').replace(/ {4}<link rel="modulepreload"[^>]*>\n/g, '');
+console.log(links.length, 'modules'); if (process.argv[2]) writeFileSync(page, html.replace('</head>', `${links.join('\n')}\n</head>`)); else console.log(links.slice(0, 60).join('\n'));

@@ -1,0 +1,3 @@
+import { launch, open } from './lib.mjs';
+const b = await launch(); try { const p = await open(b, 'desk'); await p.evaluate(() => { open({ me: nation('FRA') }); }); await p.waitForTimeout(500); await p.evaluate(() => { step(400); ui.screen = 'build'; }); await p.waitForTimeout(700); await p.evaluate(() => { ui.screen = 'talk'; }); await p.waitForTimeout(900);
+console.log(await p.evaluate(() => ['#hud', '#deck', '#panel', '#panel .pbody', '.talk', '.nations', '.nations .rows', '.talk .nation'].map(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return [q, e.scrollTop, e.scrollHeight, e.clientHeight, r.top, r.height]; }).join('\n'))); } finally { await b.close(); }

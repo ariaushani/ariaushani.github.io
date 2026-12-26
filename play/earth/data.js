@@ -117,7 +117,7 @@ export const MEMORY = {
     war: { by: -30, half: 300 }, attack: { by: -15, half: 420, all: -9 }, broke: { by: -45, half: 520, all: -14 }, city: { by: -8, half: 260 }, capital: { by: -20, half: 420 },
     nuked: { by: -30, half: 900 }, nuke: { by: 0, half: 800, all: -70 }, gift: { by: 12, half: 220, most: 36 }, aid: { by: 24, half: 520, all: 2 }, left: { by: -28, half: 420, all: -7 },
     demand: { by: -15, half: 260 }, bluff: { by: 0, half: 300, all: -5 }, sanction: { by: -8, half: 160 }, refused: { by: -3, half: 60 }, ended: { by: -8, half: 150 }, mercy: { by: 16, half: 380 },
-    incident: { by: -13, half: 260, most: 34 }, thaw: { by: 9, half: 260, most: 24 }
+    incident: { by: -14, half: 300, most: 42 }, thaw: { by: 9, half: 260, most: 24 }
 };
 // Leagues of today's world: what membership is worth between two members, and which agreements they start with.
 export const BLOCS = {

@@ -301,7 +301,7 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
     // The land is made level under every building, and stays so under a ruin while it lies there. Told anew only when a building comes or goes.
     let padsOld = true, padSum = -1;
     function pads() {
-        padsOld = false; if (!terrain.level) return; const list = [], pad = q => { if (!afloat(q)) list.push({ x: q.x, y: q.y, z: q.z, r: q.size / 2 }); };
+        padsOld = false; if (!terrain.level) return; const list = [], pad = q => { if (!afloat(q)) list.push({ x: q.x, y: q.y, z: q.z, r: q.size }); };
         for (const b of builds) if (b.hp > 0) pad(siteOf(b)); for (const w of ruins) pad(w.q); terrain.level(list); for (const q of sites.values()) seat(q, true); for (const w of ruins) seat(w.q, true);
     }
     const spotOut = { x: 0, y: 0, z: 0, alt: 0 };

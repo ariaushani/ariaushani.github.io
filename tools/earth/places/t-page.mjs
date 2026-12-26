@@ -1,0 +1,4 @@
+// node t-page.mjs — does the real page start without an error, with these files as they are?
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }); const bad = []; p.on('pageerror', e => bad.push('ERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') bad.push(m.text().slice(0, 300)); });
+await p.goto('http://127.0.0.1:8765/play/earth/index.html'); await p.waitForTimeout(45000); await p.screenshot({ path: new URL('./shots/page.png', import.meta.url).pathname, timeout: 60000 }).catch(e => bad.push('shot ' + e.message.slice(0, 100))); console.log('errors', JSON.stringify(bad)); console.log((await p.evaluate(() => document.body.innerText)).slice(0, 300)); await b.close();

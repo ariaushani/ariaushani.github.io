@@ -1,0 +1,5 @@
+// Is what talk.js keeps beside the treaties the same as the treaties? Checked every 20 days of a game.
+import { start, run, sim, T } from './play.mjs';
+const g = start(+process.argv[2] || 1), s = g.state, n = s.nations.length; let bad = 0;
+for (let d = 0; d < (+process.argv[3] || 400); d += 20) { run(g, 20); for (let a = 0; a < n; a++) { const foes = [], allies = []; for (let b = 0; b < n; b++) { if (a === b) continue; const q = s.pacts[Math.min(a, b) + '-' + Math.max(a, b)]; for (const k of ['war', 'ally', 'transit', 'calm', 'trade']) if (T.has(s, a, b, k) !== !!q?.[k]) { bad++; if (bad < 9) console.log(s.t, a, b, k, q); } if (q?.war) foes.push(b); if (q?.ally) allies.push(b); } if (T.foesOf(s, a).slice().sort().join() !== foes.sort().join() || T.alliesOf(s, a).slice().sort().join() !== allies.sort().join()) { bad++; if (bad < 9) console.log(s.t, a, 'lists', T.foesOf(s, a), foes); } } }
+console.log('differences', bad, 'wars', s.talk.wars.length, 'ai', (g.ai / g.n).toFixed(2), 'sim', (g.sim / g.n).toFixed(2), 'units', s.units.length);

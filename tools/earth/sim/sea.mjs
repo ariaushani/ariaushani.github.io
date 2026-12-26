@@ -1,0 +1,4 @@
+import { D, G, N, W, game, run, sim, spec, world } from './help.mjs';
+import { stands } from '/home/user/ariaushani.github.io/play/earth/sim-move.js';
+const GBR = N('GBR'), FRA = N('FRA'), s = game('GBR'); s.pacts = {}; W.relate(s); const xyz = o => [o.x, o.y, o.z], ll = p => `${G.latOf(p).toFixed(3)},${G.lonOf(p).toFixed(3)}`; sim.sign(s, GBR, FRA, 'transit'); const army = sim.unitsOf(s, GBR).filter(u => D.UNITS[u.line].kind === 'land').slice(0, 3), paris = s.cities[world.nations[FRA].capital];
+sim.command(s, GBR, { do: 'move', ids: army.map(u => u.id), ...spec(xyz(paris)) }); run(s, 700, (s, i) => { const u = army[0]; if (i === 2) console.log(army.map(u => u.line + JSON.stringify(u.task.path.map(p => ll(p) + (p[3] ? '~' : ''))))); for (const u of army) if (!u.afloat && !u.boards && !stands(W.live(s), u, u)) console.log(i, u.line, u.id, ll(xyz(u)), 'leg', u.task?.leg, world.shore(xyz(u)).toFixed(2), 'flag', world.nav.flag[W.cellOf(W.live(s), u)]); });
