@@ -36,6 +36,8 @@ export const goalState = (s, g) => { const [have, want] = g.is(s, ask(s)); retur
 // Every goal of the chapter we are in, and which of them count right now (some wait for another).
 const counts = (s, g) => (!g.after || s.story.goals[g.after]) && (!g.if || g.if(s, ask(s)));
 export const goals = s => (chapter(s)?.goals || []).filter(g => counts(s, g)).map(g => goalState(s, g));
+// The goals of this chapter that this people will meet: without those of ways it did not take, and without the ones that are only extra.
+export const goalsHere = s => (chapter(s)?.goals || []).filter(g => !g.extra && (s.story.goals[g.id] || !g.if || g.if(s, ask(s))));
 export const openThings = s => { const c = chapters(s), out = new Set(); for (let a = 1; a < s.age; a++) for (const ch of CHAPTERS[a]) for (const x of ch.opens || []) out.add(x); for (let i = 0; i <= Math.min(s.story.chapter, c.length - 1); i++) for (const x of c[i].opens || []) out.add(x); return out; };
 export const opened = kept(openThings);
 everySecond(40, s => {

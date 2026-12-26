@@ -118,7 +118,7 @@ panel('spirits', {
 /* ---------- who works where ---------- */
 
 panel('town', {
-    title: s => s.name, icon: 'town',
+    title: (s, app) => app?.townId ? app.town.name : s.name, icon: 'town',
     open(box, app, what) {
         const f = [fact('People'), fact('Spirits'), fact('Builders')], idle = make('p', 'big'), st = toggle('Steward', on => app.act({ do: 'steward', on, all: on }), 'Sends everyone who is free to where one more helps most. You can still choose the number for any place.'), jobs = make('ul', 'list'), works = make('ul', 'list'), rest = make('ul', 'list'), A = block('Being built', works), B2 = block('Everything else', rest), C = block('Work', jobs);
         const link = (el, to) => { const b = el.querySelector('dd'); b.replaceWith(make('dd', '', button('link', '', () => app.go(to)))); return el.querySelector('.link'); }; const p1 = link(f[0].el, { growth: true }), p2 = link(f[1].el, { spirits: true }); box.append(facts(...f), idle, st.el, A, C, B2); if (what?.busy) requestAnimationFrame(() => mark(idle, 'lit', true));

@@ -44,7 +44,11 @@ export function readyMade(s, id, extra = 0) {
     out ||= bestDesign(M, O, { extra }); chosen.set(key, out); return out;
 }
 const ROCKETS = { 7: 1.4, 8: 1.8 };   // how dear rockets are in each age: the great savings of these ages. The pad takes the goods in as they come, so no store is ever too small.
-export const designFor = (s, id) => space(s).designs[id] || readyMade(s, id, extraNow(s, MISSIONS[id]));
+// Whether a rocket gets there, flown once in the simulator and remembered.
+const tried = new Map(); export function judge(s, D, M, extra = extraNow(s, M)) { const key = JSON.stringify([M.id, D.payload, D.stages, D.extras, extra]); if (!tried.has(key)) { if (tried.size > 200) tried.clear(); tried.set(key, verdict(D, M, extra)); } return tried.get(key); }
+// A rocket of one's own counts as long as it gets there; the planets move, so one that did may not any more.
+export const ownFits = (s, id) => { const D = space(s).designs[id]; return !!D && judge(s, D, MISSIONS[id]).ok; };
+export const designFor = (s, id) => ownFits(s, id) ? space(s).designs[id] : readyMade(s, id, extraNow(s, MISSIONS[id]));
 export const rocketCost = (s, D, M) => { const T = home(s), k = (ROCKETS[M?.age || s.age] || 1) * (AGES[(M?.age || s.age) - 1]?.price || 1) * max(.25, 1 + total(s, T, 'launchcost')) * (space(s).half[M?.id] ? .5 : 1) * (D.extras?.includes('p_flyback') ? .82 : 1), all = costOfDesign(D, k); for (const g in all) if (!GOODS[g] || !inAge(g, s.age)) delete all[g]; return all; };
 
 /* ---------- missions ---------- */
@@ -80,10 +84,10 @@ const rollFaults = (s, D, M) => dangers(s, D, M).filter(d => roll(s) < d.p).slic
 
 const BUILDTIME = 40;
 command('rocket', {
-    can: (s, c) => { const S = space(s), M = MISSIONS[c.mission]; if (!M) return [{ text: 'There is no such mission.' }]; if (S.pad) return [{ text: S.pad.ready ? `The pad is taken: ${low(MISSIONS[S.pad.mission].name)}. Launch that first.` : `They are still building: ${low(MISSIONS[S.pad.mission].name)}.`, show: { tab: 'missions', mission: S.pad.mission } }]; if (S.ships.some(q => q.mission === M.id && q.kind !== 'supply')) return [{ text: 'One is on its way already.' }]; const no = whysNot(s, M.id); if (no.length) return no; const D = c.design || designFor(s, M.id); return !c.anyway && !verdict(D, M, extraNow(s, M)).ok ? [{ text: `This rocket would not get there: ${low(verdict(D, M, extraNow(s, M)).short)}.`, show: { tab: 'space', mission: M.id }, weak: true }] : []; },
-    act: (s, c) => { const S = space(s), M = MISSIONS[c.mission], D = JSON.parse(JSON.stringify(c.design || designFor(s, M.id))); if (c.design) S.designs[M.id] = D; S.pad = { id: S.next++, mission: M.id, design: { ...D, name: c.name || M.name }, cost: rocketCost(s, D, M), paid: {}, t: s.t, ready: false, extra: extraNow(s, M) }; news(s, { type: 'rocket', does: 'begin', mission: M.id }); return S.pad; }
+    can: (s, c) => { const S = space(s), M = MISSIONS[c.mission]; if (!M) return [{ text: 'There is no such mission.' }]; if (S.pad) return [{ text: S.pad.ready ? `The pad is taken: ${low(MISSIONS[S.pad.mission].name)}. Launch that first.` : `They are still building: ${low(MISSIONS[S.pad.mission].name)}.`, show: { tab: 'missions', mission: S.pad.mission } }]; if (S.ships.some(q => q.mission === M.id && q.kind !== 'supply')) return [{ text: 'One is on its way already.' }]; const no = whysNot(s, M.id); if (no.length) return no; const D = c.design || designFor(s, M.id); return !c.anyway && !judge(s, D, M).ok ? [{ text: `This rocket would not get there: ${low(judge(s, D, M).short)}.`, show: { tab: 'space', mission: M.id }, weak: true }] : []; },
+    act: (s, c) => { const S = space(s), M = MISSIONS[c.mission], D = JSON.parse(JSON.stringify(c.design || designFor(s, M.id))); if (c.design && judge(s, D, M).ok) S.designs[M.id] = D; S.pad = { id: S.next++, mission: M.id, design: { ...D, name: c.name || M.name }, cost: rocketCost(s, D, M), paid: {}, t: s.t, ready: false, extra: extraNow(s, M) }; news(s, { type: 'rocket', does: 'begin', mission: M.id }); return S.pad; }
 });
-command('scrap', { can: s => space(s).pad ? [] : [{ text: 'There is no rocket.' }], act: s => { const S = space(s), T = home(s); for (const g in S.pad.paid) T.goods[g] = max(T.goods[g] || 0, min(cap(s, T, g), (T.goods[g] || 0) + S.pad.paid[g])); S.pad = null; } });
+command('scrap', { can: s => space(s).pad ? [] : [{ text: 'There is no rocket.' }], act: s => { const S = space(s), T = home(s); for (const g in S.pad.paid) T.goods[g] = (T.goods[g] || 0) + S.pad.paid[g]; S.pad = null; } });
 // What the pad still waits for: [{ good, left, wait }]
 export const padNeeds = s => { const P = space(s).pad; if (!P) return []; const T = home(s), r = rates(s, T); return Object.entries(P.cost).map(([g, n]) => { const left = n - (P.paid[g] || 0), have = T.goods[g] || 0, net = r[g]?.net || 0; return { good: g, left, have, wait: left <= .01 ? 0 : max(left / n * BUILDTIME * s.pace, have >= left ? 0 : net > .05 ? (left - have) / net * SEASON : Infinity) }; }).filter(x => x.left > .01); };
 export const padDone = s => { const P = space(s).pad; if (!P) return 0; const all = Object.values(P.cost).reduce((a, b) => a + b, 0); return P.ready ? 1 : min(.995, Object.values(P.paid).reduce((a, b) => a + b, 0) / max(1, all)); };

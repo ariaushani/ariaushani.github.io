@@ -28,8 +28,8 @@ function next(s) { while (!s.tech.now && s.tech.queue.length) { const i = s.tech
 
 // Some ideas use goods as well (books, later), a little at a time. Without them people think on, only slower: nothing ever stands still for want of a book.
 everySecond(30, s => {
-    s.tech.queue.length && !s.tech.now && next(s); const id = s.tech.now, rate = ideas(s).net / SEASON; if (!id) { s.tech.spare = Math.min((s.tech.spare || 0) + rate, ideas(s).net * 3); return; }
-    let gain = rate + (s.tech.spare || 0); s.tech.spare = 0; const full = cost(s, id), store = s.towns[0].goods, also = Object.entries(extras(s, id)); s.tech.short = also.find(([g, n]) => (store[g] || 0) < n * gain / full)?.[0] || null;
+    s.tech.queue.length && !s.tech.now && next(s); const id = s.tech.now, rate = ideas(s).net / SEASON; if (!id) { const have = s.tech.spare || 0; s.tech.spare = Math.max(have, Math.min(have + rate, ideas(s).net * 3)); return; }
+    const full = cost(s, id), all = rate + (s.tech.spare || 0); let gain = Math.min(all, Math.max(0, full - (s.tech.got[id] || 0))); s.tech.spare = all - gain; const store = s.towns[0].goods, also = Object.entries(extras(s, id)); s.tech.short = also.find(([g, n]) => (store[g] || 0) < n * gain / full)?.[0] || null;
     if (s.tech.short) gain *= SLOW; else for (const [g, n] of also) store[g] -= n * gain / full;
     s.tech.got[id] = (s.tech.got[id] || 0) + gain; if (s.tech.got[id] >= full) learn(s, id);
 });
