@@ -1,0 +1,15 @@
+// node steps.mjs — how long the single steps of each kind of work take, city by city (the smallest of three runs, for a busy machine).
+import { createRequire } from 'node:module'; import { readFile } from 'node:fs/promises';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), S = new URL('.', import.meta.url).pathname;
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 400, height: 240 } }); p.on('pageerror', e => console.log('ERR', e.message));
+for (const [k, dir] of [['__places', S], ['__planet', S + '../planet/']]) await p.route(`**/${k}/**`, async r => { const f = dir + r.request().url().split(`/${k}/`)[1].split('?')[0]; try { await r.fulfill({ body: await readFile(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('js') ? 'text/javascript' : 'application/octet-stream' }); } catch { await r.fulfill({ status: 404 }); } });
+await p.goto('http://127.0.0.1:8765/__places/view.html?q=2&w=400&h=240'); await p.waitForFunction('window.done', null, { timeout: 180000 });
+console.log(await p.evaluate(async () => {
+    const { places, world } = window.parts, { cities } = places, out = []; const time = make => { let best = null, last; for (let r = 0; r < 3; r++) { const g = make(), t = []; for (;;) { const a = performance.now(), n = g.next(); t.push(performance.now() - a); if (n.done) { last = n.value; break; } } best = best ? best.map((v, i) => Math.min(v, t[i] ?? 1e9)) : t; } return { t: best, last }; };
+    const say = (name, t) => { const top = t.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 5).map(([v, i]) => `${i}:${v.toFixed(1)}`); out.push(`${name} total ${t.reduce((a, b) => a + b, 0).toFixed(0)} ms in ${t.length} steps, longest ${top.join(' ')}`); };
+    for (const n of ['London', 'Cairo', 'New York', 'Singapore', 'Tokyo']) { const i = world.cities.findIndex(c => c.name === n), r = time(() => cities.build(i)); say(n + ' plan', r.t); const q = time(() => cities.picture(r.last, 2048)); say(n + ' picture 2048', q.t); say(n + ' picture 512', time(() => cities.picture(r.last, 512)).t); cities.made.set(i, r.last); cities.forget(i); await new Promise(go => setTimeout(go)); }
+    for (const [n, lat, lon] of [['jungle', -4, -65], ['farm', 48.6, .5], ['taiga', 61.5, 62]]) { const p = window.parts.place(lat, lon), t = time(() => places.fillAt(p)); say(n + ' cell', t.t); }
+    const { cam, view, place } = window.parts; view.height = 1080; for (const d of [10, 30, 70]) { cam.look(place(51, 6), d, true); cam.update(.016); cam.still(); view.dist = cam.dist; await places.warm(undefined, view); let look = 1e9; for (let r = 0; r < 40; r++) { cam.look(place(51, 6 + (r % 2) * .5), d, true); cam.update(.016); cam.still(); for (let j = 0; j < 3; j++) places.update(view, null); look = Math.min(look, places.stats().look); } const s = places.stats(); out.push(`look around at ${d}: ${look.toFixed(1)} ms, ${s.cells} cells, ${s.trees} trees, ${s.calls} calls, ${s.triangles} triangles`); }
+    return out.join('\n');
+}));
+await b.close();

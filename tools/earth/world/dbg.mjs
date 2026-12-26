@@ -1,0 +1,2 @@
+const E = '/home/user/ariaushani.github.io/play/earth/'; const G = await import(E + 'globe.js'), { loadWorld } = await import(E + 'world.js'); const w = await loadWorld();
+for (const n of ['Churchill', 'Istanbul', 'Djibouti', 'Conakry', 'Lagos']) { const c = w.cities.find(c => c.name === n), p = [c.x, c.y, c.z]; console.log(n, G.latOf(p).toFixed(3), G.lonOf(p).toFixed(3), 'flag', w.nav.flag[c.cell], 'reg', w.nav.region[c.cell], 'want', c.i + 1, 'coast', w.coastAt(p).toFixed(1), 'dry', w.dry(p), 'near', w.regionNear(p) + 1, 'cell ok', G.cellAt(192, ...p) === c.cell); }

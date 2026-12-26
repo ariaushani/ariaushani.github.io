@@ -1,0 +1,6 @@
+import { readFileSync } from 'node:fs'; import { createGround } from '/home/user/ariaushani.github.io/play/earth/ground.js'; import { place } from '/home/user/ariaushani.github.io/play/earth/globe.js';
+const L = new URL('./look/', import.meta.url).pathname, b = readFileSync(L + 'height.bin'), c = readFileSync(L + 'coast.bin');
+const cover = { w: 2048, h: 1024, data: new Uint8Array(2048 * 1024 * 4).fill(60) }, g = createGround({ rise: m => m / 5000, height: { w: 4096, h: 2048, data: new Int16Array(b.buffer, b.byteOffset, b.length / 2) }, coast: { w: 8192, h: 4096, data: c }, cover });
+let t = performance.now(), n = 0, lo = 9, hi = -9; for (let i = 0; i < 60000; i++) { const p = place(46 + Math.sin(i) * 2, 8 + Math.cos(i * 1.7) * 3), h = g.height(p); lo = Math.min(lo, h); hi = Math.max(hi, h); n++; } console.log('height µs', (performance.now() - t) / n * 1000, lo, hi);
+t = performance.now(); for (let i = 0; i < 20000; i++) g.field(place(46 + Math.sin(i) * 2, 8)); console.log('field µs', (performance.now() - t) / 20000 * 1000, g.field(place(50, 3)));
+for (const [k, la, lo] of [['Everest', 27.99, 86.92], ['London', 51.5, -.1], ['Atlantic', 30, -40], ['Paris', 48.85, 2.35], ['Mont Blanc', 45.83, 6.86], ['Cairo', 30, 31.2]]) { const o = g.at(place(la, lo)); console.log(k, o.alt.toFixed(3), o.shore.toFixed(2), o.metres.toFixed(0)); }

@@ -1,0 +1,10 @@
+// node shots.mjs [{options}] name … , a name of list.json or name='{"city":"London","dist":14}'.   Writes shots/<name>.png
+import { createRequire } from 'node:module'; import { readFile, mkdir } from 'node:fs/promises';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), S = new URL('.', import.meta.url).pathname, args = process.argv.slice(2), opt = args[0]?.startsWith('{') ? JSON.parse(args.shift()) : {}, w = opt.w || 960, h = opt.h || 540, out = S + (opt.out || 'shots') + '/'; await mkdir(out, { recursive: true });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: w, height: h } }); let errs = 0; p.on('console', m => { const t = m.text(); if (!/ReadPixels|GPU stall/.test(t) && errs++ < 6) console.log(t.slice(0, 3000)); }); p.on('pageerror', e => console.log('ERR', e.message, e.stack?.slice(0, 600)));
+for (const [k, dir] of [['__places', S], ['__planet', S + '../planet/']]) await p.route(`**/${k}/**`, async r => { const f = dir + r.request().url().split(`/${k}/`)[1].split('?')[0]; try { await r.fulfill({ body: await readFile(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('js') ? 'text/javascript' : 'application/octet-stream' }); } catch { await r.fulfill({ status: 404 }); } });
+await p.goto(`http://127.0.0.1:8765/__places/view.html?q=${opt.q ?? 2}&w=${w}&h=${h}${opt.old ? '&old=1' : ''}`); await p.waitForFunction('window.done', null, { timeout: 180000 }).catch(e => console.log(e.message)); console.log(JSON.stringify(await p.evaluate('window.done')));
+if (opt.eval) console.log(JSON.stringify(await p.evaluate(opt.eval)));
+const LIST = JSON.parse(await readFile(S + 'list.json', 'utf8')); for (const a of args) { const i = a.indexOf('='), n = i < 0 ? a : a.slice(0, i), o = i < 0 ? LIST[a] : JSON.parse(a.slice(i + 1)); const s = await p.evaluate(o => window.shoot(o), o).catch(e => e.message.slice(0, 900)); console.log(n, JSON.stringify(s)); await p.screenshot({ path: out + n + '.png' }); }
+await b.close();

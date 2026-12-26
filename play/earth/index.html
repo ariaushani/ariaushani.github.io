@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Foothold: Earth · Aria Ushani</title>
+    <meta name="description" content="Foothold: Earth, a strategy game on the real globe. Lead one country of today’s world: its industry, its friends and its forces.">
+    <link rel="canonical" href="https://ariaushani.me/play/earth/">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Foothold: Earth · Aria Ushani">
+    <meta property="og:description" content="A strategy game on the real globe. Lead one country of today’s world: its industry, its friends and its forces.">
+    <meta property="og:url" content="https://ariaushani.me/play/earth/">
+    <meta property="og:image" content="https://ariaushani.me/image/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Aria Ushani, spelled out in a field of small squares">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/image/png/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/image/png/apple-icon-180x180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#07090C">
+
+    <link rel="preload" href="/font/saira-expanded.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/font/geist.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/site.css">
+    <link rel="stylesheet" href="/play/earth/earth.css">
+</head>
+<body>
+
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage" data-mode="loading">
+        <canvas id="world" aria-label="The Earth" role="img"></canvas>
+
+        <!-- Everything written on the glass. hud.js fills it in; until then it says that the world is on its way. -->
+        <div id="hud">
+            <section class="page loading">
+                <p class="brand">Foothold<span class="vh">: </span><span class="sub">Earth</span></p>
+                <p class="soft">Reading the map</p>
+                <noscript><p class="soft">The game needs JavaScript to run.</p></noscript>
+            </section>
+        </div>
+
+        <nav id="other" aria-label="More games"><a href="/play/">Déjà Vu</a> <a href="/play/lockstep/">Lockstep</a> <a href="/play/livewire/">Livewire</a> <a href="/play/foothold/">Foothold</a></nav>
+    </main>
+
+    <script type="module" src="/play/earth/main.js"></script>
+</body>
+</html>

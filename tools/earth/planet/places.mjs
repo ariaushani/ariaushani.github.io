@@ -1,0 +1,10 @@
+export const PLACES = {
+    earth: { lat: 20, lon: 12, dist: 720, hours: -1.6 }, edge: { lat: 28, lon: 60, dist: 720, hours: 5.2 }, asia: { lat: 25, lon: 105, dist: 720, hours: .8 }, america: { lat: 15, lon: -85, dist: 720, hours: -1 },
+    alps200: { lat: 45, lon: 9, dist: 200, hours: -2 }, alps60: { lat: 46, lon: 8.5, dist: 60, hours: -3 }, alps14: { lat: 46, lon: 8.2, dist: 14, hours: -3 }, alps4: { lat: 45.95, lon: 7.9, dist: 4, hours: -3, tanks: 1 },
+    himalaya90: { lat: 28.5, lon: 85, dist: 90, hours: -3 }, himalaya20: { lat: 28, lon: 86.5, dist: 20, hours: -3, tilt: .3 },
+    nile60: { lat: 28, lon: 31.5, dist: 60, hours: -2 }, nile10: { lat: 30.2, lon: 31, dist: 10, hours: -2.5 }, amazon90: { lat: -4, lon: -60, dist: 90, hours: 2 }, amazon8: { lat: -4, lon: -62, dist: 8, hours: 2.5 },
+    japan50: { lat: 35, lon: 137, dist: 50, hours: -2.5 }, japan12: { lat: 34.6, lon: 138.5, dist: 12, hours: -2.5 }, greenland: { lat: 70, lon: -40, dist: 160, hours: 0, day: 170 }, sahara60: { lat: 25, lon: 8, dist: 60, hours: 3.5 }, sahara6: { lat: 26, lon: 3, dist: 6, hours: 4, tanks: 1 },
+    france25: { lat: 48.5, lon: 2.5, dist: 25, hours: -2.5 }, france6: { lat: 48.6, lon: 3.2, dist: 6, hours: -3, tanks: 1 }, france2: { lat: 48.6, lon: 3.2, dist: 2, hours: -3, tanks: 1 }, night60: { lat: 45, lon: 9, dist: 90, hours: 11 }, night6: { lat: 48.6, lon: 3.2, dist: 6, hours: 11, tanks: 1 }, dusk8: { lat: 44, lon: 5.5, dist: 8, hours: 6, tanks: 1, tilt: .35 }
+};
+Object.assign(PLACES, { orbit: { lat: 26, lon: 14, dist: 690, hours: -2.2 }, europe: { lat: 47, lon: 9, dist: 130, hours: -2.5 }, alps: { lat: 45.9, lon: 7.6, dist: 22, hours: -4, tilt: .25 }, coast: { lat: 43.3, lon: 5.6, dist: 8, hours: -3.4, tilt: .2 } });
+Object.assign(PLACES, { alps8: { lat: 45.9, lon: 7.4, dist: 8, hours: -4, tilt: .3 }, cairo5: { lat: 30.1, lon: 31.2, dist: 7, hours: -3, tanks: 1 }, tibet: { lat: 29.5, lon: 84, dist: 45, hours: -3.5, tilt: .2 }, fjord: { lat: 61, lon: 6, dist: 14, hours: -2, tilt: .15 } });

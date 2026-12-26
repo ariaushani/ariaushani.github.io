@@ -1,0 +1,8 @@
+// Parked squadrons clicked where they are drawn, the base still clickable, and the refinery near Paris with the clock running.
+export default async ({ p, g, log, wait, mode }) => {
+    const D = '/tmp/claude-0/s/666865733579/scratchpad/earth/army/shots/', shot = async (n, clip) => { await p.screenshot({ path: D + n + '.png', timeout: 180000, clip }); log(n); };
+    await mode('title'); await g(() => { G.view.warm = async () => {}; globalThis.R0 = G.view.renderer.render; G.view.renderer.render = () => {}; return G.act.start({ me: G.world.nations.findIndex(n => n.code === 'FRA'), level: 'fair', seed: 7 }); }); await mode('play'); await g(() => { G.ui.speed = 0; });
+    const ids = await g(() => G.state.units.filter(u => u.p === G.ui.me && u.home && !u.up).map(u => [u.line, u.id]));
+    for (const dist of [12, 7]) for (const [line, id] of ids) { await g(([id, dist]) => { const u = G.state.units.find(u => u.id === id); G.view.cam.look([u.x, u.y, u.z], dist, true); }, [id, dist]); await wait(700); log(dist, line, id, await g(id => { const v = G.view.parts.army.place(id)?.clone().project(G.view.camera || G.view.cam.camera), W = innerWidth, H = innerHeight, x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, o = G.view.pick(x, y), u = G.state.units.find(u => u.id === id), b = G.state.buildings.find(b => b.id === u.home), all = new Set(); for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) all.add(G.view.parts.army.pick(W / 2 + i * 8, H / 2 + j * 8)); return { at: [x | 0, y | 0], got: o.unit?.id ?? null, line: o.unit?.line, building: o.building?.type, base: b ? all.has(b.id) : 'on ' + u.home }; }, id)); }
+    log('any other error above is not from a bad look');
+};

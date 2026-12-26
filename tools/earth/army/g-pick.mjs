@@ -1,0 +1,9 @@
+// In the real game: click the middle of forces at 12 tiles; look at the refineries near Paris at 9 tiles, by day and by night.
+export default async ({ p, g, log, wait, mode }) => {
+    const D = '/tmp/claude-0/s/666865733579/scratchpad/earth/army/shots/', shot = async n => { await p.screenshot({ path: D + n + '.png', timeout: 180000 }); log(n); };
+    await mode('title'); await g(() => { G.view.warm = async () => {}; globalThis.R0 = G.view.renderer.render; G.view.renderer.render = () => {}; return G.act.start({ me: G.world.nations.findIndex(n => n.code === 'FRA'), level: 'fair', seed: 7 }); }); await mode('play'); await g(() => { G.ui.speed = 0; });
+    const ids = await g(() => { const best = {}; for (const u of G.state.units) if (u.p === G.ui.me && !best[u.line]) best[u.line] = u.id; return Object.entries(best); });
+    for (const [line, id] of ids) { await g(id => { const u = G.state.units.find(u => u.id === id); G.view.cam.look([u.x, u.y, u.z], 12, true); }, id); await wait(700); log(line, id, await g(id => { const u = G.state.units.find(u => u.id === id), a = G.view.screen([u.x, u.y, u.z], G.view.terrain.heightAt([u.x, u.y, u.z])), o = G.view.pick(a.x, a.y), got = o.unit; return { got: got?.id ?? null, line: got?.line, building: o.building?.type, up: u.up }; }, id)); }
+    const r = await g(() => { const c = G.world.cities.find(c => c.name === 'Paris'), r = G.state.buildings.filter(b => b.type === 'refinery').sort((a, b) => (a.x - c.x) ** 2 + (a.y - c.y) ** 2 + (a.z - c.z) ** 2 - (b.x - c.x) ** 2 - (b.y - c.y) ** 2 - (b.z - c.z) ** 2)[0]; G.view.cam.look([r.x, r.y, r.z], 9, true); return [r.id, G.view.shared.uNight.value]; }); log('refinery', r);
+    await wait(6000); await g(() => { G.view.renderer.render = R0; }); await wait(25000); await shot('g-paris'); log(await g(() => ({ stats: G.view.stats, night: G.view.shared.uNight.value })));
+};

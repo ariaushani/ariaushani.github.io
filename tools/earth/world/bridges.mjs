@@ -1,0 +1,4 @@
+import { loadWorld } from '/home/user/ariaushani.github.io/play/earth/world.js'; import { route, wayLength } from '/home/user/ariaushani.github.io/play/earth/nav.js';
+const w = await loadWorld(), c = n => { const c = w.cities.find(c => c.name === n); return c && [c.x, c.y, c.z]; };
+console.log(w.bridges.length, 'bridges:', w.bridges.map(b => b.name).join(', '));
+for (const [a, b] of [['Osaka', 'Takamatsu'], ['Osaka', 'Matsuyama'], ['Osaka', 'Hiroshima'], ['Tokyo', 'Sapporo'], ['London', 'Paris'], ['Istanbul', 'Sofia'], ['Copenhagen', 'Malmo'], ['Mumbai', 'Colombo'], ['Hong Kong', 'Guangzhou'], ['Panama City', 'Bogotá'], ['Casablanca', 'Madrid']]) { const p = c(a), q = c(b); if (!p || !q) { console.log(a, b, 'no such city'); continue; } const r = route(w, 'land', p, q, () => true); console.log(a, b, r && !r.short ? Math.round(wayLength(p, r) * w.km) + ' km' : 'no way'); }
