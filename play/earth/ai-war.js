@@ -3,7 +3,7 @@
 import { BUILDINGS, MISSILES, UNITS } from './data.js';
 import { atWar } from './sim-pacts.js';
 import { roomAt } from './sim-world.js';
-import { chord, clamp, crowd, days, enemiesNear, far, gap2, most, nearest, oursNear, random, total, towards, worth } from './ai-view.js';
+import { chord, clamp, crowd, days, enemiesNear, far, gap2, most, nearest, random, total, towards, worth } from './ai-view.js';
 import { WORTH, alliesOf, citiesOf, cityWorth, forceOf, nukesOf } from './talk.js';
 
 const { ceil, floor, max, min } = Math;

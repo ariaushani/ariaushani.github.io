@@ -68,7 +68,7 @@ async function open(make) {
     ui.mode = 'loading'; hud.loading?.(.9, 'Preparing the world'); hud.update(null, view); await breath(40);
     const w = make(); state = w.state; ui.me = state.me; ui.sel.clear(); ui.groups = w.groups || {}; ui.screen = null; ui.placing = ui.order = null; ui.city = -1; ui.speed = 1; ui.alertAt = null; ended = false; owed = 0;
     minds = w.minds || state.nations.filter(n => n.brain && n.alive).map(n => makeMind(state, n.i)); view.setState(state);
-    const home = world.cities[world.nations[ui.me].capital]; const spot = w.view ? at(w.view.lat, w.view.lon) : xyz(home), dist = w.view?.dist || 34; view.cam.look(spot, dist, true); await view.warm(x => hud.loading?.(.9 + x * .1, 'Preparing the world')); if (!w.view && !ui.still) { view.cam.look(spot, 170, true); view.cam.look(spot, dist); }
+    const home = world.cities[world.nations[ui.me].capital]; view.morning(xyz(home)); const spot = w.view ? at(w.view.lat, w.view.lon) : xyz(home), dist = w.view?.dist || 34; view.cam.look(spot, dist, true); await view.warm(x => hud.loading?.(.9 + x * .1, 'Preparing the world')); if (!w.view && !ui.still) { view.cam.look(spot, 170, true); view.cam.look(spot, dist); }
     ui.mode = 'play'; last = savedAt = performance.now(); hud.begin?.(state);
 }
 function toTitle() { state = null; minds = []; view.setState(null); ui.sel.clear(); ui.screen = null; ui.mode = 'title'; ui.placing = ui.order = null; ui.me = -1; view.cam.ride(null); view.cam.look(at(22, view.cam.lon), 640); }

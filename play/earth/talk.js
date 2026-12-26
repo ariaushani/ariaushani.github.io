@@ -5,7 +5,7 @@
 //
 // The sim carries out treaties, wars and peace (sim-pacts.js); who agrees to them, and what is remembered, is decided here. Loading this file ties the two together.
 // All of it is plain data in state.opinion, offers, tension and talk.
-import { FEELING, GOODS, KINDS, MEMORY, MISSILES, OPINION, PACTS, STANDING, TICK, TRUCE, UNITS } from './data.js';
+import { FEELING, GOODS, KINDS, MEMORY, MISSILES, OPINION, PACTS, STANDING, TICK, UNITS } from './data.js';
 import { chord, clamp, far, gap2 } from './globe.js';
 import { ties } from './ai-ties.js';
 import { The, the, declare, end, hand, peace, sanction, setTalk, sign } from './sim-pacts.js';
@@ -391,8 +391,13 @@ export function choices(state, a, b) {
 // ---- Doing it
 const no = why => ({ ok: false, why }), merciful = (state, from, to, bag) => { for (const c of bag?.cities || []) if (worldOf(state).cities[c].nation === to) remember(state, to, from, 'mercy'); };
 function move(state, from, to, bag) { if (!bag) return; merciful(state, from, to, bag); hand(state, from, to, bag); if (bag.cities) reland(state, links(state)); }
+// What a country has to sell, and what it goes looking for.
+function wares(state, p) {
+    const n = state.nations[p], own = r => (n.net?.[r] || 0) - (n.bought?.[r] || 0); let sells = null, needs = null; for (const r in GOODS) if (GOODS[r].price > 0) { const v = own(r) * GOODS[r].price; if (v > (sells ? own(sells) * GOODS[sells].price : .004)) sells = r; if (v < (needs ? own(needs) * GOODS[needs].price : -.004)) needs = r; }
+    const name = r => GOODS[r].name.toLowerCase(); return sells && needs ? `We have ${name(sells)} to sell and need ${name(needs)}. ` : sells ? `We have ${name(sells)} to sell. ` : needs ? `We need ${name(needs)}. ` : '';
+}
 const PLEA = {
-    trade: () => 'Let us trade freely with each other. Both of us would earn by it.', calm: () => 'Let us promise not to attack each other.', transit: () => 'May our forces cross your land? Yours may cross ours.', ally: () => 'Let us defend each other. Whoever attacks one of us will face both.',
+    trade: (s, o) => `${wares(s, o.from)}Let us trade freely with each other. Both of us would earn by it.`, calm: (s, o) => `${border(s, o.from, o.to) ? 'A quiet border would help us both. ' : ''}Let us promise not to attack each other.`, transit: () => 'May our forces cross your land? Yours may cross ours.', ally: (s, o) => { const f = threatTo(s, o.from); return `${f.p >= 0 && f.p !== o.to && f.by > 15 ? `We are worried about ${nameOf(s, f.p)}. ` : ''}Let us defend each other. Whoever attacks one of us will face both.`; },
     peace: (s, o) => o.give ? `Let us end this war. We offer ${bagText(s, o.give)}.` : o.want ? `This war can end today, for ${bagText(s, o.want)}.` : 'Enough have died. Let us end this war where we stand.', join: (s, o) => `Fight beside us against ${nameOf(s, o.against)}.${o.give ? ` We offer ${bagText(s, o.give)}.` : ''}`,
     deal: (s, o) => !o.want ? `Take ${bagText(s, o.give)}.` : !o.give ? `We need ${bagText(s, o.want)}. Would you help us?` : `We offer ${bagText(s, o.give)} for ${bagText(s, o.want)}.`, demand: (s, o) => `Hand over ${bagText(s, o.want)}, or it means war. You have ${LAST} days.`
 };

@@ -1,0 +1,8 @@
+// Leaving a war and going on with it: the same day, forces, money and place; then giving up.
+export default async ({ p, g, log, wait, mode }) => {
+    await mode('title'); await g(() => { G.view.renderer.render = () => {}; G.view.warm = async () => {}; return G.act.start({ me: G.world.nations.findIndex(n => n.code === 'JPN'), level: 'fair', seed: 11 }); }); await mode('play');
+    const sum = () => g(() => { const s = G.state; let h = 0; for (const u of s.units) h = (h * 31 + Math.round(u.x * 1e6) + u.hp * 7) | 0; return { t: s.t, units: s.units.length, buildings: s.buildings.length, h, money: Math.round(s.nations[G.ui.me].stock?.money ?? s.nations[G.ui.me].money ?? -1), me: G.ui.me, lat: Math.round(G.view.cam.lat), minds: G.minds.length }; });
+    await g(async () => { G.ui.speed = 0; for (let i = 0; i < 80; i++) { G.play(); if (i % 20 === 0) await new Promise(go => setTimeout(go)); } G.ui.speed = 0; }); const a = await sum(); log('before', a); const t0 = Date.now(); await g(() => G.act.quit()); await mode('title'); log('title, saved', Date.now() - t0, await g(() => ({ saved: G.ui.saved, words: [...document.querySelectorAll('button')].filter(b => b.offsetParent).map(b => b.textContent.trim()) })));
+    await p.reload(); await wait(500); await mode('title'); await g(() => { G.view.renderer.render = () => {}; G.view.warm = async () => {}; return G.act.resume(); }); await mode('play'); await g(() => { G.ui.speed = 0; }); const b = await sum(); log('after', b, a.h === b.h ? 'SAME' : 'DIFFERENT (days may have passed: ' + (b.t - a.t) + ')');
+    await g(() => G.act.giveUp()); await mode('title'); log('given up', await g(() => G.ui.saved));
+};

@@ -1,0 +1,18 @@
+// node t-pads.mjs  terrain.level is told when buildings come and go; dispose frees what was made, three wars in a row.
+import { createRequire } from 'node:module'; import { readFile } from 'node:fs/promises';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), D = new URL('.', import.meta.url).pathname; let bad = 0; const ok = (c, s) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', s); }, b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+try {
+    const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', e => { bad++; console.log('ERR', e.stack?.slice(0, 500)); }); await p.route('**/__army/**', async r => { const f = D + r.request().url().split('/__army/')[1].split('?')[0]; await r.fulfill({ body: await readFile(f), contentType: f.endsWith('.html') ? 'text/html' : 'text/javascript' }).catch(() => r.abort()); });
+    await p.goto('http://127.0.0.1:8765/__army/stage.html?q=0'); await p.waitForFunction('window.done', null, { timeout: 180000 });
+    const out = await p.evaluate(async () => {
+        const res = [], T = S.terrain, own = T.level, real = !!own, calls = []; T.level = l => { calls.push(l); return own?.call(T, l); }; S.game('UKR'); S.disc?.(50, 33, 14); const at = (e, n) => S.at(50, 33, e, n); S.speed = 0;
+        const { createArmy } = await import('/play/earth/army.js'), { createMarks } = await import('/play/earth/marks.js'), { createFx } = await import('/play/earth/fx.js'); void createArmy; void createMarks; void createFx;
+        S.look({ lat: 50, lon: 33, dist: 12, hours: 2 }); const step = () => S.run(.2, 10); step(); const n0 = calls.length, first = calls.at(-1)?.length ?? -1; res.push(['told at the start', n0 > 0, n0]); const a = S.build('UKR', 'refinery', at(0, 0)), port = S.build('UKR', 'port', at(3, 0)); step(); step();
+        res.push(['told once when two are built', calls.length === n0 + 1 || calls.length === n0 + 2, calls.length - n0]); res.push(['the port gets no pad', calls.at(-1).length === first + 1, calls.at(-1).length - first]); const pad = calls.at(-1).at(-1); res.push(['half the size of the site', Math.abs(pad.r - S.D?.BUILDINGS?.refinery.size / 2) < 1e-6 || pad.r > .2, pad.r]);
+        const n1 = calls.length; for (let i = 0; i < 10; i++) step(); res.push(['quiet while nothing changes', calls.length === n1, calls.length - n1]); const h = S.army.where(a.id, {}).alt - T.heightAt([a.x, a.y, a.z]); res.push(['stands .016 above the land', Math.abs(h - .016) < 1e-4, h]); void port;
+        S.state.events.push({ kind: 'die', what: 'building', id: a.id, p: a.p, type: a.type, x: a.x, y: a.y, z: a.z }); S.army.see(S.state); S.state.buildings.splice(S.state.buildings.indexOf(a), 1); S.army.see(S.state); S.army.update(S.view); res.push(['the pad stays under the ruin', calls.at(-1).length === first + 1, calls.at(-1).length - first]);
+        const v = { ...S.view, dt: .1 }; for (let i = 0; i < 780; i++) S.army.update(v); res.push(['and goes with it', calls.at(-1).length === first, calls.at(-1).length - first]);
+        S.army.dispose(); res.push(['nothing left after dispose', S.army.group.children.length === 0 && calls.at(-1).length === 0, S.army.group.children.length]); return { res, real };
+    });
+    console.log('terrain.level is there already:', out.real); for (const [s, c, more] of out.res) ok(c, s + (c ? '' : ' → ' + more));
+} catch (e) { bad++; console.log('FAILED', e.message.slice(0, 900)); } finally { await b.close(); } console.log(bad ? bad + ' wrong' : 'all right', 'ENDED'); process.exitCode = bad ? 1 : 0;

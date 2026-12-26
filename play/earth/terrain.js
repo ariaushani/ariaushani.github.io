@@ -4,7 +4,7 @@
 // every spot, then what kind of ground it is. Drawing it is then cheap and is one call for them all. The sea is part of it (water.js).
 import * as THREE from './lib/three.js';
 import { FACES, R, clamp, dot, faceOf, facePoint } from './globe.js';
-import { FACE_TILES, GROUND_GLSL, createGround } from './ground.js';
+import { FACE_TILES, GROUND_GLSL, PADS, PADS_GLSL, createGround } from './ground.js';
 import { SEA_BAKE_GLSL, SEA_GLSL, seaUniforms } from './water.js';
 import { SHARED_GLSL, shared as common, withShared } from './shared.js';
 import { picture } from './assets.js';
@@ -27,7 +27,7 @@ vec3 squarePlace(vec2 x) { vec2 s = squareST(x); return normalize(uM + uA * s.x 
 const MAPS = /* glsl */`
 uniform sampler2D uHeight, uCoast, uCover, uLakes; uniform vec4 uLod;
 `;
-const HEIGHT = SQUARE + MAPS + GROUND_GLSL + /* glsl */`
+const HEIGHT = SQUARE + MAPS + GROUND_GLSL + PADS_GLSL + /* glsl */`
 out vec4 o;
 // Gullies: water runs straight down a slope, so waves are laid across it, in cells that each follow the slope at their own spot. \`d\`: the way across. x the height, yz its slope.
 vec3 gully(vec2 u, vec2 d, int k) {
@@ -57,6 +57,7 @@ void main() {
         }
         skin *= smoothstep(0., .5, shore);
     }
+    if (uPadN > 0 && shore > 0.) { vec2 site = pads(P, shore); alt = mix(alt, site.y, site.x); skin *= 1. - site.x; }
     o = vec4(alt - uBase, skin, shore, metres);
 }`;
 // Slopes, as so much along each axis of the face, laid on the ground there.
@@ -76,7 +77,7 @@ void main() {                                               // the height of a c
     vec2 g = gl_FragCoord.xy - .5, e = mod(g, 2.); float h = H(g); o = vec4(h, e.x + e.y < .5 ? h : (H(g - e) + H(g + e)) * .5, 0., 0.);
 }`;
 // What the ground looks like: the photograph, made sharp again with what the heights and the kind of land say must be there.
-const LOOK = SQUARE + MAPS + GROUND_GLSL + SEA_BAKE_GLSL + /* glsl */`
+const LOOK = SQUARE + MAPS + GROUND_GLSL + PADS_GLSL + SEA_BAKE_GLSL + /* glsl */`
 uniform sampler2D uWork, uDayMap, uWinter; uniform float uHasLakes; out vec4 o;
 float N1(vec3 x) { return noised(x).x; }
 vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
@@ -111,6 +112,9 @@ void main() {
     // Real snow in the picture that ours has melted must go too, and the other way round.
     vec3 green = mix(vec3(.060, .080, .034), vec3(.10, .095, .06), smoothstep(1400., 3400., high)); vec3 soil = mix(base, green, white * (1. - snow));
 
+    // Building sites: trodden earth where it was levelled, bare rock where the slope was cut.
+    float site = uPadN > 0 && shore > 0. ? pads(P, shore).x : 0., cut = site * (1. - site) * 4. * smoothstep(.42, .80, slope); rock = max(rock * (1. - site), cut * .9); snow *= 1. - cut;
+
     // Rock takes its colour from the land it is part of.
     float soilLum = dot(soil, vec3(.3, .6, .1)); vec3 stone = mix(vec3(.165, .150, .135), soil / max(soilLum, .02) * .15, .45) * (1. + bare * .9) * (1. + .30 * N1(vec3(high * .012, big * 3., mid)) + .25 * small);
     vec3 c = soil;
@@ -118,11 +122,11 @@ void main() {
     float relax = 1. - smoothstep(.0, .5, white); c *= 1. + clamp(bump * 1.3 + hollow * .9, -.42, .5) * mix(.35, 1., rough) * relax; c = mix(c, c * vec3(.86, 1.02, .80), clamp(-hollow * 3., 0., 1.) * (1. - bare) * rough * .7);
     c *= 1. + (mid * .16 + small * .20 + tiny * .16) * (1. - .5 * bare) + big * .08; c = mix(c, c * vec3(1.10, .99, .84), clamp(mid * .9 + small * .5, 0., 1.) * .5);
     // Woods: dark tree tops with darker gaps.
-    float tops = forest * (1. - smoothstep(.03, .10, fine)) * (1. - snow * .6), woods = smoothstep(-.18, .16, forest - .42 + mid * .55 + small * .30) * (1. - rock) * (1. - farm * .6) * (1. - smoothstep(.10, .30, fine));
+    float tops = forest * (1. - smoothstep(.03, .10, fine)) * (1. - snow * .6), woods = smoothstep(-.18, .16, forest - .42 + mid * .55 + small * .30) * (1. - rock) * (1. - site) * (1. - farm * .6) * (1. - smoothstep(.10, .30, fine));
     c = mix(c, vec3(.030, .047, .018) * (.7 + 1.0 * clamp(lum * 9., .3, 1.4)) * (1. + .35 * big + .45 * mid + .40 * small) * (1. + vec3(.35, .10, -.10) * (mid + small)), woods * .62 * (1. - white)); if (tops > .02 && woods > .02) c *= 1. + woods * min(tops * 1.5, 1.) * .44 * clamp(abs(N1(P * 17.)) * 2.9 + abs(N1(P * 39. + 5.)) * 1.7 - 1.05 + tiny * .5, -1., 1.);
 
     // Farmland: one field after another, each with its own crop, lanes between them; rounds of watered green in dry land.
-    float fields = smoothstep(.10, .22, farm) * (1. - woods) * (1. - rock) * (1. - snow) * (1. - smoothstep(.035, .11, fine)) * smoothstep(.55, .28, slope);
+    float fields = smoothstep(.10, .22, farm) * (1. - woods) * (1. - rock) * (1. - snow) * (1. - site) * (1. - smoothstep(.035, .11, fine)) * smoothstep(.55, .28, slope);
     if (fields > .01) {
         vec2 inside, span, U = vec2(atan(squareST(x).x), atan(squareST(x).y)) * ${R}.; vec4 f = fieldsAt(uFace, U, inside, span); float r = f.z, s = fract(r * 7.31); fields *= smoothstep(-.03, .03, farm - .16 - .34 * fract(r * 13.7)); float grow = 1. - cold; if (lat < 0.) grow = cold;
         vec3 crop = r < .22 ? mix(vec3(.55, .52, .50), vec3(1.42, 1.27, .90), grow) : r < .40 ? vec3(.62, .84, .52) : r < .56 ? mix(vec3(1.15, .98, .86), vec3(.80, 1.12, .60), grow) : r < .70 ? vec3(1.28, 1.02, .82) : r < .86 ? vec3(.78, .92, .66) : vec3(1.34, 1.30, 1.00);
@@ -135,13 +139,14 @@ void main() {
     }
     // Sand: long dunes catch the light on one side.
     float sand = smoothstep(.35, .8, bare) * (1. - smoothstep(40., 170., relief)) * (1. - snow); c *= 1. + sand * clamp(w.y * 5. - .07, -.2, .25) * vec3(1., .96, .85);
+    if (site > 0.) c = mix(c, mix(vec3(.190, .160, .118), c * 1.5, .40) * (1. + .22 * small + .20 * tiny), smoothstep(.15, .95, site + small * .25) * .72 * (1. - snow * .8));
     c = mix(c, stone, rock * .78); float ice = smoothstep(.55, .9, white) * (1. - rock);
     c = mix(c, mix(vec3(.70, .74, .80), vec3(.86, .88, .90), clamp(.5 + hollow * 3. + small * .5, 0., 1.)) * (1. - .22 * clamp(-hollow * 4., 0., 1.)), snow * .94);
     // The shore: a strip of beach, wet by the water.
     float beach = (1. - smoothstep(.10, .34, shore + small * .10)) * (1. - steep * .8) * (1. - snow) * (1. - smoothstep(.62, .86, al)) * (1. - smoothstep(.02, .06, fine)) * smoothstep(-.35, .3, mid + small * .5 + .15); c = mix(c, mix(vec3(.30, .25, .18), c * 1.6, .35) * (.45 + .55 * smoothstep(.0, .12, shore)), beach * .75);
     if (uHasLakes > .5) { float lake = smoothstep(.45, .62, smoothRead(uLakes, m, uLod.y).r); c = mix(c, vec3(.010, .034, .052), lake * (1. - snow * .7)); rock *= 1. - lake; snow *= 1. - lake * .5; }
 #ifdef KIND
-    float open = 1. - max(rock, snow); o = vec4(rock, snow, bare * open, clamp(.5 + .5 * (fields - max(woods, forest * .5)), 0., 1.));
+    float open = 1. - max(rock, snow); o = vec4(rock, snow, max(bare, site * .5) * open, clamp(.5 + .5 * (fields - max(woods, forest * .5)), 0., 1.));
     if (shore < 0.) o.g = smoothstep(.78, .92, textureLod(uCoast, m, log2(float(textureSize(uCoast, 0).x) / 512.)).r);      // on water: how much of a pond it is, for no surf beats there
 #else
     if (shore < 0.) { float n = big * .8 + mid * .3; vec3 s = seaColour(-metres, shore, lat, n, fine); c = mix(s, c, smoothstep(-.06, 0., shore)); }
@@ -239,25 +244,25 @@ void main() {
             float back = smoothstep(reach * 2.6, reach * 1.2, -shore) * smoothstep(.12, .48, r) * .45; sea = mix(sea, vec3(.74, .78, .78) * RECIPROCAL_PI * (sun * max(nl, 0.) + moon * max(nm, 0.) + amb), clamp(foam * .8 + back, 0., .85) * k);
         }
         // Sea ice: floes with dark leads between them.
-        if (icy > 0.) { float crack = px < .25 ? smoothstep(.02, .10, abs(noised(p * 420.).x)) * mix(1., smoothstep(.02, .12, abs(noised(p * 1500.).x)), .6) : .9; vec3 floe = vec3(.62, .70, .78) * RECIPROCAL_PI * (sun * max(dot(p, uSun), 0.) + moon * max(dot(p, uMoon.xyz), 0.) + amb); sea = mix(sea, floe, icy * mix(.35, .96, crack)); }
+        if (icy > 0.) { float crack = mix(smoothstep(.02, .10, abs(noised(p * 420.).x)), .88, smoothstep(.03, .09, px)); if (px < .10) crack *= mix(smoothstep(.02, .12, abs(noised(p * 1500.).x)), .92, .4 + .6 * smoothstep(.02, .08, px)); crack *= .86 + .28 * noised(p * 38.).x + .16 * noised(p * 110.).x; vec3 floe = vec3(.62, .70, .78) * RECIPROCAL_PI * (sun * max(dot(p, uSun), 0.) + moon * max(dot(p, uMoon.xyz), 0.) + amb); sea = mix(sea, floe, icy * mix(.35, .96, crack)); }
         col = mix(sea, col, land);
     }
     // Cities by night: the real lights, broken up into sparks when one comes nearer than the picture goes.
-    float dark = nightAt(p);
+    float dark = nightAt(p); vec3 lamps = vec3(0);
     if (dark > 0.) {
         float close = smoothstep(.31, .63, uNear);              // from here in the streets and houses carry their own light
         vec2 m = mapAt(p); float s = textureLod(uLights, m, 0.).r; s *= s; float fineness = 1. - smoothstep(.05, .5, px), spark = 1.; if (fineness > 0. && s > .002) { float a = noised(p * 256. * 7.).x, b = noised(p * 256. * 21.).x; spark = mix(1., pow(clamp(.55 + a * .9 + b * .8, 0., 2.2), 2.4), fineness); }
-        col += mix(vec3(1., .55, .22), vec3(1., .82, .58), clamp(s * 1.6, 0., 1.)) * s * mix(spark, 1., close) * dark * mix(2.6, .05, close) * land;
+        lamps = mix(vec3(1., .55, .22), vec3(1., .82, .58), clamp(s * 1.6, 0., 1.)) * s * mix(spark, 1., close) * dark * mix(2.1, .05, close) * land;
     }
     // Countries.
     if (uMap.x + uMap.y > 0.) {
         vec2 t = vAt * (uRegionSize - 1.), i = floor(t), f = t - i; ivec2 I = ivec2(i), J = ivec2(uRegionSize) - 1; float me, who, v0, v1, v2, v3; ivec2 near = min(I + ivec2(step(.5, f)), J); side(near, -1., me);
         v0 = side(min(I, J), me, who); v1 = side(min(I + ivec2(1, 0), J), me, who); v2 = side(min(I + ivec2(0, 1), J), me, who); v3 = side(min(I + ivec2(1, 1), J), me, who); float v = mix(mix(v0, v1, f.x), mix(v2, v3, f.x), f.y);
         uvec4 r = texelFetch(uRegions, ivec3(near, int(vLayer)), 0); vec4 own = texelFetch(uOwners, ivec2(int(r.x | (r.z & 15u) << 8), 0), 0); float d = abs(v) * uMap.z, on = land * step(.002, own.a);
-        float lineW = max(px * 1.3, .010), line = 1. - smoothstep(lineW * .6, lineW * 1.5, d), glow = exp(-d / max(px * 9., .22)); vec3 tint = pow(own.rgb, vec3(2.2)), light = (sun * .6 + amb + .5) * RECIPROCAL_PI;
-        col = mix(col, tint * light * 1.7 * (.55 + 1.3 * dot(col, vec3(.4)) / max(dot(light, vec3(.33)), .05)), on * uMap.x * mix(.40, .85, glow)); col = mix(col, vec3(.90, .92, .88) * light * 1.25, on * line * uMap.y);
+        float lineW = clamp(px * mix(1.3, .95, uNear), .008, .17), line = 1. - smoothstep(lineW * .6, lineW * 1.5, d), glow = exp(-d / clamp(px * 9., .22, .40)) * (1. - smoothstep(.12, .35, px)); vec3 tint = pow(own.rgb, vec3(2.2)), light = (sun * .6 + amb + .5) * RECIPROCAL_PI;
+        col = mix(col, tint * light * 1.7 * (.55 + 1.3 * dot(col, vec3(.4)) / max(dot(light, vec3(.33)), .05)), on * uMap.x * mix(.40, .85, glow)); col = mix(col, mix(vec3(.90, .92, .88), tint * 1.3, .45 * uNear) * light * 1.2, on * line * uMap.y);
     }
-    outColour = vec4(nightEye(col) * vThin + vGlow, 1.);
+    outColour = vec4((nightEye(col) + lamps) * vThin + vGlow, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }`;
@@ -293,7 +298,7 @@ export async function createTerrain({ world, look, shared = common, quality = 2,
     const work = new THREE.WebGLRenderTarget(T + EDGE * 2, T + EDGE * 2, { format: RGBAFormat, type: full ? FloatType : HalfFloatType, magFilter: NearestFilter, minFilter: NearestFilter, depthBuffer: false, generateMipmaps: false });
 
     // ---- The painters.
-    const square = { uM: { value: new THREE.Vector3() }, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uS: { value: new THREE.Vector3() }, uT: { value: new THREE.Vector3() }, uAt: { value: new THREE.Vector4() }, uSize: { value: T }, uTexel: { value: 1 }, uBase: { value: 0 }, uPer: { value: rise(1000) / 1000 }, uDay: { value: 0 }, uFace: { value: 0 }, uGrid: { value: Q.grid }, uWork: { value: work.texture } };
+    const square = { uM: { value: new THREE.Vector3() }, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uS: { value: new THREE.Vector3() }, uT: { value: new THREE.Vector3() }, uAt: { value: new THREE.Vector4() }, uSize: { value: T }, uTexel: { value: 1 }, uBase: { value: 0 }, uPer: { value: rise(1000) / 1000 }, uDay: { value: 0 }, uFace: { value: 0 }, uGrid: { value: Q.grid }, uWork: { value: work.texture }, uPads: { value: Array.from({ length: PADS }, () => new THREE.Vector4()) }, uPadH: { value: new Array(PADS).fill(0) }, uPadN: { value: 0 } };
     const painter = (fragmentShader, defines = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'in vec3 position; ' + FULL, fragmentShader, defines: { SKIP: look.height.w > 6000 ? 1 : 0, ...defines }, uniforms: { ...maps, ...square }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
     const paintHeight = painter(HEIGHT), paintSlope = painter(SLOPE), paintGrid = painter(GRID), paintLook = painter(LOOK, { OUT: T + '.' }), paintKind = painter(LOOK, { OUT: K + '.', KIND: 1 }), paintRegion = painter(REGION, { OUT: G + '.' });
     const sheet = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), paintHeight), stage = new THREE.Scene(), eye = new THREE.Camera(); sheet.frustumCulled = false; stage.add(sheet);
@@ -324,15 +329,19 @@ export async function createTerrain({ world, look, shared = common, quality = 2,
         const id = nameOf(f, L, i, j); let q = info.get(id); if (q) return q; if (info.size > 6000) info.clear();
         const w = 2 / (1 << L), u = -1 + i * w, v = -1 + j * w, tan = Math.tan, k = Math.PI / 4, curve = u => { const a = tan(u * k), b = tan((u + w / 2) * k), c = tan((u + w) * k); return [a, 4 * b - 3 * a - c, 2 * a + 2 * c - 4 * b]; };
         const mid = facePoint(f, u + w / 2, v + w / 2), corners = [[0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [0, .5], [1, .5], [.5, 1]].map(([a, b]) => facePoint(f, u + a * w, v + b * w));
-        q = { id, f, L, i, j, w, u, v, s: curve(u), t: curve(v), mid, corners, size: w * FACE_TILES, base: 0, top: 0, layer: -1, used: -1, day: -1, c: {}, r: 0, l: 0 }; info.set(id, q); return q;
+        q = { id, f, L, i, j, w, u, v, s: curve(u), t: curve(v), mid, corners, size: w * FACE_TILES, base: 0, top: 0, layer: -1, used: -1, day: -1, dug: true, c: {}, r: 0, l: 0 }; info.set(id, q); return q;
     }
+    // Whether a building site shows in a square: it reaches into it, and is more than a dot there.
+    const touches = (q, o) => { const t = q.size / (T - 1), a = q.mid, d = Math.hypot(a[0] * R - o.X, a[1] * R - o.Y, a[2] * R - o.Z); return o.r > t && d < q.size * .78 + o.r * 1.5 + t * EDGE; };
+    let dug = [];                                              // squares whose ground has changed since they were painted
     function make(q) {
         const t0 = performance.now(), U = square, day = shared.uDay.value; let layer = q.layer;
         if (layer < 0) { if (!free.length) { let old = null; for (const o of kept.values()) if (o.used < tick - 1 && o.L > 1 && (!old || o.used < old.used)) old = o; if (!old) return false; kept.delete(old.id); free.push(old.layer); old.layer = -1; } layer = free.pop(); }
         q.base = full ? 0 : ground.height(q.mid); const [m, a, b] = FACES[q.f]; U.uM.value.set(...m); U.uA.value.set(...a); U.uB.value.set(...b); U.uS.value.set(...q.s); U.uT.value.set(...q.t); U.uAt.value.set(q.u, q.v, q.w, 0); U.uFace.value = q.f; U.uBase.value = q.base; U.uDay.value = day;
         const texel = U.uTexel.value = q.size / (T - 1); maps.uLod.value.set(lod(look.height.w, texel), lod(look.coast.w, texel), lod(look.cover.width, texel), lod(look.day.width, texel)); for (const k of 'xyzw') maps.uLod.value[k] = Math.floor(maps.uLod.value[k] + .35);
+        let n = 0; if (ground.pads.size) for (const o of ground.pads.values()) if (n < PADS && touches(q, o)) { U.uPads.value[n].set(o.X, o.Y, o.Z, o.r); U.uPadH.value[n++] = o.h; } U.uPadN.value = n;
         paint(paintHeight, work); paint(paintLook, colour, layer); paint(paintKind, kinds, layer);
-        if (q.layer < 0) { paint(paintSlope, slopes, layer); paint(paintGrid, mesh, layer); paint(paintRegion, regions, layer); }
+        if (q.layer < 0 || q.dug) { paint(paintSlope, slopes, layer); paint(paintGrid, mesh, layer); } if (q.layer < 0) paint(paintRegion, regions, layer); q.dug = false;
         q.layer = layer; q.day = day; kept.set(q.id, q); painted++; spent += performance.now() - t0; return true;
     }
 
@@ -367,6 +376,10 @@ export async function createTerrain({ world, look, shared = common, quality = 2,
         // More squares in sight than there are layers for: make do with coarser ones until it eases.
         if (touched > Q.keep * .92) strain = Math.max(.35, strain * .94); else if (touched < Q.keep * .7 && strain < 1) strain = Math.min(1, strain * (touched < Q.keep * .4 ? 1.12 : 1.03));
         let left = wanted.length;
+        if (dug.length && most) {                              // all that are in sight at once, so that no crack opens between them; the rest when they are seen again
+            const now = dug.filter(q => q.used === tick && q.layer >= 0).slice(0, 48); if (now.length) { const target = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; now.forEach(make); renderer.setRenderTarget(target); renderer.autoClear = auto; }
+            dug = dug.filter(q => q.dug && q.layer >= 0);
+        }
         if (left && most) {
             const target = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate, was = renderer.shadowMap.enabled; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; wanted.sort((a, b) => a.L - b.L || a.l - b.l);
             for (const o of wanted) { if (!most) break; if (o.layer < 0 && make(o)) { most--; left--; } } renderer.setRenderTarget(target); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = shadows; renderer.shadowMap.enabled = was;
@@ -377,16 +390,35 @@ export async function createTerrain({ world, look, shared = common, quality = 2,
         flush(); return left;
     }
 
-    const spanOf = camera => camera.far, terrain = {
+    // ---- The map laid over the ground follows the war by itself, until somebody sets it by hand. From afar countries are tinted; near the ground only their borders stay.
+    let byHand = false, asked = -1e9, asWas = ''; const WARMTH = ['#e86046', '#ce8054', '#7a848e', '#6096d0', '#54aaff'], MINE = '#ffc470';
+    function follow({ state, map, me, dist, now }) {
+        if (!state) { uMap.value.x = uMap.value.y = 0; asWas = ''; return; }
+        const far = smoothstep01(Math.log((dist || 1) / 70) / Math.log(260 / 70)), mode = map && map !== 'none' ? map : 'auto', firm = mode === 'countries' || mode === 'opinion'; uMap.value.x = firm ? .62 : mode === 'goods' ? 0 : .30 * far; uMap.value.y = firm ? .9 : .34 + .36 * far;
+        if (now - asked < 700 && now >= asked) return; asked = now; const n = world.nations.length, feel = p => WARMTH[clamp(Math.floor(((state.opinion?.[p * n + me] ?? 0) + 100) / 40), 0, 4)], as = mode + me + state.cities.map(c => c.owner).join() + (mode === 'opinion' ? world.nations.map((_, p) => feel(p)).join('') : ''); if (as === asWas) return; asWas = as;
+        colour1(state.cities.map(c => c.owner), world.nations.map((o, p) => mode === 'opinion' ? p === me ? MINE : feel(p) : o.color));
+    }
+    const colour1 = (owner, colours) => {
+        const o = owners.image.data; o.fill(0); for (let i = 0; i < owner.length; i++) { const c = owner[i]; if (!(c >= 0)) continue; const k = colours[c], v = typeof k === 'string' ? [1, 3, 5].map(s => parseInt(k.slice(s, s + 2), 16)) : k || [128, 128, 128], at = (i + 1) * 4; o[at] = v[0]; o[at + 1] = v[1]; o[at + 2] = v[2]; o[at + 3] = c % 254 + 1; } owners.needsUpdate = true;
+    };
+    const ears = new Set(), terrain = {
         group, ground, material,
         update(view) {
+            if (view.state !== undefined && !byHand) follow(view);
             const camera = view.camera, near = view.near ?? shared.uNear.value; look2(camera, view.height || 720, Q.paint); land.castShadow = quality > 0 && near > .25; terrain.missing = wanted.length;
             span.value.set(shared.uShadowSpan?.value || 40, smoothstep01((near - .25) / .3), 0);
         },
         missing: 0,
+        // The building sites, [{ x, y, z, r }]: the whole list each time; nothing is done if it is the same as before. The ground is flat inside r and runs out into the slope by 1.5 r, for
+        // heightAt, pick and shadows alike. Whoever stands things on the ground can `listen(sites => …)` for the places that changed.
+        level(list) {
+            const changed = ground.level(list); if (!changed.length) return changed;
+            for (const q of kept.values()) if (!q.dug && changed.some(o => touches(q, o))) { q.dug = true; dug.push(q); } for (const f of ears) f(changed); return changed;
+        },
+        listen(f) { ears.add(f); return () => ears.delete(f); }, siteAt: p => ground.site(p),
         heightAt: p => ground.height(p), slopeAt: p => ground.slope(p), coverAt: p => ground.cover(p), woodsAt: p => ground.woods(p), dry: p => ground.dry(p),
         // The painted field at a place: { edge, road: tiles to its nearest border and to the nearest country road, way: along that border, id: 0..1 }, or null off farmland.
-        fieldAt(p) { const c = ground.cover(p); return c.farm < .3 ? null : ground.field(p); },
+        fieldAt(p) { const c = ground.cover(p); return c.farm < .3 || ground.pads.size && ground.site(p) > .5 ? null : ground.field(p); },
         // Where a ray in drawn space meets the ground: a place, or null for the sky.
         pick(ray) {
             const o = ray.origin, d = ray.direction, q = R / bend.k, f = bend.f, cx = o.x + f[0] * q, cy = o.y + f[1] * q, cz = o.z + f[2] * q, b = cx * d.x + cy * d.y + cz * d.z, out = Math.hypot(cx, cy, cz);
@@ -397,15 +429,16 @@ export async function createTerrain({ world, look, shared = common, quality = 2,
         },
         // Paints everything seen from where the eye stands now, a few squares at a time. `share` gets 0..1.
         async warm(share, camera = terrain.camera, height = 720) { let left = 1, most = 0; for (let i = 0; i < 400 && left && camera; i++) { left = look2(camera, height, Q.paint * 2); most = Math.max(most, left); share?.(most ? 1 - left / most : 1); await new Promise(go => setTimeout(go)); } },
-        // Whose region is whose: owner[i] is the country of region i (-1 nobody), colours[c] its colour ('#rrggbb' or [r, g, b] 0..255).
-        setOwners(owner, colours) {
-            const o = owners.image.data; o.fill(0); for (let i = 0; i < owner.length; i++) { const c = owner[i]; if (c < 0) continue; const k = colours[c], v = typeof k === 'string' ? [1, 3, 5].map(s => parseInt(k.slice(s, s + 2), 16)) : k || [128, 128, 128], at = (i + 1) * 4; o[at] = v[0]; o[at + 1] = v[1]; o[at + 2] = v[2]; o[at + 3] = c % 254 + 1; } owners.needsUpdate = true;
-        },
+        // By hand: owner[i] is the country of region i (-1 nobody), colours[c] its colour ('#rrggbb' or [r, g, b] 0..255). Without these two calls the map follows view.state, view.map and view.me.
+        setOwners(owner, colours) { byHand = true; colour1(owner, colours); },
         // How much of the map is laid over the ground: fill 0..1 and border lines 0..1.
-        setMap({ mode = 'none', strength = .55, lines = mode === 'none' ? 0 : .9 } = {}) { uMap.value.x = mode === 'none' ? 0 : strength; uMap.value.y = lines; },
+        setMap({ mode = 'none', strength = .55, lines = mode === 'none' ? 0 : .9 } = {}) { byHand = true; uMap.value.x = mode === 'none' ? 0 : strength; uMap.value.y = lines; },
         stats: () => ({ kept: kept.size, strain, touched, shown: geometry.instanceCount, triangles: geometry.instanceCount * index.length / 3, painted, each: painted ? spent / painted : 0, missing: wanted.length, stale, levels: shown.reduce((a, q) => (a[q.L] = (a[q.L] || 0) + 1, a), {}) }),
         peek: () => ({ colour, slopes, kinds, mesh, regions, kept }),   // for tests
-        dispose() { for (const t of [colour, slopes, kinds, mesh, regions, work, detail, dents, owners, ...Object.values(maps).map(u => u.value).filter(v => v?.isTexture)]) t.dispose(); geometry.dispose(); material.dispose(); flat.dispose(); }
+        dispose() {
+            for (const t of [colour, slopes, kinds, mesh, regions, work, detail, dents, owners, uniforms.uLights.value, ...Object.values(maps).map(u => u.value).filter(v => v?.isTexture)]) t.dispose();
+            for (const m of [paintHeight, paintSlope, paintGrid, paintLook, paintKind, paintRegion, material, flat]) m.dispose(); sheet.geometry.dispose(); geometry.dispose(); kept.clear(); info.clear(); ears.clear(); dug = []; terrain.camera = null;
+        }
     };
     return terrain;
 }

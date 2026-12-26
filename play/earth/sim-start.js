@@ -6,7 +6,7 @@ import { hooks, sign } from './sim-pacts.js';
 import { chronicle } from './sim-city.js';
 import { day, reckon, upkeep, usual, worthOf } from './sim-money.js';
 import { canPlace } from './sim-orders.js';
-import { shifted, spots } from './sim-move.js';
+import { shifted, spots, warm } from './sim-move.js';
 import { nearestSea } from './nav.js';
 
 const { min, max, round, floor } = Math;
@@ -23,7 +23,7 @@ export function makeState({ world, me = 0, level = 'fair', seed = 1, start = 'to
         units: [], buildings: [], sites: world.sites.map(s => ({ i: s.i, b: 0 })), shots: [], next: 1, events: [], pending: [], news: [], over: null, waste: 0, nukes: [], blocked: {}, market: Object.fromEntries(TRADED.map(r => [r, 1])),
         pacts: {}, opinion: new Array(world.nations.length ** 2).fill(0), sanctions: {}, offers: [], tension: 20
     };
-    attach(state, world); for (const n of state.nations) knows(state, world.nations[n.i], n);
+    attach(state, world); warm(world); for (const n of state.nations) knows(state, world.nations[n.i], n);
     for (const n of state.nations) { n.worth = worthOf(state, n.i); estate(state, world.nations[n.i], n); }
     for (const n of state.nations) forces(state, world.nations[n.i], n);
     for (const n of state.nations) purse(state, world.nations[n.i], n);

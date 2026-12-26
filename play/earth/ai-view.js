@@ -9,7 +9,6 @@ import { WORTH, cityNeighbours, foesOf, kindOf } from './talk.js';
 export { clamp, far, gap2, chord };
 export const xyz = o => [o.x, o.y, o.z], days = n => n * TICK;
 export const random = h => { let t = h.rng = (h.rng + 0x6D2B79F5) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-export const pickOne = (h, list) => list[Math.floor(random(h) * list.length)];
 export const most = (list, f) => { let best = null, top = -Infinity; for (const o of list) { const v = f(o); if (v > top) { top = v; best = o; } } return best; };
 export const nearest = (list, p) => most(list, o => -gap2(o, p));
 export const total = (list, f) => { let s = 0; for (const o of list) s += f(o); return s; };
@@ -35,5 +34,3 @@ const found = [];
 // Our enemies near a place, those we can see.
 export function enemiesNear(W, o, r) { if (!W.war) return []; unitsNear(W.state, o, r, found); return found.filter(u => u.p !== W.p && W.foes.includes(u.p) && seen(W.state, W.p, u)); }
 export const oursNear = (list, o, r) => { const c = chord(r); return list.filter(u => gap2(u, o) < c); };
-export const cityOf = (W, i) => W.state.cities[i];
-export const cityName = (W, i) => W.world.cities[i].name;

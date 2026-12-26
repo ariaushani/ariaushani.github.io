@@ -59,7 +59,7 @@ const noTrain = (state, p, b, line) => {
     const u = UNITS[line], n = state.nations[p]; if (!u || !BUILDINGS[b.type].trains?.includes(line)) return 'That can’t be made here.';
     const early = closed(n, u); if (early) return early; if (b.queue.length >= LIMITS.queue) return 'The queue is full.';
     if (unitsOf(state, p).length + buildingsOf(state, p).reduce((s, o) => s + o.queue.filter(q => q.line).length, 0) >= LIMITS.own) return `You can’t lead more than ${LIMITS.own} units.`;
-    if (state.units.length >= LIMITS.units && n.brain) return 'The world is full.';
+    if (n.brain && state.units.length >= (live(state).foes[p].length ? LIMITS.war : LIMITS.units)) return 'The world is full.';
     return u.kind === 'air' && roomAt(state, b) - b.queue.length <= 0 ? 'This base is full. Build another, or send some aircraft elsewhere.' : '';
 };
 const noArm = (state, p, b, m) => {

@@ -16,7 +16,7 @@ import { hooks } from './sim-pacts.js';
 import { makeState } from './sim-start.js';
 import { cityRuns, cityTax, day, daysOf, flow, market, moodOf } from './sim-money.js';
 import { SHIFT, work } from './sim-work.js';
-import { seekWays, think } from './sim-move.js';
+import { seekWays, think, warm } from './sim-move.js';
 import { fly } from './sim-air.js';
 import { flyShots, guard } from './sim-fight.js';
 import { look } from './sim-sight.js';
@@ -50,7 +50,7 @@ export function step(state) {
 export const save = state => JSON.stringify(state);
 export function load(text, world) {
     const state = typeof text === 'string' ? JSON.parse(text) : text; if (state?.v !== 1 || !Array.isArray(state.nations) || state.nations.length !== world.nations.length || state.cities.length !== world.cities.length) throw new Error('Not a saved game of this world.');
-    attach(state, world); return state;
+    attach(state, world); warm(world); return state;
 }
 // What one city gives and takes a day, and why it is calm or not.
 export function cityOf(state, i) {

@@ -14,24 +14,31 @@ import { STYLES, dice, noise } from './places-plan.js';
 import { createCities, gather, treeFor } from './cities3d.js';
 
 const { min, max, floor, abs, sqrt, round, sin, cos, hypot, PI, exp } = Math, ss = (a, b, x) => { const t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
-// By quality: how far trees keep their full number, how far they go at all, trees a square tile of thick forest, how far whole houses and roof details show (as dots a tile),
+// By quality: how far trees keep their full number, how far they go at all, clumps of trees a square tile of thick forest, how far whole houses and roof details show (as dots a tile),
 // cities worked out at once, milliseconds a frame.
 const LEVELS = [
-    { reach: 14, far: 34, thick: 44, fine: 190, ground: [256, 512], cities: 60, ms: 2, cast: false }, { reach: 22, far: 52, thick: 60, fine: 130, ground: [512, 1024], cities: 90, ms: 2.5, cast: true },
-    { reach: 32, far: 78, thick: 78, fine: 90, ground: [512, 2048], cities: 130, ms: 3.5, cast: true }, { reach: 44, far: 105, thick: 92, fine: 60, ground: [1024, 2048], cities: 170, ms: 4, cast: true }
+    { reach: 15, far: 36, thick: 30, fine: 190, ground: [256, 512], cities: 60, ms: 2, cast: false }, { reach: 24, far: 55, thick: 40, fine: 130, ground: [512, 1024], cities: 90, ms: 2.5, cast: true },
+    { reach: 34, far: 80, thick: 50, fine: 90, ground: [512, 2048], cities: 130, ms: 3.5, cast: true }, { reach: 46, far: 105, thick: 60, fine: 60, ground: [1024, 2048], cities: 170, ms: 4, cast: true }
 ];
 
-// The pictures of summer and winter, small: where the land is white tells how cold it is there.
-function whiteness(look) {
-    const W = 1024, H = 512, read = pic => { if (!pic) return null; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(pic, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) { const r = d[i * 4], gr = d[i * 4 + 1], b = d[i * 4 + 2], hi = max(r, gr, b), lo = min(r, gr, b); out[i] = 255 * ss(.36, .6, (r + gr + b) / 765) * (1 - ss(.14, .3, (hi - lo) / (hi || 1))); } return out; };
+// The pictures of summer and winter, small: where the land is white tells how cold it is there, and its colour is what a city's edges fade into.
+function readLook(look) {
+    let land = null; const W = 1024, H = 512, read = pic => { if (!pic) return null; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(pic, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H); if (pic === look.day) land = d; for (let i = 0; i < W * H; i++) { const r = d[i * 4], gr = d[i * 4 + 1], b = d[i * 4 + 2], hi = max(r, gr, b), lo = min(r, gr, b); out[i] = 255 * ss(.36, .6, (r + gr + b) / 765) * (1 - ss(.14, .3, (hi - lo) / (hi || 1))); } return out; };
     const summer = read(look.day), winter = read(look.winter), at = (d, p) => { if (!d) return 0; const x = mapU(p) * W - .5, y = min(max(mapV(p) * H - .5, 0), H - 1.001), i = floor(x), j = floor(y), a = x - i, b = y - j, g = (i, j) => d[j * W + (i % W + W) % W]; return ((g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b) / 255; };
-    return p => { const s = p[1] < 0, w = at(s ? summer : winter, p), u = at(s ? winter : summer, p), swing = 4 + 14 * ss(.3, .9, abs(p[1])); return u > .6 ? -28 : 4.5 - 11 * w + swing; };
+    return {
+        chill(p) { const s = p[1] < 0, w = at(s ? summer : winter, p), u = at(s ? winter : summer, p), swing = 4 + 14 * ss(.3, .9, abs(p[1])); return u > .6 ? -28 : 4.5 - 11 * w + swing; },
+        // The colour of the land round a place, as the terrain draws it from the photograph: 0 to 255, or null.
+        soil(places) {
+            const c = [0, 0, 0]; let n = 0; for (const p of places) { const i = (min(H - 1, floor(mapV(p) * H)) * W + min(W - 1, floor(mapU(p) * W))) * 4; if (land[i + 2] > land[i] + 12) continue; for (let q = 0; q < 3; q++) c[q] += (land[i + q] / 255) ** 2.2; n++; } if (!n) return null;
+            const l = (c[0] * .25 + c[1] * .6 + c[2] * .15) / n, k = 2.5 - 1.38 * ss(0, .3, l); return c.map(v => min(255, 255 * max(0, l + (v / n - l) * 1.1) ** (1 / 2.2) * k ** (1 / 2.2)));
+        }
+    };
 }
 
 export async function createPlaces({ world, look = {}, terrain, quality = 2, bend, cam }) {
     const L = LEVELS[quality], group = new THREE.Group(), N = world.n, next = world.nav.next, flag = world.nav.flag, heightAt = p => terrain.heightAt(p); group.name = 'places';
     const [treeSkin, roadList] = await Promise.all([treePaint(quality), loadRoads(world)]), stone = buildingPaint(), cast = L.cast;
-    const chillAt = look.day ? whiteness(look) : p => 26 - 46 * p[1] * p[1], perTile = world.rise(1000);
+    const photo = look.day ? readLook(look) : null, chillAt = photo ? photo.chill : p => 26 - 46 * p[1] * p[1], perTile = world.rise(1000);
     // Warmth of the year in degrees, from how far north and how high.
     const warmth = (lat, alt) => 28 - 40 * lat ** 2.6 - 5.5 * max(0, alt) / perTile, climate = p => warmth(abs(p[1]), world.rise(world.height(p)));
 
@@ -62,7 +69,7 @@ export async function createPlaces({ world, look = {}, terrain, quality = 2, ben
     // ---- Places kept free: under the player's buildings, and wherever else somebody asks.
     const cleared = new Map(); let clears = 0; const stood = new Map();
     const hidden = (p, by = 0) => { if (!clears) return false; const l = cleared.get(cellAt(N, p[0], p[1], p[2])); if (l) for (const q of l) { const r = q.r + by * .5; if ((p[0] - q.p[0]) ** 2 + (p[1] - q.p[1]) ** 2 + (p[2] - q.p[2]) ** 2 < r * r / (R * R)) return true; } return false; };
-    const wipe = (part, pl, stride, q, grow) => { if (!part) return false; let hit = false; for (let i = 0; i < part.n; i++) { const o = i * stride, f = part.f, r = (q.r + (grow ? max(f[o + 8], f[o + 10]) * .5 : .02)) / R; if (f[o + 7] > 0 && (f[o] - q.p[0]) ** 2 + (f[o + 1] - q.p[1]) ** 2 + (f[o + 2] - q.p[2]) ** 2 < r * r) { f[o + 7] = 0; hit = true; } } return hit; };
+    const wipe = (part, pl, stride, q, grow) => { if (!part) return false; let hit = false; for (let i = 0; i < part.n; i++) { const o = i * stride, f = part.f, r = (q.r + (grow ? max(f[o + 8], f[o + 10]) * .5 : f[o + 7] * .6)) / R; if (f[o + 7] > 0 && (f[o] - q.p[0]) ** 2 + (f[o + 1] - q.p[1]) ** 2 + (f[o + 2] - q.p[2]) ** 2 < r * r) { f[o + 7] = 0; hit = true; } } return hit; };
     function clear(place, radius = .7) {
         const p = Array.isArray(place) ? place : [place.x, place.y, place.z], q = { p, r: radius }, cells = cellsRound(p, radius);
         clears++; for (const c of cells) { const l = cleared.get(c); if (l) l.push(q); else cleared.set(c, [q]); }
@@ -76,15 +83,16 @@ export async function createPlaces({ world, look = {}, terrain, quality = 2, ben
         const p = Array.isArray(place) ? place : [place.x, place.y, place.z], most = radius * radius / (R * R), by = (part, stride, lift) => { let hit = false; if (part) for (let i = 0, f = part.f; i < part.n; i++) { const o = i * stride; if ((f[o] - p[0]) ** 2 + (f[o + 1] - p[1]) ** 2 + (f[o + 2] - p[2]) ** 2 < most) { f[o + 3] = heightAt([f[o], f[o + 1], f[o + 2]]) + lift; hit = true; } } return hit; };
         const lying = (g, lift) => { let hit = false; if (g) for (let i = 0, v = g.position; i < g.alt.length; i++) if ((v[i * 3] - p[0]) ** 2 + (v[i * 3 + 1] - p[1]) ** 2 + (v[i * 3 + 2] - p[2]) ** 2 < most) { const h = heightAt([v[i * 3], v[i * 3 + 1], v[i * 3 + 2]]); if (h > .02) { g.alt[i] = h + lift; hit = true; } } return hit; };
         const chunk = k => { if (by(k.trees, 8, 0)) trees.again(); for (const [m, far] of [[k.near, false], [k.far, true]]) if (m) for (const [name, part] of m) if (!AFLOAT.has(name) && by(part, 12, .004)) pool(name, far).again(); };
-        let moved = false; for (const c of cellsRound(p, radius)) {
-            const k = land.get(c); if (k?.ready) { chunk(k); moved = lying(k.strip, .013) || moved; } for (const r of nearReach.get(c) || []) if (r.strip) moved = lying(r.strip, r.make === 'river' ? .007 : .014) || moved;
-            for (const i of cities.around(c)) { const t = cities.made.get(i); if (!t?.ready || t.settled === tick) continue; t.settled = tick; for (const h of t.chunks) if (dot(h.p, p) > cos((radius + 2.2) / R)) chunk(h); moved = lying(t.roads, .016) || moved; const g = t.mesh.geometry.attributes; if (lying({ position: g.position.array, alt: g.alt.array }, .008)) g.alt.needsUpdate = true; }
+        let moved = false; const seen = new Set(); for (const c of cellsRound(p, radius)) {
+            const k = land.get(c); if (k?.ready) { chunk(k); moved = lying(k.strip, .013) || moved; }
+            for (const i of cities.around(c)) { const t = cities.made.get(i); if (!t?.ready || seen.has(i)) continue; seen.add(i); for (const h of t.chunks) if (dot(h.p, p) > cos((radius + 2.2) / R)) chunk(h); moved = lying(t.roads, .016) || moved; const g = t.mesh.geometry.attributes; if (lying({ position: g.position.array, alt: g.alt.array }, .008)) g.alt.needsUpdate = true; }
         }
+        for (const r of reaches) if (r.strip && dot(r.p, p) > cos((r.r + radius) / R)) moved = lying(r.strip, r.make === 'river' ? .007 : .014) || moved;
         if (moved) { roadStrips.again(); riverStrips.again(); }
     }
     const cellsRound = (p, radius) => { const cells = new Set([cellAt(N, ...p)]), w = unit(cross(p, abs(p[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), v = cross(p, w); for (let k = 0; k < 16; k++) for (const s of [.5, 1]) { const a = k / 8 * PI; cells.add(cellAt(N, ...walk(p, [0, 1, 2].map(i => w[i] * cos(a) + v[i] * sin(a)), (radius + .4) * s))); } return cells; };
 
-    const cities = createCities({ world, terrain, quality, roads: roadList, rivers, coldAt: chillAt, climate, hidden, group });
+    const cities = createCities({ world, terrain, quality, roads: roadList, rivers, coldAt: chillAt, soilAt: photo?.soil, climate, hidden, group });
 
     // ---- One cell of open country: its woods, hedges, farms and villages.
     const land = new Map(), queue = createQueue(); let used = 0;
@@ -106,7 +114,7 @@ export async function createPlaces({ world, look = {}, terrain, quality = 2, ben
                 const arms = rnd.odds(.6) ? 4 : rnd.odds(.5) ? 3 : 2, cr = cross(p0, way), names = S.homes, size = rnd.in(.28, .62); farms.push({ p: p0, r: size + .1 });
                 for (let a = 0; a < arms; a++) { const s = a % 2 ? cr : way, sg = a < 2 ? 1 : -1, l = size * rnd.in(.7, 1.1), d = s.map(v => v * sg), bend1 = rnd.in(-.12, .12), line = []; for (let q = 0; q <= 5; q++) { const t = q / 5 * l, o = sin(q / 5 * 2.4) * bend1, w = (a % 2 ? way : cr); line.push(unit(p0.map((v, z) => v + (d[z] * t + w[z] * o) / R))); }
                     if (!line.every(p => heightAt(p) > .006)) continue; strips.push(ribbon(line, .019, .12, heightAt, { lift: .012, step: .12, cold: () => cold })); yield;
-                    for (let q = .07; q < l - .02; q += rnd.in(.068, .1)) for (const e of [-1, 1]) { if (rnd() < .2 + q / l * .35) continue; const t = q / l * 5, z0 = floor(t), w = t - z0, a1 = line[z0], b1 = line[min(5, z0 + 1)], along = unit(b1.map((v, z) => v - a1[z])), base = a1.map((v, z) => v + (b1[z] - v) * w), out = cross(base, along), o = e * rnd.in(.055, .075), p = unit(base.map((v, z) => v + out[z] * o / R)); if (taken(p)) continue; const h = heightAt(p); if (h < .008) continue; const wy = out.map(v => -v * e), k2 = rnd.of(names), dd = dot(wy, p); thing(k2, p, h, unit(wy.map((v, z) => v - p[z] * dd)), rnd.in(.05, .072), rnd.in(.036, .05), rnd.in(.042, .056), k2 === 'cube' || k2 === 'shed' ? 7 : 8, rnd.of(S.homeWall), rnd.of(S.homeRoof), .4); if (rnd.odds(.5 * S.trees + .15)) { const g = unit(p.map((v, z) => v + out[z] * e * rnd.in(.05, .09) / R + along[z] * rnd.in(-.03, .03) / R)); tree(g, heightAt(g), treeFor(warm, cover.bare, lat, rnd(), rnd(), true), rnd.in(.06, .1)); } }
+                    for (let q = .07; q < l - .02; q += rnd.in(.068, .1)) for (const e of [-1, 1]) { if (rnd() < .2 + q / l * .35) continue; const t = q / l * 5, z0 = floor(t), w = t - z0, a1 = line[z0], b1 = line[min(5, z0 + 1)], along = unit(b1.map((v, z) => v - a1[z])), base = a1.map((v, z) => v + (b1[z] - v) * w), out = cross(base, along), o = e * rnd.in(.055, .075), p = unit(base.map((v, z) => v + out[z] * o / R)); if (taken(p)) continue; const h = heightAt(p); if (h < .008) continue; const wy = out.map(v => -v * e), k2 = rnd.of(names), dd = dot(wy, p); thing(k2, p, h, unit(wy.map((v, z) => v - p[z] * dd)), rnd.in(.05, .072), rnd.in(.036, .05), rnd.in(.042, .056), k2 === 'cube' || k2 === 'shed' ? 7 : 8, rnd.of(S.homeWall), rnd.of(S.homeRoof), .4); if (rnd.odds(.5 * S.trees + .15)) { const g = unit(p.map((v, z) => v + out[z] * e * rnd.in(.05, .09) / R + along[z] * rnd.in(-.03, .03) / R)); tree(g, heightAt(g), treeFor(warm, cover.bare, lat, rnd(), rnd(), true), rnd.in(.045, .068)); } }
                 }
                 if (S.church && rnd.odds(.7)) { const p = unit(p0.map((v, z) => v + (way[z] + cr[z]) * .075 / R)); thing('church', p, heightAt(p), way, .11, .13, .075, 3, 0xd8d0bc, S.midRoof?.[0] || 0x6a4a40, .4); } else if (S.sacred === 'mosque' && rnd.odds(.5)) { const p = unit(p0.map((v, z) => v + (way[z] + cr[z]) * .08 / R)); thing('mosque', p, heightAt(p), way, .1, .13, .1, 15, 0xd8ccb0, 0x8a9a88, .4); }
             }
@@ -116,25 +124,29 @@ export async function createPlaces({ world, look = {}, terrain, quality = 2, ben
             const p = at(rnd(), rnd()); if (farms.some(f => dot(f.p, p) > cos(f.r / R)) || taken(p) || heightAt(p) < .01 || terrain.slopeAt(p) > .35) continue; const fl = terrain.fieldAt?.(p); if (fl === null) continue; const way = fl?.way || facing(p, rnd() * 6.3), cr = cross(p, way), go = (a, b) => unit(p.map((v, z) => v + (way[z] * a + cr[z] * b) / R));
             const h = go(0, 0), big = style === 'north' || style === 'east' ? 1.25 : 1, red = style === 'north' ? 0x8a3a2c : style === 'europe' || style === 'east' ? 0x8c7a64 : 0xa89878; thing(S.homes[0], h, heightAt(h), way, .06, .045, .05, 8, rnd.of(S.homeWall), rnd.of(S.homeRoof), .5);
             const b = go(.11, .02); thing('barn', b, heightAt(b), cr, .13 * big, .075 * big, .075, 9, red, style === 'north' ? 0x8c9094 : rnd.of(S.homeRoof), .1); if (rnd.odds(.5)) { const s = go(.06, -.1); thing('shed', s, heightAt(s), way, .11, .04, .06, 9, 0xa8aca8, 0x9aa0a0, .1); } if (style === 'south' || rnd.odds(.06)) for (let z = 0; z < 3; z++) { const g = go(-.1 - z * .055, .05); thing('shed', g, heightAt(g), cr, .16, .028, .05, 0, 0xdfe6e4, 0xe4eaea, .2); }
-            for (let z = 0; z < 7; z++) { const g = go(rnd.in(-.13, .2), rnd.odds(.5) ? rnd.in(.08, .14) : rnd.in(-.16, -.1)); if (!taken(g)) tree(g, heightAt(g), treeFor(warm, cover.bare, lat, rnd(), rnd(), true), rnd.in(.07, .12)); } farms.push({ p, r: .2 }); yield;
+            for (let z = 0; z < 7; z++) { const g = go(rnd.in(-.13, .2), rnd.odds(.5) ? rnd.in(.08, .14) : rnd.in(-.16, -.1)); if (!taken(g)) tree(g, heightAt(g), treeFor(warm, cover.bare, lat, rnd(), rnd(), true), rnd.in(.05, .075)); } farms.push({ p, r: .2 }); yield;
         }
         // Hedges and rows of trees along the edges of the fields.
         const hedge = { europe: .5, south: .35, east: .22, north: .24, asia: .2, tropic: .3, india: .3, latin: .22, africa: .16, arab: .1 }[style];
         if (terrain.fieldAt && cover.farm > .2 && warm > -4) for (let q = 0; q < 16; q++) {
             const p = at(rnd(), rnd()), e = terrain.fieldAt(p); if (!e || e.edge > .3) continue; const id = floor(e.id * 9973) + round((e.way[0] + 2) * 50); if (dice(id)() > hedge * 1.6) continue; if (q % 4 === 0) yield; const out = cross(e.way, p); let s = null; for (const g of [1, -1]) { const t = unit(p.map((v, z) => v + out[z] * g * e.edge / R)), d = terrain.fieldAt(t); if (d && d.edge < .012) { s = t; break; } } if (!s) continue;
-            const kind = style === 'europe' || style === 'south' ? (dice(id + 5)() < .5 ? T.shrub : treeFor(warm, cover.bare, lat, dice(id + 6)(), 0)) : dice(id + 5)() < .6 && warm > 2 ? T.poplar : treeFor(warm, cover.bare, lat, dice(id + 6)(), 0), low = kind === T.shrub, gap = low ? .05 : .085;
-            for (const g of [1, -1]) for (let t = g > 0 ? 0 : gap; t < .7; t += gap) { const o = unit(s.map((v, z) => v + e.way[z] * g * t / R)); const d = terrain.fieldAt(o); if (!d || d.edge > .03 || cellAt(N, ...o) !== c) break; const h = heightAt(o); if (h < .014 || rnd.odds(.1) || taken(o)) continue; tree(o, h, rnd.odds(.12) && low ? treeFor(warm, cover.bare, lat, rnd(), 0) : kind, low ? rnd.in(.05, .075) : rnd.in(.10, .15)); }
+            const kind = style === 'europe' || style === 'south' ? (dice(id + 5)() < .5 ? T.shrub : treeFor(warm, cover.bare, lat, dice(id + 6)(), 0)) : dice(id + 5)() < .6 && warm > 2 ? T.poplar : treeFor(warm, cover.bare, lat, dice(id + 6)(), 0), low = kind === T.shrub, gap = low ? .052 : .05;
+            for (const g of [1, -1]) for (let t = g > 0 ? 0 : gap; t < .7; t += gap) { const o = unit(s.map((v, z) => v + e.way[z] * g * t / R)); const d = terrain.fieldAt(o); if (!d || d.edge > .03 || cellAt(N, ...o) !== c) break; const h = heightAt(o); if (h < .014 || rnd.odds(.08) || taken(o)) continue; const up = low && rnd.odds(.14); tree(o, h, up ? treeFor(warm, cover.bare, lat, rnd(), 0) : low ? T.bushes : kind, up ? rnd.in(.055, .075) : low ? rnd.in(.034, .046) : rnd.in(.058, .08)); }
         }
         yield;
-        // Woods. The spots run through the cell so that any first part of them is spread evenly, which is what thinning needs.
-        const M = round(L.thick * area), wild = noise(mid[0] * 60, mid[1] * 60 + mid[2] * 40, 3); let n = 0;
+        // Woods: clumps of small trees that close up to one roof, with an edge. The spots run through the cell so that any first part of them is spread evenly, which is
+        // what thinning needs. Outside the woods trees stand along rivers and in a few copses; only the savanna has them one by one.
+        const M = round(L.thick * area), wild = noise(mid[0] * 60, mid[1] * 60 + mid[2] * 40, 3), wet = waterLines.cells.has(c), dryLand = cover.bare > .55;
         for (let q = 0; q < M; q++) {
-            if (q % 24 === 23) yield; const p = at((u0 + q * .7548776662 + rnd() * .05) % 1, (v0 + q * .5698402910 + rnd() * .05) % 1), x = p[0] * R, y = p[1] * R, z = p[2] * R, cv = terrain.coverAt(p), clump = noise(x * .9 + y * .5, z * .9 - y * .4, 1) * .55 + noise(x * 2.6 + y, z * 2.6 - y, 2) * .45, k1 = rnd();
-            // Thick forest closes up; thin cover breaks into groves; open country keeps a tree here and there.
-            const wood = terrain.woodsAt?.(p); let want = wood === undefined ? ss(.30, .62, cv.forest * 1.15 + (clump - .5) * .7 - cv.farm * .35) : ss(.12, .7, wood), low = false; const open = warm > 19 ? (cv.bare < .75 ? .13 * (1 - cv.bare) + .02 : .004) : warm > 9 ? .035 * (1 - cv.bare) + .004 : .03 * (1 - cv.bare); if (cv.farm < .5 || want > .3) want = max(want, open * (clump > .55 ? 2 : .6)); else want *= .5; if (k1 > want) continue;
-            const alt = heightAt(p); if (alt < .012 || taken(p) || farms.some(f => dot(f.p, p) > cos(f.r * .8 / R))) continue; const t = warmth(lat, alt); if (t < -9 || (t < -5.5 && rnd() < .6)) continue; if (terrain.slopeAt(p) > .95) continue;
-            const thick = want > .35, dry = thick ? min(cv.bare, .3) : max(cv.bare, warm > 19 ? .4 : 0); let sort = treeFor(t + (wild - .5) * 4, dry, lat, rnd(), rnd()); if (!thick && warm > 9 && rnd() < .35) { sort = T.shrub; low = true; }
-            const tall = [.155, .155, .118, .118, .125, .14, .118, .15, .058, .1][sort] * (.68 + .42 * rnd() + (rnd() < .06 ? .3 : 0) + .16 * (clump - .5)) * (t < -4.5 ? .65 : 1) * (thick ? 1 : .9); tree(p, alt, sort, tall); n++;
+            if (q % 16 === 15) yield; const p = at((u0 + q * .7548776662 + rnd() * .05) % 1, (v0 + q * .5698402910 + rnd() * .05) % 1), x = p[0] * R, y = p[1] * R, z = p[2] * R, cv = terrain.coverAt(p), clump = noise(x * .9 + y * .5, z * .9 - y * .4, 1) * .55 + noise(x * 2.6 + y, z * 2.6 - y, 2) * .45, fine = noise(x * 6 + y * 3, z * 6 - y * 3, 4), k1 = rnd();
+            const wood = terrain.woodsAt?.(p) ?? ss(.30, .62, cv.forest * 1.15 + (clump - .5) * .7 - cv.farm * .35), bank = wet ? waterLines.gap(p, c) : 9; let sort = -1, size = 1;
+            if (wood > .40 + (fine - .5) * .24) size = 1; else if (bank < .05 + .15 * fine && bank > .02 && !(dryLand && warm < 17) && clump + fine > .72) size = .62;
+            else if (clump > .74 - .22 * cv.forest + .1 * cv.farm + .3 * cv.bare && warm < 22 && fine > .3) size = .72; else if (warm > 18 && cv.bare < .8 && cv.farm < .5) { if (k1 > .30 * (1 - cv.bare) * ss(.35, .75, clump) * (cv.forest > .1 ? 1.4 : 1)) continue; size = 0; } else if (k1 < (dryLand ? .002 : .006)) size = 0; else continue;
+            const alt = heightAt(p); if (alt < .012 || taken(p) || size && (roadLines.gap(p, c) < .05 + .05 * size || bank < .06 * size) || farms.some(f => dot(f.p, p) > cos((f.r * .8 + .07 * size) / R))) continue; const t = warmth(lat, alt); if (t < -9 || t < -5.5 && rnd() < .5) continue; if (terrain.slopeAt(p) > .95) continue;
+            if (!size) { sort = rnd() < .3 ? T.shrub : treeFor(t, max(cv.bare, warm > 19 ? .4 : 0), lat, rnd(), rnd()); tree(p, alt, sort, [.08, .08, .066, .066, .07, .078, .066, .08, .034, .06][sort] * rnd.in(.75, 1.2)); continue; }
+            // What the wood is made of changes from stand to stand, not from tree to tree.
+            const w = t + (wild - .5) * 4, mix = k1 * .45 + clump * .55; sort = w > 21 ? (cv.bare > .5 ? T.bushes : cv.bare > .34 ? T.pines : T.jungles) : w > 16.5 || w > 12.5 && cv.bare > .3 ? (cv.bare > .55 ? T.bushes : mix < .45 ? T.pines : T.broads) : w > 4 ? (mix < .36 ? T.spruces : mix < .44 ? T.pines : T.broads) : mix < .68 ? T.spruces : w < -4 && mix > .8 ? T.bushes : T.broads;
+            tree(p, alt, sort, (sort === T.spruces ? .122 : sort === T.jungles ? .138 : sort === T.bushes ? .082 : .124) * size * (.84 + .3 * rnd()) * (t < -4.5 ? .7 : 1));
         }
         // Thinning takes them in this order: mixed, so that hedges thin out like woods do.
         const m = T0.n, order = Array.from({ length: m }, (_, q) => q); for (let q = m - 1; q > 0; q--) { const o = floor(rnd() * (q + 1)); [order[q], order[o]] = [order[o], order[q]]; } const F = new Float32Array(m * 8), C = new Uint8Array(m * 8); order.forEach((o, q) => { for (let z = 0; z < 8; z++) { F[q * 8 + z] = T0.f[o * 8 + z]; C[q * 8 + z] = T0.c[o * 8 + z]; } C[q * 8 + 4] = q / m * 255; }); k.trees = m ? { f: F, c: C, n: m } : null;
@@ -148,7 +160,6 @@ export async function createPlaces({ world, look = {}, terrain, quality = 2, ben
     for (const r of roadList) { let l = r.line.filter(p => !inTown(p, r.a) && !inTown(p, r.b)); const first = r.line.indexOf(l[0]); if (!l.length) continue; if (first > 0) l = [edge(r.line[first - 1], r.line[first], r.a), ...l]; const last = r.line.indexOf(l[l.length - 1]); if (last >= 0 && last + 1 < r.line.length) l = [...l, edge(r.line[last + 1], r.line[last], r.b)]; if (l.length > 1) slice(l, .036, 'road'); }
     function edge(inside, outside, i) { let a = 0, b = 1; for (let k = 0; k < 12; k++) { const m = (a + b) / 2, p = unit(inside.map((v, q) => v + (outside[q] - v) * m)); if (inTown(p, i)) a = m; else b = m; } return unit(inside.map((v, q) => v + (outside[q] - v) * (a - .02))); }
     for (const r of rivers) slice(r.line, r.half, 'river');
-    const nearReach = new Map(); reaches.forEach(r => { const c = cellAt(N, ...r.p), l = nearReach.get(c); if (l) l.push(r); else nearReach.set(c, [r]); });
     function* lie(r) {
         yield; if (r.make === 'river') { const dip = p => heightAt(p); r.strip = ribbon(r.line, r.half, 0, dip, { lift: .007, step: .16, from: r.from, sides: 2, cold: chillAt }); return; }
         // A road over water lies level on its bridge.
@@ -202,10 +213,10 @@ export async function createPlaces({ world, look = {}, terrain, quality = 2, ben
     function drop(k) { for (const n of k.near.keys()) pools.get('near ' + n)?.drop(k.id); for (const n of k.far.keys()) pools.get('far ' + n)?.drop(k.id); }
 
     // ---- Buildings of the game push aside what stands there. The ground under them is made level a moment later, and rises again when they are gone.
-    const later = [];
+    const later = [], deaf = terrain.listen?.(sites => { for (const q of sites) settle([q.x, q.y, q.z], q.r * 1.5 + .12); });
     function minds(state) {
-        if (!state?.buildings) return; const here = new Set(); for (const b of state.buildings) { here.add(b.id); if (stood.has(b.id)) continue; const q = { p: [b.x, b.y, b.z], r: (BUILDINGS[b.type]?.size || .7) * 1.02 }; stood.set(b.id, q); clear(q.p, q.r); later.push([tick + 12, q]); }
-        if (stood.size > here.size) for (const [id, q] of stood) if (!here.has(id)) { stood.delete(id); later.push([tick + 12, q]); }
+        if (!state?.buildings) return; const here = new Set(); for (const b of state.buildings) { here.add(b.id); if (stood.has(b.id)) continue; const q = { p: [b.x, b.y, b.z], r: (BUILDINGS[b.type]?.size || .7) * 1.02 }; stood.set(b.id, q); clear(q.p, q.r); if (!deaf) later.push([tick + 12, q]); }
+        if (stood.size > here.size) for (const [id, q] of stood) if (!here.has(id)) { stood.delete(id); if (!deaf) later.push([tick + 12, q]); }
         for (let i = 0; i < later.length;) if (later[i][0] <= tick) { const [, q] = later.splice(i, 1)[0]; settle(q.p, q.r * 1.8 + .4); } else i++;
     }
 
@@ -232,9 +243,9 @@ export async function createPlaces({ world, look = {}, terrain, quality = 2, ben
         },
         see() {}, stats: () => ({ calls: all.filter(p => p.mesh.visible).length + [...cities.made.values()].filter(t => t.mesh?.visible).length + 2, triangles: all.reduce((s, p) => s + (p.mesh.visible ? p.triangles() : 0), 0), trees: trees.count, waiting: queue.size, cells: seenCells.size, cities: cities.made.size, ms: T0.ms, most: T0.most, look: T0.look, pools: all.filter(p => p.count).map(p => `${p.mesh.name} ${p.count}`) }),
         // A new game on the same planet: what the last one had cleared grows back.
-        reset() { cleared.clear(); clears = 0; stood.clear(); for (const c of seenCells) hideCell(land.get(c)); land.clear(); for (const i of [...cities.made.keys()]) { const t = cities.made.get(i); for (const k of t.chunks || []) { drop(k); trees.drop(k.id); } roadStrips.drop('c' + i); cities.forget(i); } seenCells.clear(); seenChunks.clear(); last = null; },
+        reset() { cleared.clear(); clears = 0; stood.clear(); later.length = 0; for (const c of seenCells) hideCell(land.get(c)); land.clear(); for (const i of [...cities.made.keys()]) { const t = cities.made.get(i); for (const k of t.chunks || []) { drop(k); trees.drop(k.id); } roadStrips.drop('c' + i); cities.forget(i); } seenCells.clear(); seenChunks.clear(); last = null; },
         dispose() {
-            for (const p of all) p.dispose(); roadStrips.dispose(); riverStrips.dispose(); for (const i of [...cities.made.keys()]) cities.forget(i); quad.dispose(); treeSkin.userData.free(); freeFaces();
+            deaf?.(); for (const p of all) p.dispose(); roadStrips.dispose(); riverStrips.dispose(); for (const i of [...cities.made.keys()]) cities.forget(i); quad.dispose(); treeSkin.userData.free(); freeFaces();
             for (const m of [treeSkin, stone, roadStrips.mesh.material, riverStrips.mesh.material]) { m.userData.shadow?.dispose(); m.dispose(); } land.clear(); cleared.clear(); group.clear();
         }
     };

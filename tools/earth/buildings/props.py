@@ -34,7 +34,7 @@ def digger(s, x, y, z, ry=0, k=1, swing=.5, name='crane', m='yellow', lod=0):
     with s.at(x, y, z, ry, k, lod=lod):
         tracks(s, 5.6, 7.6, 1.5, 1.3)
         with s.at(ry=swing):
-            with s.moving(name, (0, 1.6, 0), (0, 1, 0), 'turret'):
+            with s.moving(name, (0, 1.6, 0), (0, 1, 0), 'swing', swing=.55, rate=.035, phase=(x * .37 + z * .11) % 1):
                 s.lathe([(1.5, 1.3), (1.5, 1.9)], 'dark', 10); s.box(5, 2.2, 6.4, m, at=(0, 1.9, -1.4), ch=.3); s.box(1.7, 2.4, 2.2, 'glass', at=(-1.6, 1.9, 2.6), ch=.12); s.box(1.75, .15, 2.3, m, at=(-1.6, 4.3, 2.6)); s.box(4.8, 1.2, 1.4, 'dark', at=(0, 2.1, -4.8), ch=.2)
                 s.bar((.6, 2.6, 2), (.6, 8.2, 7.2), 1.0, m, 1.3); s.bar((.6, 8.6, 6.6), (.6, 5.6, 12.4), .8, m, 1.0); s.bar((.6, 3.4, 2.6), (.6, 7.4, 4.6), .35, 'steel'); s.bar((.6, 9.4, 5.6), (.6, 8.4, 9), .3, 'steel')
                 s.prism([(-1.2, 0), (.6, -1.6), (1.6, -.6), (1.2, .9), (0, 1)], 2.4, 'dark', at=(.6, 4.8, 12.2), ry=-pi / 2)

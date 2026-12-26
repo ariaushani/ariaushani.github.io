@@ -1,6 +1,6 @@
 // Puts the picture together: the planet, what stands on it, what happens there, and the light it all shares.
 import * as THREE from './lib/three.js';
-import { chord, clamp, createBend, gap2 } from './globe.js';
+import { chord, clamp, createBend, gap2, lonOf } from './globe.js';
 import { createCamera } from './camera.js';
 import { shared } from './shared.js';
 import { createTerrain } from './terrain.js';
@@ -36,6 +36,8 @@ export function createView({ canvas, quality }) {
             terrain = await add('terrain', .1, createTerrain); cam.ground = p => terrain.heightAt(p); await add('water', .3, createWater); await add('sky', .35, createSky); await add('light', .5, createLight);
             if (!models) { await add('models', .55, () => loadModels()); await add('paint', .85, createPaint); } await add('places', .9, createPlaces); step(1, 'places');
         },
+        // The middle of the morning there.
+        morning(p) { parts.sky?.noon?.(lonOf(p), -2.6); },
         // A new war, or null for the empty planet behind the title.
         setState(state) {
             scene?.remove(...drawn); drawn = []; for (const o of [army, marks, fx]) o?.dispose?.();
@@ -48,7 +50,7 @@ export function createView({ canvas, quality }) {
             if (!terrain) return; const t = performance.now(); Object.assign(seen, { state, k, now, dt, me, sel, hover, ghost, map }); cam.update(dt); seen.dist = cam.dist; seen.near = cam.near;
             if (shared.uTime) shared.uTime.value = now / 1000;
             parts.sky.update?.(seen); parts.light.update?.(seen); terrain.update(seen); parts.water.update?.(seen); parts.places.update?.(seen, state);
-            if (state) { army.update(seen); marks.update(seen); fx.update(seen); } parts.paint.update?.(seen);
+            if (state && army) { army.update(seen); marks.update(seen); fx.update(seen); } parts.paint.update?.(seen);
             renderer.info.reset(); renderer.render(scene, cam.eye); marks?.over?.(seen);
             const { calls, triangles } = renderer.info.render, ms = performance.now() - t; Object.assign(view.stats, { calls, triangles, ms, ratio });
             // Too slow for a while: fewer dots first, since that is seen least.

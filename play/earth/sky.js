@@ -4,9 +4,9 @@
 // The game's days fly by, one a second, so the sun does not follow them: it goes round once in DAY seconds and hurries over the night when the player is on the ground.
 import * as THREE from './lib/three.js';
 import { R, clamp, dot, lerp, place, smooth } from './globe.js';
-import { TICK } from './data.js';
+import { FIRST, TICK, YEAR } from './data.js';
 import { GROUND_GLSL } from './ground.js';
-import { SHARED_GLSL, shared as common, withShared } from './shared.js';
+import { SHARED_GLSL, clear, shared as common, withShared } from './shared.js';
 import { picture } from './assets.js';
 
 const RAD = Math.PI / 180, DAY = 1500, SUN = 3.6, CLOUD = 1.9;                      // seconds of a turn; strength of the sun (as SUN in shared.js); height of the clouds in tiles
@@ -18,8 +18,8 @@ float cloudAt(vec3 p, float px) {
     vec2 m = mapAt(p); m.x += uCloudAt.x; float s = textureLod(uClouds, m, max(log2(px / .52), 0.)).r - uCloudAt.z;
     float fine = 1. - smoothstep(.10, .50, px); if (fine > 0. && s > .02) {
         // Heaps upon heaps, each with a round top and a sharp cleft beside it.
-        vec3 P = p * 256. + vec3(uTime * .012, 0, 0); vec4 a = noised(P * .21), b = noised(P * .72 + 7.); vec3 w = P + a.yzw * .9 + b.yzw * .22; float n = a.x * .45 + b.x * .42 - .30, amp = .60 * (1. + a.x * .8), f = 1.6;
-        for (int i = 0; i < 4; i++) { float keep = 1. - smoothstep(.12, .38, px * f); n += amp * (keep > 0. ? mix(.24, abs(noised(w * f + float(i) * 3.1).x), keep) : .24); f *= 2.13; amp *= .55; }
+        vec3 P = p * 256. + vec3(uTime * .012, 0, 0); vec4 a = noised(P * .21), b = noised(P * .72 + 7.); vec3 w = P + a.yzw * .30 + b.yzw * .10; float n = a.x * .50 + b.x * .55 - .27, amp = .46 * (1. + a.x * .8), f = 1.6;
+        for (int i = 0; i < 4; i++) { float keep = 1. - smoothstep(.12, .38, px * f); vec4 v = keep > 0. ? noised(w * f + float(i) * 3.1) : vec4(0); n += amp * mix(.27, sqrt(v.x * v.x + .02) + v.x * .35, keep); f *= 2.13; amp *= .60; }
         s = mix(s, clamp((s - .20 + n * .60) * 1.28, 0., 1.) * smoothstep(.02, .2, s), fine);
     }
     s = clamp(s, 0., 1.); return s * s;
@@ -106,22 +106,22 @@ void main() {
         noon(lon, hours = 0) { turn = lon - hours * 15; },
         update(view) {
             const f = shared.uFocus.value, F = [f.x, f.y, f.z], near = shared.uNear.value, now = (view.now ?? 0) / 1000, dt = clamp(now - last, 0, 1); last = now;
-            shared.uTime.value = now % 86400; shared.uDay.value = view.day ?? (view.state ? view.state.t / TICK % 365 + 1 : 118);
+            shared.uTime.value = now % 86400; shared.uDay.value = view.day ?? (view.state ? (FIRST + view.state.t / TICK) % YEAR + 1 : 118);
             if (turn === null) turn = -Math.atan2(F[2], F[0]) / RAD - 32;                                 // the first look: a morning sun, and evening at the edge
             const tiltOf = 23.4 * Math.sin((shared.uDay.value - 81) / 365 * Math.PI * 2); let S = fixed || place(tiltOf, turn), h = dot(F, S);
             if (!fixed) { const hurry = 1 + 2.4 * near * smooth((-h + .02) / .2); turn -= 360 / DAY * dt * hurry; S = place(tiltOf, turn); h = dot(F, S); }
             shared.uSun.value.set(...S); sunV.set(...S);
             const night = smooth((.04 - h) / .2), day = smooth((h + .2) / .42), low = (1 - smooth((h + .02) / .36)) * day; shared.uNight.value = night;
             // By the ground, night belongs to the moon, high and away from where the sun went down.
-            const away = [F[0] * h - S[0], F[1] * h - S[1], F[2] * h - S[2]], l = Math.hypot(...away) || 1, M = away.map((v, i) => v / l * .56 + F[i] * .83), moon = near * smooth((-.02 - h) / .14) * 1.25; shared.uMoon.value.set(M[0], M[1], M[2], moon);
+            const away = [F[0] * h - S[0], F[1] * h - S[1], F[2] * h - S[2]], l = Math.hypot(...away) || 1, M = away.map((v, i) => v / l * .56 + F[i] * .83), seen = Math.min(1, near * 2), moon = seen * smooth((-.02 - h) / .14) * 1.25; shared.uMoon.value.set(M[0], M[1], M[2], moon);
             const s = sunAt(h).map(v => v * SUN * lerp(1, 1.75, near)), m = [.55 * moon, .70 * moon, moon], byMoon = moon > .0005; shared.uKey.value.set(...(byMoon ? M : S)); shared.uSunColor.value.setRGB(...(byMoon ? m : s));
-            const dayLight = mix3([.36, .47, .70], [.42, .34, .40], low * .8).map(v => v * day * lerp(1.3, 1.75, near)), dark = [.12, .165, .27].map(v => v * night * near * 1.7); shared.uSky.value.setRGB(...dayLight.map((v, i) => v + dark[i])); shared.uGround.value.setRGB(...[.30, .27, .22].map((v, i) => v * day * lerp(.95, 1.5, near) + dark[i] * .5));
+            const dayLight = mix3([.36, .47, .70], [.42, .34, .40], low * .8).map(v => v * day * lerp(1.3, 1.75, near)), dark = [.12, .165, .27].map(v => v * night * seen * 1.7); shared.uSky.value.setRGB(...dayLight.map((v, i) => v + dark[i])); shared.uGround.value.setRGB(...[.30, .27, .22].map((v, i) => v * day * lerp(.95, 1.5, near) + dark[i] * .5));
             const haze = mix3([.46, .64, .92], [.95, .56, .34], low * .72).map(v => v * day * lerp(1, .8, low)); shared.uHaze.value.setRGB(...haze.map((v, i) => v + [.012, .020, .042][i] * night)); shared.uHazeAt.value = Math.exp(lerp(Math.log(.32), Math.log(.055), near));
             const open = smooth((Math.log(view.dist || 600) - Math.log(58)) / Math.log(470 / 58)) * (view.map && view.map !== 'none' ? .55 : 1); shared.uCloudAt.value.set((-now / 26000) % 1, lerp(.60, .16, near), (1 - open) * .9 + (view.map && view.map !== 'none' ? .05 : 0), near * 2.6); fade.value = smooth(open * 5); veil.visible = fade.value > .003;
             const cam = view.camera, U = back.uniforms, at = view.bend.back(cam.position.x, cam.position.y, cam.position.z), k = view.bend.k, q = R / k; cam.updateMatrixWorld(); U.uUnproject.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
             U.uEyeUp.value.set(cam.position.x + F[0] * q, cam.position.y + F[1] * q, cam.position.z + F[2] * q).normalize(); U.uEyeAlt.value = Math.max(at.alt, .002); U.uStars.value = lerp(.55, 1.1, near);
         },
-        dispose() { clouds.dispose(); art.close?.(); ball.dispose(); shell.dispose(); back.dispose(); far.geometry.dispose(); }
+        dispose() { clouds.dispose(); if (shared.uClouds.value === clouds) shared.uClouds.value = clear; art.close?.(); ball.dispose(); shell.dispose(); back.dispose(); far.geometry.dispose(); }
     };
     return sky;
 }

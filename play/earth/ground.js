@@ -97,8 +97,35 @@ export function createGround({ rise, height, coast, cover }) {
         const base = max(m, 0) * per, big = clamp(rel * BUMP, BUMP_LEAST, BUMP_MOST);
         out.alt = max(base + big * hills(x, y, z, ss(45, 260, rel)) + .012, .012 + .1 * base) * ss(0, .9, c); return out;
     }
-    const height1 = p => at(p).alt;
+    // ---- Building sites, levelled. Each is flat out to `r` at the mean height of the ground it was cut from, and runs out into the slope by 1.5 r. They lie in boxes of
+    // BIN tiles, so that a look at one place asks only the few near it. The sums stand once more in PADS_GLSL.
+    const BIN = 4, pads = new Map(), boxes = new Map(), boxOf = (x, y, z) => (floor(x / BIN) + 128) * 65536 + (floor(y / BIN) + 128) * 256 + floor(z / BIN) + 128;
+    let share = 0;                                             // how much of the last place belongs to a site
+    function pressed(x, y, z, alt, shore) {
+        share = 0; const near = pads.size ? boxes.get(boxOf(x, y, z)) : null; if (!near) return alt; let left = 1, sum = 0, h = 0;
+        for (const o of near) { const a = x - o.X, b = y - o.Y, c = z - o.Z, d = sqrt(a * a + b * b + c * c) / o.r; if (d >= 1.5) continue; const w = 1 - ss(1, 1.5, d), k = w / (1.02 - w); left *= 1 - w; sum += k; h += k * o.h; }
+        if (!sum) return alt; share = (1 - left) * ss(0, .15, shore); return alt + (h / sum - alt) * share;
+    }
+    const height1 = p => { const o = at(p); share = 0; return o.shore > 0 ? pressed(p[0] * R, p[1] * R, p[2] * R, o.alt, o.shore) : 0; };
+    function dig(o) {                                          // a new site: the mean of the ground under it, where that is land
+        const p = norm([o.x, o.y, o.z]), a = norm(crossed(abs(p[1]) < .9 ? [0, 1, 0] : [1, 0, 0], p)), b = crossed(p, a); let sum = 0, n = 0;
+        for (let i = 0; i < 21; i++) { const d = i ? (i < 9 ? .5 : 1) * o.r / R : 0, t = i < 9 ? i * PI / 4 : i * PI / 6, c = cos(t) * d, e = sin(t) * d, q = at(norm([p[0] + a[0] * c + b[0] * e, p[1] + a[1] * c + b[1] * e, p[2] + a[2] * c + b[2] * e])); if (q.shore > 0) { sum += q.alt; n++; } }
+        return { x: o.x, y: o.y, z: o.z, r: o.r, p, X: p[0] * R, Y: p[1] * R, Z: p[2] * R, h: max(n ? sum / n : 0, .02) };
+    }
     return {
+        pads,
+        // Takes the whole list of sites, [{ x, y, z, r }], and gives back those that are new or gone.
+        level(list) {
+            const keep = new Set(), changed = [];
+            for (const o of list) { const id = `${o.x} ${o.y} ${o.z} ${o.r}`; keep.add(id); if (!pads.has(id)) { const pad = dig(o); pads.set(id, pad); changed.push(pad); } }
+            if (pads.size > keep.size) for (const [id, pad] of pads) if (!keep.has(id)) { pads.delete(id); changed.push(pad); }
+            if (changed.length) {
+                boxes.clear(); for (const o of pads.values()) { const w = o.r * 1.5, lo = [o.X - w, o.Y - w, o.Z - w].map(v => floor(v / BIN)), hi = [o.X + w, o.Y + w, o.Z + w].map(v => floor(v / BIN)); for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) { const id = boxOf(i * BIN, j * BIN, k * BIN), l = boxes.get(id); if (l) l.push(o); else boxes.set(id, [o]); } }
+            }
+            return changed;
+        },
+        // 0 on wild ground to 1 on a levelled site.
+        site(p) { height1(p); return share; },
         at, height: height1, dry: p => at(p).shore > 0,
         // Tiles up for a tile along, across the steepest way.
         slope(p) {
@@ -109,7 +136,7 @@ export function createGround({ rise, height, coast, cover }) {
         cover(p) { at(p); const [a, b, c] = kinds.map(k => clamp(k(u, v) / 255, 0, 1)); return { forest: a, farm: b, bare: c }; },
         // Where trees stand, 0 to 1: the same sum that paints the dark woodland on the ground, without the rock and the snow.
         woods(p) {
-            const x = p[0] * R, y = p[1] * R, z = p[2] * R; bend(x, y, z); const forest = clamp(kinds[0](u, v) / 255, 0, 1); if (forest < .02) return 0;
+            const x = p[0] * R, y = p[1] * R, z = p[2] * R; if (pads.size && boxes.has(boxOf(x, y, z))) { height1(p); if (share > .5) return 0; } bend(x, y, z); const forest = clamp(kinds[0](u, v) / 255, 0, 1); if (forest < .02) return 0;
             const farm = clamp(kinds[1](u, v) / 255, 0, 1) * (1 - ss(60, 320, max(reliefOf(u, v), 0) * 4) * .7), mid = noise(x * 1.7 + 9, y * 1.7 + 9, z * 1.7 + 9);
             return ss(-.18, .16, forest - .42 + mid * .55 + noise(x * 6.1, y * 6.1, z * 6.1) * .30) * (1 - farm * .6);
         },
@@ -179,5 +206,13 @@ vec4 fieldsAt(int f, vec2 U, out vec2 inside, out vec2 span) {
         id = hash3(ivec3(int(id), side, k));
     }
     e = min(x - lo, hi - x); span = hi - lo; inside = x - lo; return vec4(min(min(e.x, e.y), lane), road, float(id >> 8) / 16777216., span.x > span.y ? x.y : x.x);
+}
+`;
+// Building sites near the square being painted: how much of a place is levelled, and to what height.
+export const PADS = 24, PADS_GLSL = /* glsl */`
+uniform vec4 uPads[${PADS}]; uniform float uPadH[${PADS}]; uniform int uPadN;
+vec2 pads(vec3 P, float shore) {
+    float left = 1., sum = 0., h = 0.; for (int i = 0; i < uPadN; i++) { float w = 1. - smoothstep(1., 1.5, distance(P, uPads[i].xyz) / uPads[i].w), k = w / (1.02 - w); left *= 1. - w; sum += k; h += k * uPadH[i]; }
+    return sum > 0. ? vec2((1. - left) * smoothstep(0., .15, shore), h / sum) : vec2(0);
 }
 `;

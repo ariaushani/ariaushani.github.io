@@ -287,11 +287,22 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
     // ---- Buildings
     const MINES = { coal: 'b_mine_coal', iron: 'b_mine_iron' }, shape = b => b.type === 'mine' ? MINES[world.sites?.[b.site]?.res] || 'b_mine_deep' : b.type === 'well' && (world.sites?.[b.site]?.sea || ground(b.x, b.y, b.z) < 0) ? 'b_rig' : 'b_' + b.type;
     function siteOf(b) {
-        let q = sites.get(b.id); if (q) return q; const name = shape(b), s = shelf(name) || shelf('b_' + b.type), p = [b.x, b.y, b.z], w = heading(p, b.a || 0), size = BUILDINGS[b.type]?.size || .6, e = size * .55 / R, rx = w[1] * p[2] - w[2] * p[1], ry = w[2] * p[0] - w[0] * p[2], rz = w[0] * p[1] - w[1] * p[0];
-        q = { id: b.id, name, s, model: s?.model || null, x: b.x, y: b.y, z: b.z, hx: w[0], hy: w[1], hz: w[2], size, alt: 0, sf: 0, sr: 0, tur: 0, bar: .1, seed: abs(b.id * .618 % 1) }; sites.set(b.id, q); if (name === 'b_rig' || b.type === 'port') return q;
-        // It leans with the land, but not much, and stands a little proud of it, or its yards and roads would be under the grass. A port and a rig keep level with the sea.
-        const mid = ground(b.x, b.y, b.z), a = ground(p[0] + w[0] * e, p[1] + w[1] * e, p[2] + w[2] * e), c = ground(p[0] - w[0] * e, p[1] - w[1] * e, p[2] - w[2] * e), g = ground(p[0] + rx * e, p[1] + ry * e, p[2] + rz * e), h = ground(p[0] - rx * e, p[1] - ry * e, p[2] - rz * e);
-        q.alt = max((mid * 2 + a + c + g + h) / 6, 0) + .012; q.sf = clamp((a - c) / (2 * e * R), -.12, .12); q.sr = clamp((g - h) / (2 * e * R), -.12, .12); return q;
+        let q = sites.get(b.id); if (q) return q; const name = shape(b), s = shelf(name) || shelf('b_' + b.type), p = [b.x, b.y, b.z], w = heading(p, b.a || 0), size = BUILDINGS[b.type]?.size || .6;
+        q = { id: b.id, name, s, model: s?.model || null, x: b.x, y: b.y, z: b.z, hx: w[0], hy: w[1], hz: w[2], size, alt: 0, sf: 0, sr: 0, tur: 0, bar: .1, seed: abs(b.id * .618 % 1) }; sites.set(b.id, q); seat(q, b.id >= 0); return q;
+    }
+    // Onto the land: a little proud of it, or its yards and roads would be under the grass. On a levelled site it stands level, elsewhere it leans a little with the slope.
+    // A port and a rig keep level with the sea.
+    const PROUD = .016, afloat = q => q.name === 'b_rig' || q.name === 'b_port';
+    function seat(q, levelled) {
+        if (afloat(q)) return; const { x, y, z, hx, hy, hz } = q, mid = ground(x, y, z); if (levelled && terrain.level) { q.alt = max(mid, 0) + PROUD; q.sf = q.sr = 0; return; }
+        const e = q.size * .55 / R, rx = (hy * z - hz * y) * e, ry = (hz * x - hx * z) * e, rz = (hx * y - hy * x) * e, a = ground(x + hx * e, y + hy * e, z + hz * e), c = ground(x - hx * e, y - hy * e, z - hz * e), g = ground(x + rx, y + ry, z + rz), h = ground(x - rx, y - ry, z - rz);
+        q.alt = max((mid * 2 + a + c + g + h) / 6, 0) + PROUD; q.sf = clamp((a - c) / (2 * e * R), -.12, .12); q.sr = clamp((g - h) / (2 * e * R), -.12, .12);
+    }
+    // The land is made level under every building, and stays so under a ruin while it lies there. Told anew only when a building comes or goes.
+    let padsOld = true, padSum = -1;
+    function pads() {
+        padsOld = false; if (!terrain.level) return; const list = [], pad = q => { if (!afloat(q)) list.push({ x: q.x, y: q.y, z: q.z, r: q.size / 2 }); };
+        for (const b of builds) if (b.hp > 0) pad(siteOf(b)); for (const w of ruins) pad(w.q); terrain.level(list); for (const q of sites.values()) seat(q, true); for (const w of ruins) seat(w.q, true);
     }
     const spotOut = { x: 0, y: 0, z: 0, alt: 0 };
     function onSite(q, p, out) { const x = p[0], z = p[2], { hx, hy, hz } = q, rx = hy * q.z - hz * q.y, ry = hz * q.x - hx * q.z, rz = hx * q.y - hy * q.x; out.x = q.x + (hx * z - rx * x) / R; out.y = q.y + (hy * z - ry * x) / R; out.z = q.z + (hz * z - rz * x) / R; const l = hypot(out.x, out.y, out.z); out.x /= l; out.y /= l; out.z /= l; out.alt = q.alt + p[1] + q.sf * z - q.sr * x; return out; }
@@ -312,10 +323,10 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
     }
     const ruins = [];
     // A building that falls: it sinks into its own dust, and rubble is left for a while.
-    function ruin(e) { const q = sites.get(e.id); if (!q) return; sites.delete(e.id); if (e.why === 'sold') return; ruins.push({ q, s: shelf('rubble'), age: 0, tint: tints[e.p] || tints[0], scheme: schemes[e.p] ?? 0 }); if (ruins.length > 60) ruins.shift(); }
+    function ruin(e) { const q = sites.get(e.id); if (!q) return; sites.delete(e.id); if (e.why === 'sold') return; ruins.push({ q, s: shelf('rubble'), age: 0, tint: tints[e.p] || tints[0], scheme: schemes[e.p] ?? 0 }); if (ruins.length > 60) ruins.shift(); padsOld = true; }
     function rubble(dt) {
         for (let i = ruins.length - 1; i >= 0; i--) {
-            const r = ruins[i], q = r.q; r.age += dt; if (r.age > 75) { ruins.splice(i, 1); continue; } drawn(q.x, q.y, q.z, q.alt); const far = inView(q.size * 1.6); if (!far || q.size * 2 * pixels / far < 4) continue;
+            const r = ruins[i], q = r.q; r.age += dt; if (r.age > 75) { ruins.splice(i, 1); padsOld = true; continue; } drawn(q.x, q.y, q.z, q.alt); const far = inView(q.size * 1.6); if (!far || q.size * 2 * pixels / far < 4) continue;
             const { x, y, z, hx, hy, hz } = q, high = q.model?.high[1] || .3, sink = ease(r.age / 1.6), late = ease((r.age - 68) / 7);
             if (q.s && sink < 1) add(q.s, far, x, y, z, hx, hy, hz, x + hx * sink * .1, y + hy * sink * .1, z + hz * sink * .1, q.alt - sink * high * .95, 1, r.tint, r.scheme, q.tur, q.bar, 0, 0, 1, 1, q.seed);
             if (r.s) add(r.s, far, x, y, z, hx, hy, hz, x, y, z, q.alt - (1 - sink) * .2 - late * .3, q.size / .65, r.tint, r.scheme, 0, 0, 0, 0, .8, 1, q.seed);
@@ -334,6 +345,7 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
     function reindex() {
         things.clear(); for (const u of state.units) things.set(u.id, u); for (const b of state.buildings) things.set(b.id, b); units = state.units; count = units.length; builds = state.buildings; countB = builds.length;
         for (const id of recs.keys()) if (!things.has(id)) recs.delete(id); for (const id of sites.keys()) if (!things.has(id)) sites.delete(id);
+        let sum = countB; for (const b of builds) if (b.hp > 0) sum = (sum * 31 + b.id) | 0; if (sum !== padSum) { padSum = sum; padsOld = true; }
     }
     const A = [0, 0, 0], B = [0, 0, 0], screen = (x, y, z, out) => { const e = look.camera.matrixWorldInverse.elements, w = -(e[2] * x + e[6] * y + e[10] * z + e[14]); out[0] = (1 + (e[0] * x + e[4] * y + e[8] * z + e[12]) * pw / w) / 2 * look.width; out[1] = (1 - (e[1] * x + e[5] * y + e[9] * z + e[13]) * ph / w) / 2 * look.height; out[2] = w; return w > .01; };
 
@@ -381,7 +393,7 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
         },
         update(view) {
             look = view; state = view.state || state; if (state.units !== units || state.units.length !== count || state.buildings !== builds || state.buildings.length !== countB) reindex();
-            turnNo++; const dt = clamp(view.dt || 0, 0, .1), p = view.camera.projectionMatrix.elements; m = view.camera.matrixWorldInverse.elements; pw = p[0]; ph = p[5]; pixels = ph * view.height / 2; hitN = crewN = 0; sources.count = 0; for (const b of batches) b.n = 0;
+            turnNo++; if (padsOld) pads(); const dt = clamp(view.dt || 0, 0, .1), p = view.camera.projectionMatrix.elements; m = view.camera.matrixWorldInverse.elements; pw = p[0]; ph = p[5]; pixels = ph * view.height / 2; hitN = crewN = 0; sources.count = 0; for (const b of batches) b.n = 0;
             for (let i = 0; i < count; i++) {
                 const u = units[i]; if (u.hp <= 0) continue; drawn(u.x, u.y, u.z, 0); const guess = inView(3.4); if (!guess || !shows(u)) continue;
                 const line = lineOf(u), s = modelOf(line, 0); if (!s || s.size * pixels / guess < 2.2) continue; const r = recOf(u, line); moveUnit(u, r, dt, view.k ?? 1, s.size * pixels / guess > 14); show(u, r);
@@ -439,7 +451,7 @@ export function createArmy({ world, state: first, shared, terrain, models, paint
             const o = things.get(id); if (!o) return null; if (o.type) { const q = siteOf(o), a = i * 2.4 + q.seed * 6, d = q.size * (.15 + .4 * ((i * .37) % 1)) / R, rx = q.hy * q.z - q.hz * q.y, ry = q.hz * q.x - q.hx * q.z, rz = q.hx * q.y - q.hy * q.x; out.x = q.x + (q.hx * cos(a) + rx * sin(a)) * d; out.y = q.y + (q.hy * cos(a) + ry * sin(a)) * d; out.z = q.z + (q.hz * cos(a) + rz * sin(a)) * d; out.alt = q.alt + (q.model?.high[1] || .2) * .25; return out; }
             const r = recs.get(id); if (!r || r.at < turnNo - 40 || !r.shown) return army.where(id, out); const j = i % r.shown, s = modelOf(r.line, j); return onFigure(r, j, 0, s ? s.model.high[1] * .45 : .05, 0, out);
         },
-        dispose() { for (const b of batches) b.g.dispose(); ghost?.mesh.geometry.dispose(); recs.clear(); sites.clear(); things.clear(); }
+        dispose() { for (const b of batches) b.g.dispose(); ghost?.mesh.geometry.dispose(); ghost = null; batches.length = ruins.length = sources.count = bursts.length = 0; group.clear(); shelves.clear(); recs.clear(); sites.clear(); things.clear(); terrain.level?.([]); }
     };
     reindex(); return army;
 }

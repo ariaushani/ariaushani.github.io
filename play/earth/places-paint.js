@@ -101,43 +101,46 @@ export function buildingPaint() {
 
 // ---- Trees. Each is one flat picture that always faces the eye, chosen by how high the eye stands over it, with the way every leaf faces kept in a second picture, so
 // that sun, moon and shade fall on it as on the real thing. half: half the width of its frame, mid: the middle of the frame over the ground, for a tree one tall.
-export const TREES = ['spruce', 'pine', 'oak', 'birch', 'poplar', 'palm', 'acacia', 'jungle', 'shrub', 'bare'], T = Object.fromEntries(TREES.map((k, i) => [k, i]));
-const FRAME = [[.541, .481], [.654, .519], [.788, .53], [.638, .513], [.544, .491], [.756, .498], [.738, .37], [.775, .514], [.737, .338], [.75, .463]];
+export const TREES = ['spruce', 'pine', 'oak', 'birch', 'poplar', 'palm', 'acacia', 'jungle', 'shrub', 'bare', 'spruces', 'broads', 'pines', 'jungles', 'bares', 'bushes'], T = Object.fromEntries(TREES.map((k, i) => [k, i]));
+const FRAME = [[.541, .481], [.654, .519], [.788, .53], [.638, .513], [.544, .491], [.756, .498], [.738, .37], [.775, .514], [.737, .338], [.75, .463], ...Array(6).fill([1.16, .30])];      // from the tenth on: clumps of small trees, 1 from the middle to the edge
 export async function treePaint(quality) {
-    const opt = quality < 1 ? { resizeWidth: 1024, resizeHeight: 640, resizeQuality: 'high' } : {}, tex = async (name, colour) => { const t = new THREE.Texture(await picture(name, { imageOrientation: 'none', ...opt })); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2; t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; };
+    const opt = quality < 1 ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : {}, tex = async (name, colour) => { const t = new THREE.Texture(await picture(name, { imageOrientation: 'none', ...opt })); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2; t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; };
     const [map, way] = await Promise.all([tex('models/places-trees.webp', true), tex('models/places-trees-way.webp', false)]);
     const m = new THREE.MeshStandardMaterial({ roughness: .92, metalness: 0, side: THREE.DoubleSide }); if (quality > 1) m.alphaToCoverage = true;
     m.onBeforeCompile = s => {
         const depth = !s.fragmentShader.includes('#include <opaque_fragment>'), blend = quality > 0 && !depth;
         Object.assign(s.uniforms, mood); s.uniforms.uTrees = { value: map }; s.uniforms.uTreeWay = { value: way }; s.uniforms.uFrame = { value: FRAME.map(f => new THREE.Vector2(...f)) };
         s.vertexShader = s.vertexShader.replace('#include <common>', () => `#include <common>
-            attribute vec4 iTint, iRoof; uniform float uReach; uniform vec2 uFrame[10]; varying vec4 vFrames; varying vec3 vBlend; varying vec3 vLeaf; varying vec2 vSnow; ${depth ? '' : 'varying vec3 vR, vU, vD;'}\n${SEASON_GLSL}`)
+            attribute vec4 iTint, iRoof; uniform float uReach; uniform vec2 uFrame[16]; varying vec4 vFrames; varying vec3 vBlend; varying vec3 vLeaf; varying vec2 vSnow; ${depth ? '' : 'varying vec3 vR, vU, vD; varying float vLow;'}\n${SEASON_GLSL}`)
             .replace('#include <begin_vertex>', () => `
             float rank = iRoof.x, sort = floor(iTint.x * 255. + .5), pick = floor(iTint.y * 3.99); vec2 season = seasonAt(iPlace); float cold = iRoof.y * 60. - 25.;
-            bool sheds = sort > 1.5 && sort < 4.5; float own = iRoof.z; if (sheds && season.x > .28 + own * .3) sort = 9.;
+            bool sheds = sort > 1.5 && sort < 4.5 || sort == 11., clump = sort > 9.5; float own = iRoof.z; if (sheds && season.x > .28 + own * .3) sort = clump ? 14. : 9.; bool bare = sort == 9. || sort == 14.;
             vec2 fr = uFrame[int(sort)]; bool flatEye = projectionMatrix[2][3] == 0.; vec3 eyeV = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]), toEye = flatEye ? eyeV : cameraPosition - bBase; float away = length(toEye); toEye /= away;
             // Far off there are fewer trees, and each stands for more: none pops, they shrink away one by one.
             float gone = length(uEye - bBase), keep = clamp(uReach * uReach / (gone * gone), .06, 1.), here = 1. - smoothstep(keep * .8, keep * 1.02 + .002, rank * .985); float tall = here * min(pow(keep, -.42), 2.6);
             vec3 side = cross(bUp, toEye); float sl = length(side); side = sl > .05 ? side / sl : vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); vec3 lift = normalize(cross(toEye, side));
             float deg = degrees(asin(clamp(dot(toEye, bUp), -1., 1.))), at = deg < 32. ? (deg - 8.) / 24. : deg < 58. ? 1. + (deg - 32.) / 26. : 2. + (deg - 58.) / 32.; at = clamp(at, 0., 3.);
             vec2 c = position.xy; float f0 = floor(at), f1 = min(f0 + 1., 3.), w = at - f0; w = smoothstep(.25, .75, w); ${blend ? '' : 'f0 = w > .5 ? f1 : f0; f1 = f0; w = 0.;'}
-            float mirror = own > .5 ? -1. : 1.; vec2 cell = vec2(c.x * mirror * .5 + .5, .5 - c.y * .5) * vec2(1. / 16., 1. / 10.) * .985 + .0075 * vec2(1. / 16., 1. / 10.);
-            vFrames = vec4(cell + vec2((pick * 4. + f0) / 16., sort / 10.), cell + vec2((pick * 4. + f1) / 16., sort / 10.)); vBlend = vec3(w, mirror, 0.);
-            float sway = sin(uTime * 1.3 + own * 40. + dot(iPlace, vec3(900., 700., 800.))) * .012 * c.y; vec3 spot = bUp * fr.y + (side * (c.x + sway) + lift * c.y) * fr.x + toEye * fr.x * .35;
+            float mirror = own > .5 ? -1. : 1.; vec2 cell = vec2(c.x * mirror * .5 + .5, .5 - c.y * .5) * vec2(1. / 16.) * .985 + .0075 / 16.;
+            vFrames = vec4(cell + vec2(pick * 4. + f0, sort) / 16., cell + vec2(pick * 4. + f1, sort) / 16.); vBlend = vec3(w, mirror, 0.);
+            float sway = sin(uTime * 1.3 + own * 40. + dot(iPlace, vec3(900., 700., 800.))) * .012 * c.y; vec3 spot = bUp * fr.y + (side * (c.x + sway) + lift * c.y) * fr.x + toEye * fr.x * (clump ? .95 : .35);
             vec3 transformed = (transpose(bTurn) * spot) * tall;
-            float autumn = sheds ? smoothstep(.25, .75, season.y + own * .3 - .15) : 0.; vec3 fall = mix(vec3(1.9, 1.05, .35), vec3(2.6, .72, .28), fract(own * 7.3)); vLeaf = mix(vec3(1.), fall, autumn) * (.78 + .44 * iTint.z) * mix(vec3(1.), vec3(1.75, 1.38, .72), iTint.w) * (sort == 3. || sort == 4. ? vec3(1.0, .92, .8) : sort == 7. ? vec3(1.34, 1.14, .74) : sort == 8. ? mix(vec3(.62, .92, .52), vec3(1.2, 1.1, .8), min(iTint.w * 2.2, 1.)) : vec3(1.32, 1.18, .92)); vSnow = vec2(snowAt(iPlace, cold), sort > 8.5 ? .55 : 1.); if (sort > 8.5) vLeaf = vec3(.62, .60, .60) * (.8 + .4 * iTint.z);
-            ${depth ? '' : 'vR = (viewMatrix * vec4(side * mirror, 0.)).xyz; vU = (viewMatrix * vec4(lift, 0.)).xyz; vD = (viewMatrix * vec4(toEye, 0.)).xyz;'}`)
+            float autumn = sheds ? smoothstep(.25, .75, season.y + own * .3 - .15) : 0.; vec3 fall = mix(vec3(1.9, 1.05, .35), vec3(2.6, .72, .28), fract(own * 7.3)); vLeaf = mix(vec3(1.), fall, autumn) * (clump ? .84 + .32 * iTint.z : .74 + .52 * iTint.z) * mix(vec3(1.), vec3(1.75, 1.38, .72), iTint.w);
+            vLeaf *= sort == 3. || sort == 4. ? vec3(1., .92, .8) : sort == 7. || sort == 13. ? mix(vec3(1.05, 1.12, .82), vec3(1.45, 1.12, .66), own) : sort == 8. || sort == 15. ? mix(vec3(.66, .88, .50), vec3(1.2, 1.1, .8), min(iTint.w * 2.2, 1.)) : sort == 0. || sort == 10. ? vec3(1.45, 1.15, .95) : vec3(1.22, 1.08, .86);
+            vSnow = vec2(snowAt(iPlace, cold), bare ? .4 : 1.); if (bare) vLeaf = vec3(1.02, .95, .80) * (.86 + .3 * iTint.z);
+            ${depth ? '' : 'vLow = dot(iPlace, uSun); vR = (viewMatrix * vec4(side * mirror, 0.)).xyz; vU = (viewMatrix * vec4(lift, 0.)).xyz; vD = (viewMatrix * vec4(toEye, 0.)).xyz;'}`)
             .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#if defined( USE_SHADOWMAP ) || defined ( USE_ENVMAP ) || defined ( DISTANCE )\nworldPosition.xyz += uKey * iSize * tall * .8;\n#endif');
         const take = `vec4 leaf = texture2D(uTrees, vFrames.xy); ${blend ? 'if (vBlend.x > .003) leaf = mix(leaf, texture2D(uTrees, vFrames.zw), vBlend.x);' : ''}`;
         s.fragmentShader = s.fragmentShader.replace('#include <common>', () => `#include <common>
-            uniform sampler2D uTrees, uTreeWay; varying vec4 vFrames; varying vec3 vBlend, vLeaf; varying vec2 vSnow; ${depth ? '' : `varying vec3 vR, vU, vD; ${LIGHTS}`}`);
+            uniform sampler2D uTrees, uTreeWay; varying vec4 vFrames; varying vec3 vBlend, vLeaf; varying vec2 vSnow; ${depth ? '' : `varying vec3 vR, vU, vD; varying float vLow; ${LIGHTS}`}`);
         if (depth) s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', () => `${take} if (leaf.a < .4) discard;`);
         else s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', () => `${take}
             float sharp = max(fwidth(leaf.a), .08); leaf.a = clamp((leaf.a - .38) / sharp + .5, 0., 1.); ${quality > 1 ? 'if (leaf.a < .02) discard;' : 'if (leaf.a < .5) discard;'} diffuseColor.a = leaf.a;
             vec3 way = texture2D(uTreeWay, vFrames.xy).xyz; ${blend ? 'if (vBlend.x > .003) way = mix(way, texture2D(uTreeWay, vFrames.zw).xyz, vBlend.x);' : ''} float open = way.z; vec2 xy = way.xy * 2. - 1.; vec3 up = normalize(vU * .7 + vD * .3);
-            vec3 leafN = normalize(vR * xy.x + vU * xy.y + vD * sqrt(max(1. - dot(xy, xy), .04))); diffuseColor.rgb = leaf.rgb * vLeaf * mix(.42, 1.12, smoothstep(.15, .95, open));
+            vec3 leafN = normalize(vR * xy.x + vU * xy.y + vD * sqrt(max(1. - dot(xy, xy), .04))); diffuseColor.rgb = leaf.rgb * vLeaf * mix(${quality > 0 ? '.30, 1.2' : '.18, .9'}, smoothstep(.15, .95, open));
             float white = vSnow.x * smoothstep(.33, .92, dot(leafN, vU) * .75 + open * .5) * vSnow.y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .75, .82), white * .9);`)
-            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 keyV = (viewMatrix * vec4(uKey, 0.)).xyz; normal = normalize(leafN + vU * .22 + keyV * .38);');
+            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat low = 1. - smoothstep(.10, .55, vLow); reflectedLight.indirectDiffuse *= 1.55 + 1.5 * low; reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * .05 * smoothstep(-.12, .12, vLow) * (.4 + low);')
+            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 keyV = (viewMatrix * vec4(uKey, 0.)).xyz; normal = normalize(leafN + vU * .22 + keyV * .22);');
     };
     bendMaterial(m, { place: 'instance' }); if (!m.userData.shadow.side) m.userData.shadow.side = THREE.DoubleSide; m.userData.free = () => { map.dispose(); way.dispose(); }; return m;
 }
@@ -154,7 +157,7 @@ export function groundPaint(map, light, cold) {
             .replace('#include <map_fragment>', () => `#include <map_fragment>
             vec2 lampAt = texture2D(uLamps, vMapUv).rg; float grit = noise2(vTile * 90.) * .5 + noise2(vTile * 37.) * .5; diffuseColor.rgb *= .82 + .36 * grit; diffuseColor.a = smoothstep(.02, .8, lampAt.y + (grit - .5) * .5 * lampAt.y * (1. - lampAt.y) * 4.); { float afar = smoothstep(.015, .11, fwidth(vTile.x)); diffuseColor.rgb *= mix(vec3(1.), vec3(.66, .72, .60), afar); diffuseColor.a *= mix(1., smoothstep(.1, 1., lampAt.y) * .85, afar); }
             float dark = 1. - smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.33))); float white = vWhen.y * smoothstep(.15, .6, grit + .35) * (1. - dark * .75); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .74, .80), white * .85);`)
-            .replace('#include <emissivemap_fragment>', 'float lamps = lampAt.x; totalEmissiveRadiance += (mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, .45) * 2.8 + .035) * mix(vec3(1., .50, .17), vec3(1., .74, .46), lamps) * pow(lamps, 1.5) * vWhen.x * 3.;');
+            .replace('#include <emissivemap_fragment>', 'float lamps = lampAt.x; totalEmissiveRadiance += (mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, .45) * 2.8 + .035) * mix(vec3(1., .50, .17), vec3(1., .74, .46), lamps) * pow(lamps, 1.5) * vWhen.x * (3. + 4. * smoothstep(.02, .12, fwidth(vTile.x)));');
     };
     m.userData.setLight = t => { lamps.value = t; }; return bendMaterial(m, { place: 'vertex' });
 }

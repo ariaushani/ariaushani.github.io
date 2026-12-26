@@ -8,6 +8,6 @@ try {
     for (const f of ['army.js', 'paint.js']) if (process.env[f.slice(0, -3).toUpperCase()]) await p.route('**/play/earth/' + f, async r => { let t = await readFile('/home/user/ariaushani.github.io/play/earth/' + f, 'utf8'); for (const s of process.env[f.slice(0, -3).toUpperCase()].split('@@')) { const [a, c] = s.split('=>>'); if (!t.includes(a)) console.log('NOT FOUND', a); t = t.replace(a, c); } await r.fulfill({ body: t, contentType: 'text/javascript' }); });
     await p.goto('http://127.0.0.1:8765/__army/stage.html?q=2&w=960&h=600&sub=0'); await p.waitForFunction('window.done', null, { timeout: 240000 });
     for (let i = 0; i < shots.length; i += 2) {
-        await p.evaluate(o => S.scenes.sites(o), JSON.parse(shots[i + 1])); console.log(shots[i], JSON.stringify(await p.evaluate(() => { S.run(.3); S.render(); return S.heights; }))); await p.screenshot({ path: `${here}/real/g_${shots[i]}.jpg`, type: 'jpeg', quality: 88, timeout: 120000 });
+        await p.evaluate(o => S.scenes.sites(o), JSON.parse(shots[i + 1])); console.log(shots[i], JSON.stringify(await p.evaluate(async () => { S.run(.3); S.render(); await S.paint(); S.run(.1); S.render(); await S.paint(); S.render(); return S.heights; }))); await p.screenshot({ path: `${here}/real/g_${shots[i]}.jpg`, type: 'jpeg', quality: 88, timeout: 120000 });
     }
 } finally { await b.close(); }

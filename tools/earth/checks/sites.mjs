@@ -1,0 +1,3 @@
+// Where a country's buildings stand, for pictures: node sites.mjs CODE
+const D = process.env.ROOT + '/play/earth', sim = await import(D + '/sim.js'), w = await import(D + '/world.js'), world = await w.loadWorld(), me = world.nations.findIndex(n => n.code === 'USA');
+const s = sim.newGame({ world, me, level: 'fair', seed: 7, start: 'today' }), seen = {}; for (const b of s.buildings) (seen[b.type] ||= []).push([Math.asin(b.y) * 57.29578, Math.atan2(-b.z, b.x) * 57.29578, world.nations[b.p].code]); for (const k in seen) console.log(k, seen[k].length, seen[k].slice(0, 6).map(([a, b, c]) => a.toFixed(2) + ',' + b.toFixed(2) + ' ' + c).join(' | '));

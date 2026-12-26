@@ -8,7 +8,7 @@ import * as THREE from './lib/three.js';
 import { BEND_GLSL } from './globe.js';
 
 const v3 = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), rgb = (r, g, b) => ({ value: new THREE.Color(r, g, b) });
-const clear = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); clear.needsUpdate = true;
+export const clear = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); clear.needsUpdate = true;
 
 export const shared = {
     uFocus: v3(1, 0, 0), uCurve: { value: 1 },
@@ -26,7 +26,7 @@ export const withShared = uniforms => ({ ...shared, ...uniforms });
 // The air. Its colour and thickness are worked out from the length of air a look goes through, so the ground from orbit, a tank at your feet and the edge
 // of the planet all agree. AIR is how thick it is in tiles: a little more than life, or it would be a hair's breadth from space.
 // By moonlight the eye sees little colour, and what it sees is blue. Only near the ground: from space night is simply dark.
-const NIGHT = `vec3 nightEye(vec3 c) { float l = dot(c, vec3(.25, .6, .15)); return mix(c, l * vec3(.62, .86, 1.45), .72 * uNight * uNear * (1. - smoothstep(.25, 1.2, l))); }
+const NIGHT = `vec3 nightEye(vec3 c) { float l = dot(c, vec3(.25, .6, .15)); return mix(c, l * vec3(.62, .86, 1.45), .72 * uNight * min(uNear * 2., 1.) * (1. - smoothstep(.25, 1.2, l))); }
 `;
 export const AIR_GLSL = /* glsl */`
 uniform vec3 uSun, uKey, uSunColor, uSky, uGround, uHaze, uEye; uniform float uHazeAt, uTime, uDay, uNear, uNight; uniform vec4 uCloudAt, uMoon; uniform sampler2D uClouds;

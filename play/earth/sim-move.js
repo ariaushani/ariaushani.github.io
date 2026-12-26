@@ -27,6 +27,8 @@ export function seekWays(state) {
 }
 // Where on the road to get on it: the first place that is not behind.
 function join(u, way) { let k = 0; while (k < way.length - 2 && k < 4 && gap2(u, pt(way[k + 1])) < gap2(u, pt(way[k])) + chord(1)) k++; return k; }
+// The first way asked for makes nav.js work out its tables, which takes a moment: better while the game loads.
+export const warm = world => { const c = world.cities[world.nations[0].cities[0]]; route(world, 'land', c, c); };
 const pt = p => ({ x: p[0], y: p[1], z: p[2] }), limit = { most: MOST }; let tried = 0;
 // Null when nobody can get there, or not within CLOSE tiles. Finding that out can take a search of half the world, so it is remembered for a month.
 const CLOSE = 3, MONTH = 30 * TICK;

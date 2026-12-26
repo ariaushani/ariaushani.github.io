@@ -25,27 +25,28 @@ export async function loadWorld() {
     return world;
 }
 
-// The questions about a place. `p` is a unit vector.
-export function ground(world, coast, lakes, high, land) {
+// The questions about a place. `p` is a unit vector. The Earth's coast and lakes come with two pixels in a byte; those of an invented planet (planets.js) are `whole` bytes, 4096 wide, 17 times as much.
+export function ground(world, coast, lakes, high, land, whole = false) {
     // One of the pictures at (u, v), both from 0 to 1, straight between the four nearest pixels.
-    const four = (pic, w, h, u, v) => {
-        let x = u * w - .5, y = v * h - .5; y = y < 0 ? 0 : y > h - 1.001 ? h - 1.001 : y;
-        const i = floor(x), j = floor(y), a = x - i, b = y - j, l = i & w - 1, r = i + 1 & w - 1, t = j * w, d = t + w;
-        const at = k => k & 1 ? pic[k >> 1] & 15 : pic[k >> 1] >> 4;
-        const up = at(t + l), dn = at(d + l); return (up + (at(t + r) - up) * a) * (1 - b) + (dn + (at(d + r) - dn) * a) * b;
-    };
+    const reader = (pic, w, h) => {
+        const at = whole ? k => pic[k] / 17 : k => k & 1 ? pic[k >> 1] & 15 : pic[k >> 1] >> 4;
+        return (u, v) => {
+            let x = u * w - .5, y = v * h - .5; y = y < 0 ? 0 : y > h - 1.001 ? h - 1.001 : y;
+            const i = floor(x), j = floor(y), a = x - i, b = y - j, l = i & w - 1, r = i + 1 & w - 1, t = j * w, d = t + w, up = at(t + l), dn = at(d + l); return (up + (at(t + r) - up) * a) * (1 - b) + (dn + (at(d + r) - dn) * a) * b;
+        };
+    }, onLand = whole ? reader(coast, W, H) : reader(coast, CW, CH), inLake = reader(lakes, W, H);
     const U = p => atan2(-p[2], p[0]) / TAU + .5, V = p => .5 - asin(p[1] > 1 ? 1 : p[1] < -1 ? -1 : p[1]) / PI;
     const cubic = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
     const row = [0, 0, 0, 0];
     // 0 far out at sea, 7.5 on the shore, 15 inland.
-    world.coastAt = p => four(coast, CW, CH, U(p), V(p));
-    world.wet = p => four(coast, CW, CH, U(p), V(p)) < 7.5;
-    world.dry = p => { const u = U(p), v = V(p); return four(coast, CW, CH, u, v) >= 7.5 && four(lakes, W, H, u, v) < 7.5; };
+    world.coastAt = p => onLand(U(p), V(p));
+    world.wet = p => onLand(U(p), V(p)) < 7.5;
+    world.dry = p => { const u = U(p), v = V(p); return onLand(u, v) >= 7.5 && inLake(u, v) < 7.5; };
     world.rise = m => m / UP;
     world.height = p => {
         const u = U(p), v = V(p), x = u * W - .5, y = min(H - 1.001, max(0, v * H - .5)), i = floor(x), j = floor(y), a = x - i, b = y - j;
         for (let k = 0; k < 4; k++) { const t = min(H - 1, max(0, j + k - 1)) * W; row[k] = cubic(high[t + (i - 1 & W - 1)], high[t + (i & W - 1)], high[t + (i + 1 & W - 1)], high[t + (i + 2 & W - 1)], a); }
-        const h = cubic(row[0], row[1], row[2], row[3], b), c = (four(coast, CW, CH, u, v) - 7.5) / 7.5;
+        const h = cubic(row[0], row[1], row[2], row[3], b), c = (onLand(u, v) - 7.5) / 7.5;
         return c >= 0 ? max(h, c * 6) : min(h, c * 6);
     };
     // The region is spread a little over the sea in the picture; ask for the ground first.
@@ -63,7 +64,7 @@ export function ground(world, coast, lakes, high, land) {
         }
         return on ? 12 : -12;
     };
-    world.pictures = { coast, lakes, high, land };
+    if (!whole) world.pictures = { coast, lakes, high, land };
 }
 
 function unpackNav(world, b) {
@@ -80,7 +81,7 @@ function unpackNav(world, b) {
 }
 // How hard sea ice makes it for ships: 25 for each time as slow again, 140 along Siberia, up to 250 at the pole and between the Canadian islands. The edge of it lies further north where warm water comes in (longitude, latitude).
 const EDGE = [[-180, 70.5], [-160, 71], [-140, 70], [-122, 68], [-85, 67.5], [-62, 70.5], [-45, 73], [-20, 74], [-5, 77.5], [40, 77], [58, 73], [72, 70.5], [180, 70.5]];
-function frozen(p) {
+export function frozen(p) {
     const lat = latOf(p), lon = lonOf(p); if (lat < 0) return clamp((-lat - 64) / 4, 0, 1) * 150;
     let k = 1; while (EDGE[k][0] < lon) k++; const [a, b] = [EDGE[k - 1], EDGE[k]], t = clamp((lat - a[1] - (b[1] - a[1]) * (lon - a[0]) / (b[0] - a[0])) / 2.5, 0, 1);
     return t * (140 + 110 * (lon > -126 && lon < -72 ? 1 : clamp((lat - 79) / 4, 0, 1)));

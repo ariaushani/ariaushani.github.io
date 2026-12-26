@@ -1,5 +1,5 @@
 // Fighting: whom to go for, shots and missiles on their way, what stops them, and what happens when something falls.
-import { BUILDINGS, DODGE, GROUND, MISSILES, NUKE, RANKS, SHOTS, SUPPLY, TICK, UNITS, WEARY } from './data.js';
+import { BUILDINGS, CITY, DODGE, GROUND, MISSILES, NUKE, RANKS, SHOTS, SUPPLY, TICK, UNITS, WEARY } from './data.js';
 import { chord, far, gap2, toward, walk } from './globe.js';
 import { flies, isUnit, rankUp, stats } from './sim-rules.js';
 import { SOILS, WAR, armedNear, buildingsNear, cellOf, chance, changed, citiesNear, find, friends, live, report, seen, softness, tell, unitsNear } from './sim-world.js';
@@ -83,11 +83,15 @@ function land(state, s, foe) {
     const miss = isUnit(foe) && foe.up && chance(state) < DODGE; strike(!miss, foe.id); if (!miss) harm(state, foe, bite(def, foe) * s.k, s);
 }
 
-// Damage, and what it teaches whoever did it.
+// Damage, and what it teaches whoever did it. Soldiers in a city, a forest or the hills take less of it, and let vehicles come close before they fire.
+const cover = (state, L, u) => {
+    if (UNITS[u.line].class !== 'soft' || u.afloat) return 1; const cell = cellOf(L, u), r = L.nav.region[cell] - 1;
+    return GROUND[r >= 0 && gap2(state.cities[r], u) < chord(CITY.ring) ? 'city' : SOILS[L.nav.ground[cell]]].cover;
+};
 export function harm(state, o, v, s) {
-    if (o.hp <= 0 || !(v > 0)) return; const L = live(state); v *= .85 + .3 * chance(state);
-    if (isUnit(o)) { v *= softness(o); if (UNITS[o.line].class === 'soft' && !o.afloat) v *= GROUND[SOILS[L.nav.ground[cellOf(L, o)]]].cover; } else if (o.done < 1) v *= 1.5;
-    const by = L.byId.get(s.by), did = min(v, o.hp); o.hp -= v; o.hurtAt = state.t; o.hurtBy = s.by;
+    if (o.hp <= 0 || !(v > 0)) return; const L = live(state), by = L.byId.get(s.by); v *= .85 + .3 * chance(state);
+    if (isUnit(o)) { v *= softness(o) * cover(state, L, o); if (UNITS[o.line].class === 'armour' && by && isUnit(by)) v /= min(1, cover(state, L, by)); } else if (o.done < 1) v *= 1.5;
+    const did = min(v, o.hp); o.hp -= v; o.hurtAt = state.t; o.hurtBy = s.by;
     if (by && isUnit(by) && by.hp > 0 && o.p !== by.p) { by.xp += did; while (by.rank < RANKS.length - 1 && by.xp >= RANKS[by.rank + 1]) by.rank++; }
     if (!isUnit(o) && o.city >= 0) state.cities[o.city].hurtAt = state.t;
     tell(state, 'hurt', o, { id: o.id, p: o.p, by: s.p, from: s.by, hp: max(0, o.hp) }); if (o.hp <= 0) kill(state, o, s.by, s.p);

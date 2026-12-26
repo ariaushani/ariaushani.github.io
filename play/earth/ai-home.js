@@ -6,12 +6,12 @@ import { price, room as shipping, upkeep } from './sim-money.js';
 import { closed, lacks } from './sim-rules.js';
 import { cellOf, live, siteOwner, soilAt } from './sim-world.js';
 import { clamp, crowd, days, far, most, random, total, xyz } from './ai-view.js';
-import { cityWorth, forceOf, nukesOf, threatTo } from './talk.js';
+import { forceOf, nukesOf } from './talk.js';
 import { recruit } from './ai-army.js';
 
-const { abs, ceil, floor, max, min, sqrt, round } = Math;
+const { abs, max, min, round, sqrt } = Math;
 const PLANTS = ['nuclear', 'gasplant', 'coalplant', 'solar', 'wind'];
-const FULL = { units: 1150, buildings: 1400 };      // beyond this the computers' countries only replace what they must, so that there is room for you
+const FULL = { units: 950, buildings: 1400 };      // beyond this the computers' countries only replace what they must, so that there is room for you
 const roof = W => max(W.major ? 13 + W.rich * 36 : 2.5 + W.rich * 14, W.mind.first ||= W.builds.length + (W.major ? 3 : 0)) + (W.war ? 3 : 0);      // buildings a country of this size looks after
 const ORDER = ['food', 'fuel', 'gas', 'coal', 'uranium', 'oil', 'iron', 'rare', 'steel', 'chips'];        // what is bought first when money is short
 
@@ -123,7 +123,7 @@ function attempt(W, type, at) { const r = canPlace(W.state, W.p, type, { x: at.x
 export function spend(W) {
     const { n, mind, kind, rich, state, p, units } = W, gross = max(.02, n.made?.money || 0), keep = upkeep(state, p), force = crowd(W.units), foe = mind.fear >= 0 ? forceOf(state, mind.fear) : 0;
     // How big an army: what the country can pay for, more when it is afraid or at war.
-    const heads = ((W.major ? 5 + min(2.4, rich) * 20 : 1.6 + rich * 14) + (W.world.nations[p].arms || 0) * (W.major ? .12 : .03)) * (state.units.length > FULL.units ? .7 : 1), share = clamp((.42 + mind.scare / 260 + (W.war ? .15 : 0) + (mind.plan ? .1 : 0)) * kind.arms, .3, .8), room = gross * share - keep, wanted = W.war || mind.plan || force < foe * .9 || keep < gross * share * .8;
+    const heads = ((W.major ? 4 + min(2.4, rich) * 17 : 1.4 + rich * 11) + (W.world.nations[p].arms || 0) * (W.major ? .11 : .025)) * (state.units.length > FULL.units ? .7 : 1), share = clamp((.42 + mind.scare / 260 + (W.war ? .15 : 0) + (mind.plan ? .1 : 0)) * kind.arms, .3, .8), room = gross * share - keep, wanted = W.war || mind.plan || force < foe * .9 || keep < gross * share * .8;
     const arms = room > 0 && wanted && W.units.length + 1 <= heads * (W.war ? 1.2 + min(.8, mind.scare / 60) : mind.plan ? 1.25 : 1) ? share + .12 : 0; mind.spent[0] *= .985; mind.spent[1] *= .985;
     // An army nobody can pay goes home.
     if (n.stock.money < .05 && n.short?.money && !W.war && keep > gross * .4 && units.length > 2) { const u = most(units.filter(v => !v.task && !v.boards), v => UNITS[v.line].keep - (UNITS[v.line].takes >= 1 ? .004 : 0)); if (u) W.do({ do: 'disband', ids: [u.id] }); return; }

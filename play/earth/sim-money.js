@@ -101,7 +101,7 @@ export function reckon(state, p, book = null, mark = false) {
 
     // Money: taxes and treaties in, forces and orders out, and what the market gives or takes.
     come('money', tax * rate.money, 'Taxes'); const w = n.worth || tax; let s = 0; for (const q of L.partners[p]) s += min(1, (state.nations[q].worth || 0) / max(.001, w)); const deals = tax * TRADE.pact * s / (s + TRADE.half); come('money', deals, 'Trade agreements');
-    go('money', upkeep(state, p), 'Upkeep of your forces'); let care = 0; for (const b of list) if (b.done >= 1) care += BUILDINGS[b.type].cost.money; go('money', care * LIFE.running, 'Running your buildings');
+    go('money', upkeep(state, p), 'Upkeep of your forces'); let care = 0; for (const b of list) if (b.done >= 1) care += BUILDINGS[b.type].cost.money; go('money', care * LIFE.running, 'Running your buildings'); go('money', max(0, n.stock.money - tax * LIFE.hoard[0]) * LIFE.hoard[1], 'Public services');
     const wish = TRADED.filter(r => n.trade[r]), most2 = room(state, p); let total = 0; const bought = {}; for (const r of wish) total += Math.abs(n.trade[r]); const fit = total > most2 ? most2 / total : 1;
     for (const r of wish) if (n.trade[r] < 0) { const v = min(-n.trade[r] * fit, max(0, left[r] + made[r] - (n.made[r] || 0))); if (v > .001) { go(r, v, 'Sold on the market'); come('money', v * price(state, r, p).sell, 'Sold on the market'); bought[r] = -v; } }
     let bill = 0; for (const r of wish) if (n.trade[r] > 0) bill += n.trade[r] * fit * price(state, r, p).buy;
