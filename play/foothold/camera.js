@@ -67,7 +67,7 @@ export function createCamera(size) {
         // Which way you face, and from how far off you listen.
         get ear() { return { x: cam.x, z: cam.z, yaw: cam.mode === 'eyes' ? cam.yaw : wrap(cam.yaw + Math.PI), far: cam.mode === 'eyes' ? 0 : cam.dist }; },
 
-        world(to, x = to / 2, z = to / 2) { cam.size = to; at.x = x; at.z = z; dist.v = distTo = Math.log(26); dist.d = 0; yaw.v = yawTo = yaw.d = 0; swoop = unit = held = null; cam.mode = 'sky'; cam.hidden = cam.fade = 0; cam.look(x, z, true); },
+        world(to, x = to / 2, z = to / 2) { cam.size = to; at.x = x; at.z = z; dist.v = distTo = Math.log(cam.dist = 26); dist.d = 0; yaw.v = yawTo = yaw.d = 0; swoop = unit = held = null; cam.mode = 'sky'; cam.hidden = cam.fade = 0; cam.look(x, z, true); },
         resize(width, height) { w = Math.max(1, width); h = Math.max(1, height); cam.aspect = w / h; },
         look(x, z, now) {
             const [x0, z0, x1, z1] = bounds();

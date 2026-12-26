@@ -228,5 +228,6 @@ export function sweep(state) {
     for (const b of state.buildings) { if (gone(b.target)) b.target = 0; if (gone(b.hurtBy)) b.hurtBy = 0; if (b.rally && gone(b.rally.id)) b.rally.id = 0; }
     for (const s of state.shots) { if (gone(s.target)) s.target = 0; if (gone(s.by)) s.by = 0; }
     recount(state);
+    sortUnits(state, L);                       // the grid holds places in the list, and an order may ask it before the next step
 }
 export const inside = (state, u) => !flies(u) && live(state).block[tileAt(state, u.x, u.z)] === 1;
