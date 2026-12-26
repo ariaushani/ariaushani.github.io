@@ -205,7 +205,7 @@ export function createPixels(canvas, { quality = 2 } = {}) {
     function judge(gap) {
         sum += gap; if (++seen < 60 && sum < 2000) return; const mean = sum / seen, slow = coarse ? 37 : 25; seen = sum = 0;
         bad = mean > slow ? bad + 1 : 0; if (bad === 1) return;
-        if (bad) { calm = bad = 0; if (quality > 0) { falls++; if (!fell) fell = mean; px.setQuality(quality - 1); } else if (mean > fell * .92 && fell < 40) { px.auto = false; px.setQuality(1); } } else if (mean < 19) { if (++calm > 30 && quality < 2 && falls < 2) { calm = 0; px.setQuality(quality + 1); } } else calm = 0;
+        if (bad) { calm = bad = 0; if (quality > 0) { falls++; if (!fell) fell = mean; px.setQuality(quality - 1); } else if (fell && mean > fell * .92 && fell < 40) { px.auto = false; px.setQuality(1); } } else if (mean < 19) { if (++calm > 30 && quality < 2 && falls < 2) { calm = 0; px.setQuality(quality + 1); } } else calm = 0;
     }
     return px;
 }
