@@ -29,6 +29,13 @@ export function attachInput(app) {
 
     const TABS = { t: 'town', b: 'build', r: 'research', w: 'world', g: 'story' }, held = new Set(); let walking = 0, was = 0;
     const walk = now => { if (!held.size || !live()) { walking = 0; return; } const dt = Math.min(.05, (now - was) / 1000); was = now; const k = 620 * dt; app.view?.pan?.(((held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0)) * k, ((held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0)) * k); walking = requestAnimationFrame(walk); };
+    // The Back button of a phone closes what is open. Only when nothing is open, and pressed twice, does it leave the game.
+    let sure = 0; const guard = () => { if (history.state?.fire !== 1) history.pushState({ fire: 1 }, ''); };
+    addEventListener('pointerdown', () => { if (app.playing) guard(); }, { passive: true });
+    addEventListener('popstate', () => {
+        if (!app.playing) return; const box = document.querySelector('dialog[open]'); if (box) { guard(); box.dispatchEvent(new Event('cancel', { cancelable: true })); return; } if (placer()?.on) { guard(); placer().stop(); return; } if (app.shell.panel) { guard(); app.shell.stepBack(); return; }
+        if (performance.now() - sure < 3500) { app.keep(); history.back(); return; } sure = performance.now(); app.tell('Your game is kept. Go back once more to leave.', { icon: 'warn' }); setTimeout(() => { if (app.playing) guard(); }, 3500);
+    });
     addEventListener('keydown', e => {
         if (!live() || e.ctrlKey || e.metaKey || e.altKey) return; const at = document.activeElement, field = at?.matches('input:not([type=checkbox]):not([type=radio]), select, textarea'), press = at?.matches('button, a, input, summary, [role=button]'), k = e.key; if (k === 'Tab') byKey = true; if (field && k !== 'Escape') return;
         if (k === 'Escape') { e.preventDefault(); if (placer()?.on) placer().stop(); else if (app.shell.panel) app.shell.stepBack(); return; }

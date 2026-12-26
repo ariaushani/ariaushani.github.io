@@ -69,7 +69,7 @@ export const chapters = [
         { id: 'kiln1', text: 'Learn Mud brick, and build a kiln', why: 'Bricks are what this age is built of. The kiln works best close to the clay bank.', is: (s, q) => [q.count('kiln'), 1], show: { build: 'kiln' } },
         { id: 'granary1', text: 'Learn Granaries, and build one', why: 'The harvest will not fit in your pits.', is: (s, q) => [q.count('granary'), 1], show: { build: 'granary' } },
         { id: 'court1', text: 'Turn the campfire into an assembly court', why: 'A campfire can only bring 30 people together; a court brings 60. It also gives more ideas, and the first taxes.', is: (s, q) => [q.count('court'), 1], show: { upgrade: 'court' } }
-    ], pay: [{ good: 'bricks', add: 20 }], done: 'The harvest filled the granary to the roof.' },
+    ], pay: [{ good: 'bricks', add: 20 }], done: 'The granary had a door, the door had a guard, and the guard had bread.' },
     { id: 'copper', name: 'Red metal', text: 'There is something green in the rock behind the town.', goals: [
         { id: 'houses3', text: 'Have 3 mud-brick houses', why: 'Room for 6 each. You can turn tents into houses.', is: (s, q) => [q.count('mudhouse'), 3], show: { build: 'mudhouse' } },
         { id: 'mine1', text: 'Learn Copper, and build a mine on the green rock', why: 'Tools, weapons, carts: they all begin here.', is: (s, q) => [q.count('coppermine'), 1], show: { build: 'coppermine' } },

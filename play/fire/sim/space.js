@@ -43,7 +43,7 @@ export function readyMade(s, id, extra = 0) {
     if (!out) { const d = list.find(d => d.extras.every(x => O.has(x))); if (d) out = { ...like(d), extras: [...d.extras] }; } // tested with just these extras
     out ||= bestDesign(M, O, { extra }); chosen.set(key, out); return out;
 }
-const ROCKETS = { 7: 1.4, 8: 1.8 };   // how dear rockets are in each age: the great savings of these ages. The pad takes the goods in as they come, so no store is ever too small.
+const ROCKETS = { 7: 3, 8: 4 };   // how dear rockets are in each age: the great savings of these ages. The pad takes the goods in as they come, so no store is ever too small.
 // Whether a rocket gets there, flown once in the simulator and remembered.
 const tried = new Map(); export function judge(s, D, M, extra = extraNow(s, M)) { const key = JSON.stringify([M.id, D.payload, D.stages, D.extras, extra]); if (!tried.has(key)) { if (tried.size > 200) tried.clear(); tried.set(key, verdict(D, M, extra)); } return tried.get(key); }
 // A rocket of one's own counts as long as it gets there; the planets move, so one that did may not any more.
@@ -114,9 +114,10 @@ command('report', {
 });
 // The ship is there. Whoever wants to may land it by hand; after a minute the engineers do it.
 command('arrive', { can: (s, c) => { const q = space(s).ships.find(q => q.id === c.ship); return q?.there ? [] : [{ text: 'It is still on the way.', wait: q ? q.t1 - s.t : null }]; }, act: (s, c) => { const S = space(s), q = S.ships.find(q => q.id === c.ship), M = MISSIONS[q.mission]; S.ships.splice(S.ships.indexOf(q), 1); const P = { mission: q.mission, design: q.design }; if (c.how === 'crew') { const F = fly(flight(s, P, 1, q.res.craft)); return ended(s, M, q.design, { ok: F.over.ok, why: F.why, text: F.over.text }); } S.flying = { ...P, part: 1, t: s.t }; const F = flight(s, P, 1, q.res.craft); F.auto = c.how !== 'hand'; F.hand = !F.auto; launch(F); return F; } });
+export const WAITS = 600; // so long a ship stays above a new place before the engineers land it by themselves: nobody should miss the first time
 everySecond(25, s => {
     const S = s.space; if (!S) return; if (S.flying && s.t > S.flying.t + 3) { const W = S.flying, M = MISSIONS[W.mission]; S.flying = null; if (W.part) ended(s, M, W.design, { ok: true }); else { const F = fly(flight(s, W)); send(s, W, M, { ok: F.over.ok, why: F.why, text: F.over.text, craft: M.travel ? arrived(F, M) : null }); } } // the page was closed in the middle of a flight
-    for (const q of [...S.ships]) { if (s.t < q.t1) continue; if (q.kind === 'supply' || q.gone) { S.ships.splice(S.ships.indexOf(q), 1); continue; } const M = MISSIONS[q.mission]; if (q.res.ok && M.arrive) { if (!q.there) { q.there = s.t; q.t1 = s.t; news(s, { type: 'there', ship: q.id, mission: M.id, body: M.to, icon: 'space', text: `${M.name}: the ship has arrived. You can land it yourself.`, show: { tab: 'missions', mission: M.id } }); touch(s); } if (s.t - q.there < 60 && !flown(s, M.id)) continue; act(s, { do: 'arrive', ship: q.id, how: 'crew' }); continue; } S.ships.splice(S.ships.indexOf(q), 1); ended(s, M, q.design, q.res); }
+    for (const q of [...S.ships]) { if (s.t < q.t1) continue; if (q.kind === 'supply' || q.gone) { S.ships.splice(S.ships.indexOf(q), 1); continue; } const M = MISSIONS[q.mission]; if (q.res.ok && M.arrive) { if (!q.there) { q.there = s.t; q.t1 = s.t; news(s, { type: 'there', ship: q.id, mission: M.id, body: M.to, icon: 'space', text: `${M.name}: the ship has arrived. You can land it yourself.`, show: { tab: 'missions', mission: M.id } }); touch(s); } if (s.t - q.there < WAITS && !flown(s, M.id)) continue; act(s, { do: 'arrive', ship: q.id, how: 'crew' }); continue; } S.ships.splice(S.ships.indexOf(q), 1); ended(s, M, q.design, q.res); }
 });
 
 /* ---------- what stays of it ---------- */
@@ -142,7 +143,7 @@ source(s => { const S = s.space, out = []; if (S) for (const id in S.done) for (
 
 export const worlds = s => s.towns.filter(T => T.id && T.body !== 'earth'), worldOf = (s, body) => s.towns.find(T => T.id && T.body === body);
 export function found(s, body, people = 4) {
-    const W = WORLDS[body], S = space(s), T = newTown(s, { body, name: W.base[s.seed % W.base.length], site: { ...W.site }, seed: s.seed * 7 + W.far * 13 + 5, people }); T.places.push({ id: T.nextId++, kind: 'hub', x: MID - 1, z: MID - 1, turn: 0, work: 0, want: null, built: 1, fed: 1 }); touch(s); for (const [g, n] of Object.entries({ food: 160, materials: 170, alloys: 170, electronics: 80, wares: 40, fuel: 20 })) T.goods[g] = min(cap(s, T, g), n); T.byself = worlds(s).length > 1; T.since = s.t; S.worlds[body] = { bond: 70, mem: [] }; remember(s, `${T.name} was founded ${W.at}.`, 'town'); news(s, { type: 'founded', town: T.id, body }); look(s, T); return T;
+    const W = WORLDS[body], S = space(s), T = newTown(s, { body, name: W.base[s.seed % W.base.length], site: { ...W.site }, seed: s.seed * 7 + W.far * 13 + 5, people }); T.places.push({ id: T.nextId++, kind: 'hub', x: MID - 1, z: MID - 1, turn: 0, work: 0, want: null, built: 1, fed: 1 }); touch(s); for (const [g, n] of Object.entries({ food: 160, materials: 170, alloys: 170, electronics: 80, wares: 40, fuel: 20 })) T.goods[g] = min(cap(s, T, g), n); T.byself = worlds(s).length > 2; T.since = s.t; S.worlds[body] = { bond: 70, mem: [] }; remember(s, `${T.name} was founded ${W.at}.`, 'town'); news(s, { type: 'founded', town: T.id, body }); look(s, T); return T;
 }
 command('byself', { can: (s, c) => s.towns[c.town]?.id ? [] : [{ text: 'That is for towns on other worlds.' }], act: (s, c) => { s.towns[c.town].byself = c.on; } });
 // Air is like power: what gives it now, against what breathes it. { give, ask }
@@ -152,7 +153,7 @@ export const breath = (s, T) => { const a = air(s, T), w = watts(s, T), part = (
 // What a town there lacks first, and the building that helps: { why, build, feel } or null.
 export function shortOf(s, T, spare = 1) {
     const a = air(s, T), w = watts(s, T), can1 = k => BUILDS[k] && open(s, k) && fits(BUILDS[k], T), spot = on => T.places.some(p => p.kind === on && !p.hidden), pick = l => l.find(k => can1(k) && (!BUILDS[k].on || spot(BUILDS[k].on)) && (!BUILDS[k].limit || count(s, k, T) < BUILDS[k].limit)); // the first of these that can really be put up
-    if (a.give < a.ask + spare) { const more = T.places.find(p => build(p).air > 0 && build(p).slots && usable(s, p) && p.work < slots(s, p) && free(T) > 0); return { what: 'air', bad: a.give < a.ask, why: a.give < a.ask ? 'There is not enough air for everybody.' : 'There is no air for one more.', build: pick(['airfactory', 'icedrill', 'parkdome', 'growdome', 'regolithworks']), more, feel: a.give < a.ask ? 'Thin air' : 'No air to spare' }; }
+    if (a.give < a.ask + spare) { const more = T.places.find(p => build(p).air > 0 && build(p).slots && usable(s, p) && p.work < slots(s, p) && free(T) > 0); return { what: 'air', bad: a.give < a.ask, why: a.give < a.ask ? 'There is not enough air for everybody.' : 'There is no air for one more person. Another building that makes air brings more.', build: pick(['airfactory', 'icedrill', 'parkdome', 'growdome', 'regolithworks']), more, feel: a.give < a.ask ? 'Thin air' : 'No air to spare' }; }
     if (w.give < w.ask + spare * .5) return { what: 'power', bad: w.give < w.ask, why: w.give < w.ask ? 'There is not enough power for everything.' : 'There is no power for more.', build: pick(['reactor', 'solarpanels']), feel: w.give < w.ask ? 'Lights go out' : 'No power to spare' }; return null;
 }
 // Where people are given their places by themselves, somebody always looks after the air first. Nobody has to think of it.

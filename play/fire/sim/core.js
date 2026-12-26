@@ -7,7 +7,10 @@
 //   sum(s, key), list(s, key)   what helps and hinders `key`, as one number (.2 is +20%) or as a list [{ by, why }]
 //   news(s, { … })              something to tell the player, the picture and the sound; `take(s)` empties the list
 export const SEASON = 60, YEAR = 240, SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-export const season = s => s.hold ? s.hold.season : Math.floor(s.t / SEASON) % 4, year = s => Math.floor(s.t / YEAR) + 1, winter = s => season(s) === 3;
+// Between two ages many years go by: how many, on the way into each age. The clock of the rules knows nothing of them.
+const GAPS = [0, 0, 200, 400, 300, 60, 40, 12, 25];
+export const yearAt = (s, t) => { let y = Math.floor(t / YEAR) + 1; for (const a in s.story?.turned || {}) if (a > 1 && s.story.turned[a] <= t) y += GAPS[a] || 0; return y; };
+export const season = s => s.hold ? s.hold.season : Math.floor(s.t / SEASON) % 4, year = s => yearAt(s, s.t), winter = s => season(s) === 3;
 
 export const commands = {};         // name: { can(s, c) → why[], act(s, c) }
 export const command = (name, def) => { commands[name] = def; };

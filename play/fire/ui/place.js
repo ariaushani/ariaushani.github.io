@@ -1,9 +1,9 @@
 // The panels about the town itself: a place, a good, the people, their spirits, and who works where (which is also the way to play without the picture).
 import { BUILDS, GOODS, OPENS, TECHS } from '../data/index.js';
 import { SEASONS, clamp, list, span, sum } from '../sim/core.js';
-import { becomes, build, buildTime, cap, crews, eaten, feelings, free, growth, homes, most, newest, open as openKind, output, place, rates, sites, slots, spirits, storesOf, upgradeCost, usable, wants, working, yearFood, winterWood } from '../sim/town.js';
+import { becomes, build, buildTime, cap, crews, eaten, feelings, free, growth, homes, ideas, most, newest, open as openKind, output, place, rates, sites, slots, spirits, storesOf, upgradeCost, usable, wants, working, yearFood, winterWood } from '../sim/town.js';
 import { moreOf, saveFor } from '../sim/advice.js';
-import { known } from '../sim/research.js';
+import { known, ready } from '../sim/research.js';
 import { opened } from '../sim/story.js';
 import { attr, block, button, count, deed, each, fact, facts, goodIcon, icon, listed, lower, make, mark, meter, num, panel, per, picture, price, reasons, share, show, signed, soon, text, toggle, upper } from './dom.js';
 import { mood } from './shell.js';
@@ -91,6 +91,22 @@ panel('good', {
     }
 });
 
+/* ---------- ideas: where they come from, and how to have more ---------- */
+
+panel('ideas', {
+    title: 'Ideas', icon: 'idea',
+    open(box, app) {
+        const f = [fact('A season')], came = make('ul', 'reasons'), boosts = make('ul', 'reasons'), boostBox = block('What makes them more', boosts), ways = make('ul', 'list'), tree = button('btn quiet', 'Look at all ideas', () => app.go({ tab: 'research' })); box.append(make('p', '', 'People who have time to talk have ideas. Every idea they finish makes the town better at something.'), facts(...f), block('Where they come from', came), boostBox, block('Ways to get more ideas', ways), tree);
+        return { refresh(s) {
+            const I = ideas(s), T = app.town; f[0].set(signed(I.net), 'good'); reasons(came, I.parts.length ? [...I.parts].sort((a, b) => b.by - a.by) : [{ why: 'Nothing yet', by: 0 }]); show(boostBox, I.boosts.length); reasons(boosts, I.boosts, share);
+            const all = []; for (const p of T.places) { const B = build(p); if (B.ideas && usable(s, p) && slots(s, p) > p.work) all.push({ text: `${B.name}: room for ${slots(s, p) - p.work} more`, says: `${per(B.ideas)} for each`, show: { place: p.id }, v: 9 }); }
+            for (const B of Object.values(BUILDS)) if ((B.ideas || B.ideasGiven) && openKind(s, B.id) && newest(s, B.id) === B.id && !(B.unique && T.places.some(p => p.kind === B.id))) all.push({ text: `Build: ${lower(B.name)}`, says: B.ideas ? `${per(B.ideas)} for each who works there` : per(B.ideasGiven), show: { build: B.id }, v: 5 });
+            for (const X of Object.values(TECHS)) if (X.age <= s.age && !known(s, X.id) && !(X.not && known(s, X.not))) { const by = (X.does || []).reduce((n, [k, v]) => n + (k === 'ideas' ? v : 0), 0), opens = (X.opens || []).map(o => BUILDS[o]).find(B => B?.ideas || B?.ideasGiven); if (by > 0 || opens) all.push({ text: `Learn: ${X.name}`, says: by > 0 ? `${share(by)} ideas` : `Opens: ${lower(opens.name)}`, show: { tech: X.id }, v: ready(s, X.id) ? 7 : 1 }); }
+            each(ways, all.sort((a, b) => b.v - a.v).slice(0, 8), w => JSON.stringify(w.show), w => { const b = make('b', '', w.text), m = make('small', '', w.says); return { b, m, el: make('li', '', button('item', [w.show.build ? picture(w.show.build, 40) : icon(w.show.tech ? 'idea' : 'people'), make('span', 'words', b, m), make('span', 'go', icon('back'))], () => app.go(w.show))) }; }, (row, w) => { text(row.b, w.text); text(row.m, w.says); });
+        } };
+    }
+});
+
 /* ---------- people, and how they feel ---------- */
 
 panel('people', {
@@ -126,7 +142,7 @@ panel('town', {
             const T = app.town, spare = free(T), all = sites(T), many = crews(s); text(p1, `${T.people}, room for ${homes(s, T)}`); text(p2, `${T.spirits}, ${mood(T.spirits)}`); f[2].set(`${Math.min(all.length, many)} of ${count(many, 'crew')} busy`); text(idle, spare ? s.age > 2 ? `${count(spare, 'person has', 'people have')} no place to work. They help the builders, and think.` : `${count(spare, 'person has', 'people have')} nothing to do.` : 'Everyone has something to do.'); show(st.el, s.age > 1 || opened(s).has('steward')); st.set(T.steward);
             show(A, all.length); each(works, all, p => p.id, p => { const m = meter('Building'), b = make('b'), t = make('small'); return { el: make('li', '', button('item', [picture(p.next?.kind || p.kind, 40), make('span', 'words', b, t, m.el), make('span', 'go', icon('back'))], () => app.go({ place: p.id }))), m, b, t }; }, (row, p, i) => { const kind = p.next ? p.next.kind : p.kind, k = p.next ? p.next.done : p.built; text(row.b, BUILDS[kind].name); text(row.t, i < many ? `Ready ${soon((1 - k) * buildTime(s, kind))}` : 'Waiting for builders'); row.m.set(k); });
             const by = new Map(); for (const p of T.places) { if (p.hidden || !working(p)) continue; if (!by.has(p.kind)) by.set(p.kind, []); by.get(p.kind).push(p); } const kinds = [...by].filter(([k, ps]) => !BUILDS[k].wild || BUILDS[k].slots && ps.some(p => usable(s, p)));
-            each(jobs, kinds.filter(([, ps]) => ps.some(p => slots(s, p) && usable(s, p))), k => k[0], ([kind]) => { const b = make('b'), t = make('small'), mine = () => app.town.places.filter(p => p.kind === kind && working(p) && !p.hidden), h = hands(app, mine); return { el: make('li', 'worker', button('item', [picture(kind, 40), make('span', 'words', b, t)], () => app.go({ kind })), h.el), b, t, h }; }, (row, [kind, ps]) => { const sumUp = {}; let idea = 0; for (const p of ps) { const o = output(s, T, p); for (const g in o.makes) sumUp[g] = (sumUp[g] || 0) + o.makes[g]; idea += o.ideas; } const made = [...Object.entries(sumUp).filter(e => e[1] > .005).map(([g, v]) => `${signed(v)} ${lower(GOODS[g].name)}`), ...(idea ? [`${signed(idea)} ideas`] : [])], name = `${BUILDS[kind].name}${ps.length > 1 ? ` (${ps.length})` : ''}`; text(row.b, name); text(row.t, made.length ? `${listed(made)} a season` : BUILDS[kind].helps && ps.some(p => p.work) ? `Helps ${things(BUILDS[kind].helps.what)}` : 'Gives nothing now'); row.h.refresh(name); });
+            each(jobs, kinds.filter(([, ps]) => ps.some(p => slots(s, p) && usable(s, p))), k => k[0], ([kind]) => { const b = make('b'), t = make('small'), mine = () => app.town.places.filter(p => p.kind === kind && working(p) && !p.hidden), h = hands(app, mine); return { el: make('li', 'worker', button('item', [picture(kind, 40), make('span', 'words', b, t)], () => app.go({ kind })), h.el), b, t, h }; }, (row, [kind, ps]) => { const sumUp = {}; let idea = 0; for (const p of ps) { const o = output(s, T, p); for (const g in o.makes) sumUp[g] = (sumUp[g] || 0) + o.makes[g]; idea += o.ideas; } const made = [...Object.entries(sumUp).filter(e => e[1] > .005).map(([g, v]) => `${signed(v)} ${lower(GOODS[g].name)}`), ...(idea ? [`${signed(idea)} ideas`] : [])], name = `${BUILDS[kind].name}${ps.length > 1 ? ` (${ps.length})` : ''}`; text(row.b, name); text(row.t, made.length ? `${listed(made)} a season` : BUILDS[kind].helps && ps.some(p => p.work) ? `Helps ${things(BUILDS[kind].helps.what)}` : ps.some(p => build(p).power > 0 && p.work) ? `Makes ${num(ps.reduce((n, p) => n + (build(p).power > 0 && usable(s, p) ? build(p).power * p.work / Math.max(1, slots(s, p)) : 0), 0))} power` : ps.some(p => p.work) && !BUILDS[kind].makes && !BUILDS[kind].ideas ? lower(BUILDS[kind].says).replace(/^./, c => c.toUpperCase()).split('. ')[0].replace(/\.$/, '') : 'Gives nothing now'); row.h.refresh(name); });
             const others = kinds.filter(([, ps]) => !ps.some(p => slots(s, p) && usable(s, p))); show(B2, others.length); each(rest, others, k => k[0], ([kind]) => { const b = make('b'), t = make('small'); return { el: make('li', '', button('item', [picture(kind, 40), make('span', 'words', b, t), make('span', 'go', icon('back'))], () => app.go({ kind }))), b, t }; }, (row, [kind, ps]) => { text(row.b, `${BUILDS[kind].name}${ps.length > 1 ? ` (${ps.length})` : ''}`); const to = newest(s, kind); text(row.t, to !== kind ? `Can become: ${lower(BUILDS[to].name)}` : doing(s, kind)[0]?.[1] || ''); });
         } };
     }

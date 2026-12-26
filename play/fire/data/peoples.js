@@ -110,7 +110,7 @@ export const events = {
             { label: 'Show him everything', does: (s, d) => [{ call: 'teach', who: d.id, idea: d.tech }, { trust: d.id, by: 12, why: 'Ideas you shared' }], lean: { trade: 1 }, then: 'He goes home with a full notebook and burned fingers.' },
             { label: 'A secret for a secret', does: (s, d) => [{ call: 'teach', who: d.id, idea: d.tech }, { trust: d.id, by: 4, why: 'Ideas you shared' }, { ideas: d.n }], lean: { reason: 1 } },
             { label: 'Send him home', does: (s, d) => [{ trust: d.id, by: -5, why: 'You kept a secret' }], lean: { might: 1 }, then: 'He keeps the drawings.' } ] },
-    pe_feast: { icon: 'star', title: 'You are invited', fit: (s, p) => p.opinion > 0 ? .9 + p.character.spirit * .2 : 0, make: (s, p, L) => ({ n: L.n(10) }),
+    pe_feast: { icon: 'star', title: 'You are invited', fit: (s, p) => s.age < 7 && p.opinion > 0 ? .9 + p.character.spirit * .2 : 0, make: (s, p, L) => ({ n: L.n(10) }),
         text: (s, d) => `${The(d)} hold a great feast, and there is a place for you between ${d.ruler} and a very large fish.`, picks: [
             { label: 'Bring a full cart', does: (s, d) => [{ good: 'food', add: -d.n }, { key: 'spirits', by: 5, for: 360, why: 'The great feast' }, { trust: d.id, by: 9, why: 'A feast together' }], lean: { spirit: 1 }, then: 'The fish looks at you all evening. It is still the best party in years.' },
             { label: 'Send two singers', does: (s, d) => [{ trust: d.id, by: 4, why: 'A feast together' }], then: 'One of them does not come back. She has married the drummer.' },
@@ -140,12 +140,12 @@ export const events = {
             { label: 'Agree', does: (s, d) => [{ good: 'food', add: -d.n }, { call: 'treaty', with: d.id, kind: 'marriage' }], lean: { trade: 1 } },
             { label: 'Ask the two of them first', chance: .7, win: { text: '"Birds?" you ask. "We finished with birds," they say. The wedding is in spring.', does: (s, d) => [{ call: 'treaty', with: d.id, kind: 'marriage' }, { key: 'spirits', by: 6, for: 480, why: 'A wedding that both wanted' }] }, lose: { text: 'They have asked, and the answer is no, thank you.', does: (s, d) => [{ trust: d.id, by: -3, why: 'A wedding that did not happen' }, { key: 'spirits', by: 3, for: 240, why: 'Free to say no' }] }, lean: { spirit: 1 } },
             { label: 'Say that they are too young', does: (s, d) => [{ trust: d.id, by: -4, why: 'A wedding that did not happen' }] } ] },
-    pe_thief: { icon: 'trade', title: 'The wrong cart', fit: (s, p, L) => L.trading(p) ? 1.1 : 0, make: (s, p, L) => ({ n: L.worth('food', L.n(12), L.pay(p)), g: L.pay(p) }),
+    pe_thief: { icon: 'trade', title: 'The wrong cart', fit: (s, p, L) => s.age > 1 && s.age < 6 && L.trading(p) ? 1.1 : 0, make: (s, p, L) => ({ n: L.worth('food', L.n(12), L.pay(p)), g: L.pay(p) }),
         text: (s, d) => `A trader of ${the(d)} was found with a cart that was not his. He says that all carts look the same. His has a goat painted on it.`, picks: [
             { label: 'Let his own people judge him', does: (s, d) => [{ trust: d.id, by: 7, why: 'You trusted their judges' }], lean: { trade: 1 }, then: 'They make him paint a goat on every cart in the market.' },
             { label: 'Our market, our law', does: (s, d) => [{ good: d.g, add: d.n }, { trust: d.id, by: -6, why: 'You punished their trader' }], lean: { might: 1 } },
             { label: 'Buy him a drink, and ask why', does: (s, d) => [{ good: 'food', add: -4 }, { trust: d.id, by: 3, why: 'You listened to their trader' }, { ideas: 6 }], lean: { reason: 1 }, then: 'It is a long story, and most of it is about the goat.' } ] },
-    pe_child: { icon: 'person', title: 'Small footprints', fit: (s, p, L) => L.close(p) ? .9 : 0, make: (s, p, L) => ({ n: L.n(6), g: L.pay(p), m: L.worth('food', L.n(9), L.pay(p)) }),
+    pe_child: { icon: 'person', title: 'Small footprints', fit: (s, p, L) => s.age < 6 && L.close(p) ? .9 : 0, make: (s, p, L) => ({ n: L.n(6), g: L.pay(p), m: L.worth('food', L.n(9), L.pay(p)) }),
         text: (s, d) => `Your people have found a child of ${the(d)} asleep under a bush, a day from anywhere, with a stick, a cheese and a plan.`, picks: [
             { label: 'Bring her home', does: (s, d) => [{ good: 'food', add: -d.n }, { trust: d.id, by: 12, why: 'You brought a child home' }], lean: { spirit: 1 }, then: 'She tells them she was never lost. The cheese is gone.' },
             { label: 'Keep her safe, and light a big fire', does: (s, d) => [{ good: s.age < 5 ? 'wood' : 'materials', add: -d.n }, { trust: d.id, by: 7, why: 'You brought a child home' }], then: 'They come running before midnight.' },

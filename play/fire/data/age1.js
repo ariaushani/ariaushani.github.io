@@ -79,7 +79,7 @@ export const chapters = [
         { id: 'tent1', text: 'Learn Working hides, and build a hide tent', why: 'A tent is warm and has room for 4. You can also turn a shelter into one.', after: 'hunt2', is: (s, q) => [q.count('tent'), 1], show: { build: 'tent' } },
         { id: 'wintered', text: 'See one winter through without hunger', why: 'Keep food and wood in store before the snow comes.', is: (s, q) => [Math.min(1, q.tally('winters')), 1], show: { good: 'food' }, pay: [{ ideas: 8 }] },
         { id: 'twelve', text: 'Grow to 12 people', why: 'More hands do more, as long as there is a home and food for them.', is: (s, q) => [q.people(), 12], show: { line: 'home' } }
-    ], pay: [{ good: 'hides', add: 10 }], done: 'The snow came and went, and nobody was lost.' },
+    ], pay: [{ good: 'hides', add: 10 }], done: 'The snow came and went, and in the morning the fire was still burning.' },
     { id: 'beyond', name: 'Beyond the hills', text: 'Smoke rises on the horizon, and it is not yours.', opens: ['world', 'peoples'], goals: [
         { id: 'lookout1', text: 'Learn Reading the land, and build a lookout', why: 'From the lookout one scout can walk to other lands.', is: (s, q) => [q.count('lookout'), 1], show: { build: 'lookout' } },
         { id: 'scout2', text: 'Explore 2 other lands', why: 'Every land has something of its own, and some have people.', after: 'lookout1', is: (s, q) => [q.seen(), 2], show: { tab: 'world' } },
@@ -104,7 +104,7 @@ export const chapters = [
         { id: 'garden2', text: 'Learn Saving seeds, and plant 2 gardens', why: 'Food that grows where you live is what lets a city begin.', is: (s, q) => [q.count('farm'), 2], show: { build: 'garden' } },
         { id: 'pots1', text: 'Learn Baked clay', why: 'Pots keep the harvest until the next one.', is: (s, q) => [q.has('pots'), 1], show: { tech: 'pots' } },
         { id: 'twentysix', text: 'Grow to 26 people', why: 'Enough for farmers, builders and dreamers.', is: (s, q) => [q.people(), 26], show: { line: 'home' } }
-    ], done: 'The first harvest was carried home, and nobody talked about moving on.' }
+    ], done: 'Something was growing where somebody had put it, and nobody talked about moving on.' }
 ];
 
 // What can happen. Every answer says what it does; a chance is shown as a chance.

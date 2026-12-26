@@ -2,14 +2,13 @@
 import { BUILDS, CHAPTERS, EVENTS, GOODS, LAWS, TECHS, TRADITIONS } from '../data/index.js';
 import { VERSION, load, newGame, save, step } from '../sim/game.js';
 import { year } from '../sim/core.js';
-import { headcount } from '../sim/town.js';
 import { advice, compass } from '../sim/advice.js';
 
 export const SLOTS = [1, 2, 3];
 const base = () => new Promise((yes, no) => { const r = indexedDB.open('first-fire', 1); r.onupgradeneeded = () => r.result.createObjectStore('games'); r.onsuccess = () => yes(r.result); r.onerror = r.onblocked = () => no(r.error); });
 const ask = async (how, use) => { const db = await base(); try { return await new Promise((yes, no) => { const t = db.transaction('games', how), r = use(t.objectStore('games')); t.oncomplete = () => yes(r?.result); t.onerror = t.onabort = () => no(t.error); }); } finally { db.close(); } };
 // What the title says about a game: { name, colour, age, year, people, at }.
-export const note = s => ({ name: s.name, colour: s.colour, age: s.age, year: year(s), people: headcount(s), at: Date.now() });
+export const note = s => ({ name: s.name, colour: s.colour, age: s.age, year: year(s), people: s.towns.reduce((n, T) => n + T.people, 0), at: Date.now() });
 // A page that is being closed has no time for the real store, so the last moment goes into the quick one. Whichever is newer counts.
 const QUICK = 'first-fire-leaving', left = slot => { try { const w = JSON.parse(localStorage.getItem(QUICK)); return w?.slot === slot && w.text && w.note ? w : null; } catch { return null; } };
 export function putQuick(slot, s) { try { localStorage.setItem(QUICK, JSON.stringify({ slot, v: VERSION, note: note(s), text: save(s) })); } catch { forget(slot); } }
