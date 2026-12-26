@@ -1,5 +1,5 @@
 // The title: go on, begin, or open a saved game; and the choices before a new one.
-import { AGES } from '../data/index.js';
+import { AGES, WRITTEN } from '../data/index.js';
 import { newGame } from '../sim/game.js';
 import { GROUND, LANDS, SIGNS } from './starts.js';
 import { $, attr, button, icon, make, uid } from './dom.js';
@@ -29,7 +29,7 @@ export function createTitle(app) {
     title.open = async () => {
         document.body.dataset.mode = 'title'; root.hidden = false; const all = await app.store.slots(), last = all?.find(n => n && n.slot === app.store.lastSlot()) || all?.filter(Boolean).sort((a, b) => b.at - a.at)[0], keys = make('div', 'keys');
         if (last) { const b = button('btn', `Go on with ${last.name}`, () => resume(last.slot)); keys.append(b, make('p', 'muted note', `${describe(last)}. Saved ${ago(last.at)}.`)); app.store.get(last.slot).then(r => { if (r.s && !app.playing) { title.s = r.s; app.views.town?.show(r.s, 0); app.views.town?.title?.(true); } }).catch(() => {}); } keys.append(button(last ? 'btn quiet' : 'btn', 'New game', begin), button('btn quiet', last ? 'Saved games' : 'Open a saved game', saved));
-        page('front', head('h1', 'First Fire'), make('p', 'lead', 'One people, from a campfire to several planets.'), keys, make('p', 'muted small', 'A full game takes 20 to 35 hours. It is kept on this device, and it waits for you.')); app.views.town?.title?.(true); app.shell?.measure();
+        page('front', head('h1', 'First Fire'), make('p', 'lead', 'One people, from a campfire to several planets.'), keys, make('p', 'muted small', WRITTEN < AGES.length ? `The first ${WRITTEN} of ${AGES.length} ages are ready, ${WRITTEN} to ${WRITTEN + 1} hours of play. Your game is kept on this device, and it waits for you.` : 'A full game takes 20 to 35 hours. It is kept on this device, and it waits for you.')); app.views.town?.title?.(true); app.shell?.measure();
     };
     title.close = () => { root.hidden = true; root.replaceChildren(); app.views.town?.title?.(false); };
     async function saved() {

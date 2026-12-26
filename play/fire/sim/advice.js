@@ -1,5 +1,5 @@
 // What a good friend would say, looking over your shoulder: what is wrong now, what soon will be, and what would help most. Never a secret, always with a way to do it.
-import { BUILDS, GOODS, OPENS, TECHS, goodsOf, nowGoods } from '../data/index.js';
+import { BUILDS, GOODS, OPENS, TECHS, WRITTEN, goodsOf, nowGoods } from '../data/index.js';
 import { SEASON, can, season, span, sum } from './core.js';
 import { most, build, cap, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, spirits, feelings, upgradeCost, usable, yearFood } from './town.js';
 import { choices, cost, known, path, ready, wait } from './research.js';
@@ -31,7 +31,7 @@ export function advice(s) {
     if (T.spirits < 38) { const bad = feelings(s, T).filter(f => f.by < 0)[0]; add(1, 'spirits', 'Spirits are low, and work is slow.', { why: bad ? `Mostly because of: ${bad.why.toLowerCase()}.` : '', do: { label: 'See why', show: { spirits: true } } }); }
     if (!sites(T).length) { const g = goals(s).find(g => !g.done && g.show?.build && open(s, g.show.build)); if (g && can(s, { do: 'build', kind: g.show.build }).ok) add(1, 'goalbuild', `You have enough for: ${BUILDS[g.show.build].name.toLowerCase()}.`, { why: g.text, do: want(s, T, g.show.build) }); }
     for (const p of T.places) { const to = newest(s, p.kind); if (to !== p.kind && !p.next && can(s, { do: 'upgrade', place: p.id, to }).ok && !clashes(s, upgradeCost(s, p, to)) && !out.some(o => o.id === `up.${p.kind}`)) add(2, `up.${p.kind}`, `${build(p).name} can become: ${BUILDS[to].name.toLowerCase()}.`, { why: BUILDS[to].says, do: { label: 'Show it', show: { place: p.id } } }); }
-    for (const f of advisers) f(s, T, add); const needs = turnNeeds(s); if (s.age < 8 && needs.every(n => n.done)) add(0, 'turn', 'Your people are ready for a new age.', { why: 'You choose when. What you have built stays.', do: { label: 'Begin a new age', show: { tab: 'turn' } } });
+    for (const f of advisers) f(s, T, add); const needs = turnNeeds(s); if (s.age < WRITTEN && needs.every(n => n.done)) add(0, 'turn', 'Your people are ready for a new age.', { why: 'You choose when. What you have built stays.', do: { label: 'Begin a new age', show: { tab: 'turn' } } });
     return out.sort((a, b) => a.level - b.level);
 }
 // The building a goal asks for that is not paid for yet: what the people are saving up for. { kind, cost, goal }

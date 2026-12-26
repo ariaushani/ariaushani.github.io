@@ -1,10 +1,12 @@
 // The thread of the game on the page: all goals, things that happen and their answers, the scenes between chapters and ages, and the turn to a new age.
-import { AGES, GOODS, LEANINGS, goodsOf, inAge } from '../data/index.js';
+import { AGES, BUILDS, GOODS, LEANINGS, WRITTEN, goodsOf, inAge } from '../data/index.js';
+import { year } from '../sim/core.js';
+import { headcount, home } from '../sim/town.js';
 import { answers, chapter, chapters, showing, traditions, turnNeeds } from '../sim/story.js';
 import { compass, howTo, stepsOf } from '../sim/advice.js';
 import { UNITS } from '../data/units.js';
 import { plain } from './plain.js';
-import { add, block, button, deed, each, goodIcon, icon, lower, make, mark, meter, num, panel, refill, show, soon, text, uid } from './dom.js';
+import { add, block, button, count, deed, each, goodIcon, icon, lower, make, mark, meter, num, panel, refill, show, soon, text, uid } from './dom.js';
 
 /* ---------- all goals on one page ---------- */
 
@@ -38,7 +40,7 @@ export function eventScene(app, later) {
     stage('event', say(e.title), (d, h, close) => {
         const list = make('ul', 'answers'); for (const a of all) { const p = a.chance === undefined ? null : typeof a.chance === 'function' ? a.chance(s, e.data || {}) : a.chance, id = uid('no'), b = button('answer', [make('b', '', a.label), a.note && make('small', '', a.note), signs(a.tells), p !== null && make('small', 'odds', icon('dice'), make('span', '', `${odds(p)}: ${Math.round(p * 100)}%`))], () => { if (!a.ok) { app.shell.say(a.why[0].text); return; } close(); app.act({ do: 'answer', pick: a.i }); }); if (!a.ok) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', id); } const no = a.ok ? null : make('ul', 'whys', ...a.why.map(w => make('li', '', icon('lock'), make('span', 'says', w.text), w.show ? button('link', 'Show me', () => app.go(w.show)) : null))); if (no) no.id = id; list.append(make('li', '', b, no)); }
         add(d, make('div', 'head', make('span', 'big-sign', icon(e.icon || 'talk')), h), make('p', 'says', say(e.text)), list, stuck && make('p', 'muted', 'You cannot do any of this yet. Time goes on until you can.'), button('link', stuck ? 'Come back later' : 'Look round the town first', () => { close(); later(stuck); }));
-    }, { aside: () => later(stuck), esc: close => { close(); later(stuck); } });
+    }, { aside: () => later(stuck, true), esc: close => { close(); later(stuck); } });
 }
 
 // What a chapter opens, in a few words, with a way to try it at once.
@@ -65,11 +67,18 @@ export function ageScene(app, n) {
 // Choosing what the people are known for, and turning the age.
 export function openScene(app, which) {
     if (which !== 'turn') return; const s = app.s, needs = turnNeeds(s), ready = needs.every(n => n.done); if (!ready) return app.open('story', { chapter: true }); const all = traditions(s); let pick = all.length ? null : undefined;
+    if (s.age >= WRITTEN) return pauseScene(app);
     stage('turn', `Into the next age: ${AGES[s.age].name}`, (d, h, close) => {
         const list = make('div', 'choices'), go = deed(app, { label: 'Begin the new age', command: () => ({ do: 'turn', tradition: pick }), then: close }); list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-label', 'What your people are known for');
         for (const t of all) { const id = uid('t'), r = document.createElement('input'); r.type = 'radio'; r.name = 'tradition'; r.id = id; r.addEventListener('change', () => { pick = t.id; go.refresh(); }); const l = make('label', 'choice', r, make('span', 'words', make('span', 'row between', make('b', '', t.name), make('span', 'tag', LEANINGS[t.lean].name)), make('small', '', t.says), signs(t.does.map(([key, by]) => plain(key, by, s.age))))); l.htmlFor = id; list.append(l); }
         add(d, h, make('p', 'says', all.length ? 'Your answers over the years have made your people what they are. What should they be known for? It stays with them for good.' : 'Your people are ready.'), list, make('ul', 'plain', make('li', '', 'Everything you have built stays, and all of it can grow into something new.'), make('li', '', 'Goods that go out of use are turned into new ones.')), make('div', 'keys', go.el, button('btn quiet', 'Not yet', close)));
     }, { esc: close => close() });
+}
+
+// The last age that is written is done. Nothing is lost: the game stays as it is, and goes on from here when there is more.
+function pauseScene(app) {
+    const s = app.s, T = home(s), lands = Object.keys(s.world.held).length + 1, wonders = T.places.filter(p => BUILDS[p.kind].wonder && p.built >= 1).map(p => BUILDS[p.kind].name), friends = s.peoples.filter(p => p.alive !== false && p.met && p.opinion >= 30).length, facts = [['people', `${num(headcount(s))} people`, `${count(T.people, 'worker')} in ${T.name || s.name}`], ['idea', `${count(Object.keys(s.tech.done).length, 'idea')} learned`, 'From keeping a fire to writing things down.'], ['world', `${count(lands, 'land')} of your own`, `${count(Object.keys(s.world.seen).length, 'land')} known`], friends && ['envoy', `${count(friends, 'people', 'peoples')} who like you`, 'They will remember you in the next age.'], wonders.length && ['crown', wonders.join(' and '), wonders.length > 1 ? 'They will still stand in a thousand years.' : 'It will still stand in a thousand years.']].filter(Boolean);
+    stage('age', `${s.name} is ready for iron`, (d, h, close) => add(d, make('p', 'over', `Year ${year(s)}. End of age ${s.age} of ${AGES.length}`), h, make('p', 'says', 'You have finished every age that is ready so far. The next one is being written.'), make('ul', 'opens', ...facts.map(([i, a, b]) => make('li', '', icon(i), make('span', 'words', make('b', '', a), make('small', '', b))))), make('p', 'muted', 'Your game is kept as it is. When the next age is there, you go on from this very moment.'), make('div', 'keys', button('btn', 'Stay a while', close), button('btn quiet', 'To the title', () => { close(); app.leave(); }))), { esc: close => close() });
 }
 
 // A battle that has already been decided: watch it, or go straight to how it ended.
