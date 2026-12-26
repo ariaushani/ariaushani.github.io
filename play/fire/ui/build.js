@@ -1,7 +1,7 @@
 // What can be built, and putting it on the ground: a ghost to push about, "Put it here", and "Choose a good place for me".
 import { BUILDS, OPENS, TECHS } from '../data/index.js';
 import { span } from '../sim/core.js';
-import { build, buildTime, crews, elder, fits, newest, open as openKind, siteFor, siteProblem, sites } from '../sim/town.js';
+import { build, buildTime, crews, elder, fits, newest, open as openKind, siteFor, siteProblem, sites, spotsFor } from '../sim/town.js';
 import { goals } from '../sim/story.js';
 import { bestOf, stepsOf, wayTo } from '../sim/advice.js';
 import { path } from '../sim/research.js';
@@ -48,7 +48,7 @@ export function placing(app) {
     const bar = make('section', '', make('div', 'line', make('span', 'slot'), make('span', 'words', name, says), spin, off), make('div', 'keys', put, good)); bar.id = 'placer'; bar.hidden = true; bar.setAttribute('aria-label', 'Choose where to build'); says.setAttribute('role', 'status'); document.getElementById('hud').append(bar); shell.bar = bar; let P = null;
     const set = (x, z) => { const [w, d] = BUILDS[P.kind].size; P.x = Math.min(71 - w, Math.max(1, Math.round(x))); P.z = Math.min(71 - d, Math.max(1, Math.round(z))); if (BUILDS[P.kind].on) snap(); draw(); };
     // Things that stand on a certain spot jump from one such spot to the next.
-    const snap = () => { const spots = app.town.places.filter(p => p.kind === BUILDS[P.kind].on && !p.hidden).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)); if (spots[0]) { P.x = spots[0].x; P.z = spots[0].z; } };
+    const snap = () => { const spots = spotsFor(app.s, app.town, P.kind).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)); if (spots[0]) { P.x = spots[0].x; P.z = spots[0].z; } };
     const look = () => app.view?.focus?.({ cell: [P.x, P.z] });
     function draw() { const B = BUILDS[P.kind], no = siteProblem(app.s, app.town, P.kind, P.x, P.z), can = app.can({ do: 'build', kind: P.kind }); P.ok = !no && can.ok; const near = !no && B.near && closeTo(B); text(says, no || (can.ok ? near || (B.near ? `It can stand here, but it is too far from ${B.near.name || lower(BUILDS[B.near.what]?.name || '')} to work better.` : 'It can stand here.') : can.why[0].text)); mark(says, 'bad', !P.ok); attr(put, 'aria-disabled', P.ok ? null : 'true'); app.view?.ghost?.({ kind: P.kind, x: P.x, z: P.z, turn: P.turn, ok: P.ok }); }
     const closeTo = B => { const [w, d] = B.size; return app.town.places.some(q => !q.hidden && (q.kind === B.near.what || build(q).line === B.near.what) && Math.hypot(q.x + build(q).size[0] / 2 - P.x - w / 2, q.z + build(q).size[1] / 2 - P.z - d / 2) <= B.near.range) ? `A good place: close to ${B.near.name || lower(BUILDS[B.near.what]?.name || '')}, it works ${Math.round(B.near.by * 100)}% better.` : null; };

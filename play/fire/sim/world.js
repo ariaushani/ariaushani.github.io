@@ -14,7 +14,7 @@
 import { BUILDS, EVENTS, GOODS, LAWS, OPENS, TECHS, goodsOf, inAge } from '../data/index.js';
 import { CRAFTS, FINDS, FOCUS, GROUND, GROWTH, LAND, LANDS, LEVELS, SEA, SHARE, STARTS, STREAMS, VALUE, WARMTH, findGives, nextUse } from '../data/earth.js';
 import { SEASON, YEAR, can, clamp, command, everySecond, kept, lasting, list, news, remember, setFlows, source, span, sum, touch, act } from './core.js';
-import { build, cap, home, homes, join, lack, leadsTo, leastPeople, leave, open, working, worth } from './town.js';
+import { build, cap, home, homes, join, lack, leadsTo, leastPeople, leave, newest, open, working, worth } from './town.js';
 import { KEYNAMES, acts, goals, happen, turning } from './story.js';
 import { questions } from './ask.js';
 import { advisers, clashes, guides } from './advice.js';
@@ -65,7 +65,7 @@ export function moreFor(s, key, { n = 6, sign = 1, line } = {}) {
         const by = worthIt(B); if (by <= 0 || B.wild || B.age > s.age || B.body || s.shut[B.id]) continue; const from = B.from && T.places.find(p => leadsTo(p.kind, B.id) && !p.next), old = from ? worthIt(build(from)) : 0, full = B.unique ? T.places.some(p => p.kind === B.id) : B.limit && lineOf(B.line).length >= B.limit + Math.round(sum(s, `limit@${B.line}`));
         if (T.places.some(p => (p.next?.kind || (p.built < 1 ? p.kind : '')) === B.id)) { out.push({ text: `Being built: ${B.name}`, by: by - old, show: { kind: B.id }, ok: false, note: 'Soon.' }); continue; }
         if (from && by > old) { if (open(s, B.id)) { const r = can(s, { do: 'upgrade', place: from.id, to: B.id }); out.push({ text: `Turn ${build(from).name.toLowerCase()} into: ${B.name.toLowerCase()}`, by: by - old, show: { upgrade: B.id, place: from.id }, ok: r.ok, note: r.why[0]?.text }); } else learnFirst(s, B, by - old, out); continue; }
-        if (full || !from && B.from && T.places.some(p => build(p).line === B.line && build(p).age >= B.age)) continue; if (open(s, B.id)) { const r = can(s, { do: 'build', kind: B.id }); out.push({ text: `Build: ${B.name}`, by, show: { build: B.id }, ok: r.ok, note: r.why[0]?.text }); } else learnFirst(s, B, by, out);
+        if (full || !from && B.from && T.places.some(p => build(p).line === B.line && build(p).age >= B.age)) continue; if (open(s, B.id) && newest(s, B.id) !== B.id) continue; if (open(s, B.id)) { const r = can(s, { do: 'build', kind: B.id }); out.push({ text: `Build: ${B.name}`, by, show: { build: B.id }, ok: r.ok, note: r.why[0]?.text }); } else learnFirst(s, B, by, out);
     }
     for (const t of Object.values(TECHS)) { if (t.age > s.age || s.tech.done[t.id] || t.not && s.tech.done[t.not]) continue; const by = (t.does || []).reduce((a, [k, v]) => a + (k === key ? v : 0), 0) * sign; if (by > 0) out.push({ text: `Learn: ${t.name}`, by, show: { tech: t.id }, ok: t.needs.every(i => s.tech.done[i]), note: s.tech.now === t.id ? 'Your people are thinking about it.' : undefined }); }
     if (s.flags.laws) for (const id in LAWS) { const L = LAWS[id], by = L.does.reduce((a, [k, v]) => a + (k === key ? v : 0), 0) * sign; if (by > 0 && L.age <= s.age && s.laws[L.topic] !== id) out.push({ text: `Law: ${L.name}`, by, show: { tab: 'laws' }, ok: !!s.laws[L.topic] || Object.keys(s.laws).length < lawRoom(s) }); }
