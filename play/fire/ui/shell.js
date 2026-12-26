@@ -64,6 +64,7 @@ export function createShell(app) {
     const far = button('far', [make('span', 'half', chap, chapBar.el), make('span', 'half', age, ageBar.el)], () => shell.open('story', { chapter: true })), todo = make('ol', 'todo'), tips = make('ul', 'tips'), goalBox = make('section', 'goal', make('div', 'line', lead, way), bar.el, far, todo), guide = make('aside', '', goalBox, tips); guide.id = 'guide'; guide.setAttribute('aria-label', 'Goals and advice');
     let target = null; function follow() { if (target) shell.go(target); }
     const quiet = new Map();     // advice put aside for a while: id → until
+    const stood = new Map();     // how long an idea has been standing there: id → since
     function guiding(s, T) {
         const c = compass(s), cards = c.chapter, grow = growth(s, T); let near = c.near;
         // Stay with the goal on the card unless another has become much nearer, so that it does not jump about.
@@ -80,6 +81,8 @@ export function createShell(app) {
         const same = a => target && a.do?.show && JSON.stringify(a.do.show) === JSON.stringify(target), now = performance.now(), list = (app.settings.advice ? advice(s) : advice(s).filter(a => a.level === 0)).filter(a => (a.level === 0 || has(s, 'advice') || s.age > 1) && !(a.id === 'noidea' && !Object.keys(s.tech.done).length) && !(a.id === 'turn' && !near) && !same(a) && !(quiet.get(a.id) > now) && !(a.level === 2 && a.do && a.do.ok === false));
         // The first long wait is the moment to show that time can go faster. Once, and never above real trouble.
         if (near && !near.how.act && near.how.wait > 30 && app.speed === 1 && !app.paused && !s.ui.fast && !cheer && s.t > 90) list.splice(list.filter(a => a.level === 0).length, 0, { id: 'faster', level: 1, text: 'Nothing to do but wait?', why: 'Let time run faster. The button is always at the top.', do: { label: 'Twice as fast', run: () => app.pace(2) } }); list.length = Math.min(list.length, app.wide ? 2 : 1);
+        // A mere idea that nobody takes up in a minute and a half steps aside for ten minutes.
+        for (const a of list) if (a.level === 2) { const from = stood.get(a.id) ?? now; if (now - from > 90e3) { stood.delete(a.id); quiet.set(a.id, now + 600e3); } else stood.set(a.id, from); }
         each(tips, list, a => a.id, a => { const says = make('b'), why = make('small'), go = button('btn quiet small', '', () => { const d = a.now.do; if (d.run) d.run(); else if (d.act) { if (app.act(d.act).ok && d.show) shell.go(d.show); } else shell.go(d.show); }), off = button('icon-btn', icon('close'), () => { if (a.id === 'faster') app.s.ui.fast = 1; quiet.set(a.id, performance.now() + 150e3); shell.refresh(true); }, 'Not now'), also = button('link', '', () => shell.go(d2().show)), d2 = () => a.now.also; return { el: make('li', '', make('div', 'words', says, why), make('div', 'row', go, also, off)), says, why, go, also, off, a }; }, (row, a) => { row.a.now = a; text(row.says, a.text); text(row.why, a.why || ''); show(row.go, !!a.do); if (a.do) text(row.go, a.do.label); show(row.also, !!a.also); mark(row.el, 'two', !!a.also); if (a.also) text(row.also, a.also.label); show(row.off, a.level > 0); mark(row.el, 'urgent', a.level === 0); });
     }
 

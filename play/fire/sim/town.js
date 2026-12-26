@@ -1,5 +1,5 @@
 // One town: places with people in them, what they make and use, the stores, homes, building and growing. The capital, and later the towns on other worlds, all follow these rules.
-import { BUILDS, GOODS, goodsOf, inAge, nowGoods, PEOPLE } from '../data/index.js';
+import { AGES, BUILDS, GOODS, goodsOf, inAge, nowGoods, PEOPLE } from '../data/index.js';
 import { SEASON, SEASONS, YEAR, can, clamp, command, everySecond, kept, lasting, list, news, remember, season, span, sum, touch, winter } from './core.js';
 import { KIND, MID, N, land } from './land.js';
 import { roll } from './rng.js';
@@ -40,8 +40,10 @@ const roomRound = (T, kind, x, z) => { const [w, d] = BUILDS[kind].size; return 
 
 /* ---------- what things cost ---------- */
 
-export const costOf = (s, kind, T = home(s)) => { const B = BUILDS[kind], n = B.wild ? 0 : T.places.filter(p => build(p).line === B.line && !build(p).wild).length, more = B.unique ? 1 : (B.more || (B.line === 'home' ? 1.05 : 1.12)) ** Math.max(0, n - (B.line === 'home' ? 2 : 1)), k = Math.max(.4, 1 + sum(s, 'cost', `cost@${B.line}`)) * more; return Object.fromEntries(Object.entries(nowGoods(B.cost, s.age)).map(([g, n]) => [g, Math.max(1, Math.round(n * k))])); };
-export const upgradeCost = (s, p, to, T = home(s)) => { const next = nowGoods(BUILDS[to].cost, s.age), old = nowGoods(build(p).cost, s.age), k = Math.max(.4, 1 + sum(s, 'cost', `cost@${build(p).line}`)); return Object.fromEntries(Object.entries(next).map(([g, n]) => [g, Math.max(1, Math.round((n - (old[g] || 0) * .5) * k))])); };
+// What a building costs in goods of today. Every age has its own level of prices (`price` of its data file).
+const priced = (s, B) => { const k = AGES[B.age - 1]?.price || 1, c = nowGoods(B.cost, s.age); return k === 1 ? c : Object.fromEntries(Object.entries(c).map(([g, n]) => [g, n * k])); };
+export const costOf = (s, kind, T = home(s)) => { const B = BUILDS[kind], n = B.wild ? 0 : T.places.filter(p => build(p).line === B.line && !build(p).wild).length, more = B.unique ? 1 : (B.more || (B.line === 'home' ? 1.05 : 1.12)) ** Math.max(0, n - (B.line === 'home' ? 2 : 1)), k = Math.max(.4, 1 + sum(s, 'cost', `cost@${B.line}`)) * more; return Object.fromEntries(Object.entries(priced(s, B)).map(([g, n]) => [g, Math.max(1, Math.round(n * k))])); };
+export const upgradeCost = (s, p, to, T = home(s)) => { const next = priced(s, BUILDS[to]), old = priced(s, build(p)), k = Math.max(.4, 1 + sum(s, 'cost', `cost@${build(p).line}`)); return Object.fromEntries(Object.entries(next).map(([g, n]) => [g, Math.max(1, Math.round((n - (old[g] || 0) * .5) * k))])); };
 // People without a place of work help the builders: each makes building 5% faster, up to twelve of them.
 export const helping = T => 1 + .05 * Math.min(12, free(T));
 export const crews = s => 2 + sum(s, 'crews');
@@ -100,7 +102,7 @@ export const homes = kept((s, T) => T.places.reduce((n, p) => n + (working(p) &&
 export const most = kept((s, T) => Math.round(T.places.reduce((n, p) => Math.max(n, working(p) ? build(p).gathers || 0 : 0), 0) + sum(s, 'gathers')));
 export const total = kept((s, T, key) => T.places.reduce((n, p) => n + (usable(s, p) && build(p)[key] ? build(p)[key] * (build(p).slots ? p.work / slots(s, p) : 1) : 0), sum(s, key)));
 // Ideas a season, with where they come from.
-export const ideas = kept(s => { const parts = []; let raw = 0; for (const T of s.towns) for (const p of T.places) { const i = output(s, T, p).ideas; if (i) { const o = parts.find(q => q.why === build(p).name); o ? o.by += i : parts.push({ why: build(p).name, by: i, show: { kind: p.kind } }); raw += i; } } for (const f of s.flows) if (f.ideas) { parts.push({ why: f.why, by: f.ideas, show: f.show }); raw += f.ideas; } const k = 1 + sum(s, 'ideas'); return { net: raw * k, parts, boosts: list(s, 'ideas') }; });
+export const ideas = kept(s => { const parts = []; let raw = 0; for (const T of s.towns) for (const p of T.places) { const i = output(s, T, p).ideas; if (i) { const o = parts.find(q => q.why === build(p).name); o ? o.by += i : parts.push({ why: build(p).name, by: i, show: { kind: p.kind } }); raw += i; } } let sent = 0; for (const f of s.flows) if (f.ideas) { parts.push({ why: f.why, by: f.ideas, show: f.show, sent: true }); sent += f.ideas; } const k = 1 + sum(s, 'ideas'); return { net: raw * k + sent, parts, boosts: list(s, 'ideas') }; });
 
 /* ---------- spirits ---------- */
 

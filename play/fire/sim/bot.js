@@ -4,7 +4,7 @@ import { act, can } from './core.js';
 import { answers, goals, traditions } from './story.js';
 import { advice, bestOf, howTo } from './advice.js';
 import { choices, cost, known, path } from './research.js';
-import { build, crews, home, newest, place, sites, slots } from './town.js';
+import { build, costOf, crews, home, newest, place, sites, slots } from './town.js';
 import { LAWS } from '../data/index.js';
 import { room } from './laws.js';
 import { roll } from './rng.js';
@@ -13,7 +13,7 @@ export function play(s, mind = { slow: 6 }) {
     if (s.t % mind.slow) return; const T = home(s);
     if (s.story.event) { const ok = answers(s).filter(a => a.ok); if (ok.length) act(s, { do: 'answer', pick: ok[Math.floor(roll(s) * ok.length)].i }); return; }
     const todo = goals(s).filter(g => !g.done); if (s.story.chapter >= 1 && s.age === 1 && !T.steward) act(s, { do: 'steward', on: true, all: true });
-    s.wants = {}; const need = kind => { for (const [g, n] of Object.entries(BUILDS[kind]?.cost || {})) s.wants[g] = Math.max(s.wants[g] || 0, n * 1.1); }; for (const g of todo) { if (g.show?.build) need(g.show.build); if (g.show?.good) s.wants[g.show.good] = g.want; }
+    s.wants = {}; const need = kind => { for (const [g, n] of BUILDS[kind] ? Object.entries(costOf(s, kind)) : []) s.wants[g] = Math.max(s.wants[g] || 0, n * 1.1); }; for (const g of todo) { if (g.show?.build) need(g.show.build); if (g.show?.good) s.wants[g.show.good] = g.want; }
     for (const g of todo) { const h = howTo(s, g); if (h.learn && s.tech.now !== h.learn && !s.tech.queue.includes(h.learn)) act(s, { do: 'learn', tech: h.learn, after: !!s.tech.now }); if (g.show?.kind && !T.steward) for (const p of T.places) if ((p.kind === g.show.kind || build(p).line === g.show.kind) && slots(s, p)) { const n = Math.min(slots(s, p), g.want - g.have + p.work); if (n > p.work && act(s, { do: 'work', place: p.id, n }).ok) break; } if (g.show?.kind && T.steward) for (const p of T.places) if (p.kind === g.show.kind && p.work < Math.min(slots(s, p), g.want)) { act(s, { do: 'work', place: p.id, n: Math.min(slots(s, p), g.want) }); } for (const f of habits) f(s, g); }
     if (!s.tech.now) { const A = todo.map(g => howTo(s, g).learn).filter(Boolean)[0], keys = needKeys(s), c = choices(s).filter(i => TECHS[i].age === s.age).sort((a, b) => cost(s, a) - cost(s, b))[0] || choices(s)[0], id = A || c || keys[0]; if (id) act(s, { do: 'learn', tech: id }); }
     if (s.flags.laws && Object.keys(s.laws).length < room(s)) for (const id in LAWS) if (LAWS[id].age <= s.age && !s.laws[LAWS[id].topic] && act(s, { do: 'law', law: id }).ok) break;
