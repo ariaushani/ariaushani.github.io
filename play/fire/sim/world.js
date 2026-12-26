@@ -11,11 +11,11 @@
 //   sourcesOf(s, key) → [{ by, why, show }] what gives it now;   moreFor(s, key) → [{ text, by, show, ok, note }] what would add more, best first
 // For other rules: LANDS and LAND are in data/earth.js; dist(a, b) steps on foot (narrow waters count as a step), within(a, n), voyage(s, a, b) steps by ship, homeLand(s), myLands(s), freeLand(s, id),
 //   giveLand(s, id, to, why) when a land changes hands (to: 'us', a people id or null), beginning.push(fn(s)) at the start of a game, arriving.push(fn(s, landId, scout)) when a scout gets somewhere.
-import { BUILDS, EVENTS, GOODS, LAWS, OPENS, TECHS, goodsOf, inAge } from '../data/index.js';
+import { BUILDS, EVENTS, GOODS, LAWS, TECHS, goodsOf, inAge } from '../data/index.js';
 import { CRAFTS, FINDS, FOCUS, GROUND, GROWTH, LAND, LANDS, LEVELS, SEA, SHARE, STARTS, STREAMS, VALUE, WARMTH, findGives, nextUse } from '../data/earth.js';
 import { SEASON, YEAR, can, clamp, command, everySecond, kept, lasting, list, listed, news, plural, remember, setFlows, source, span, sum, touch, act } from './core.js';
 import { build, cap, home, homes, join, lack, leastPeople, leave, newest, open, shut, working, worth, older } from './town.js';
-import { possible, ready } from './research.js';
+import { opener, possible, ready } from './research.js';
 import { KEYNAMES, acts, goals, happen, lastAge, turning } from './story.js';
 import { questions } from './ask.js';
 import { advisers, clashes, guides } from './advice.js';
@@ -73,7 +73,7 @@ export function moreFor(s, key, { n = 6, sign = 1, line } = {}) {
     if (s.flags.laws) for (const id in LAWS) { const L = LAWS[id], by = L.does.reduce((a, [k, v]) => a + (k === key ? v : 0), 0) * sign; if (by > 0 && L.age <= s.age && s.laws[L.topic] !== id) out.push({ text: `Law: ${L.name}`, by, show: { tab: 'laws' }, ok: !!s.laws[L.topic] || Object.keys(s.laws).length < lawRoom(s) }); }
     const seen = new Set(); return out.filter(x => !seen.has(x.text) && seen.add(x.text)).sort((a, b) => b.ok - a.ok || b.by - a.by).slice(0, n).map(x => ({ ...x, by: x.by * sign }));
 }
-const learnFirst = (s, B, by, out) => { const id = (OPENS[B.id] || []).find(i => possible(s, i)); if (id) out.push({ text: `Learn ${TECHS[id].name}, then build: ${B.name.toLowerCase()}`, by, show: { tech: id }, ok: false }); };
+const learnFirst = (s, B, by, out) => { const id = opener(s, B.id); if (id) out.push({ text: `Learn ${TECHS[id].name}, then build: ${B.name.toLowerCase()}`, by, show: { tech: id }, ok: false }); };
 
 const REACH = [2, 2, 3, 4, 6, 9, 14, 20];
 source(s => s.world ? [{ key: 'reach', by: REACH[s.age - 1], why: ['What your people know of the paths', 'What your people know of the paths', 'Old roads', 'Good maps', 'Rails and telegraph', 'Engines and radio', 'Satellites', 'Satellites'][s.age - 1] }, ...(s.age > 2 ? [{ key: 'limit@provinces', by: s.age - 2, why: 'Long practice in ruling' }] : [])] : []);

@@ -2,9 +2,8 @@
 // What is known is solid, what is possible is bright, what comes later is dashed, and the ages ahead are only names in the mist. Where everything stands is worked out in treeplan.js from the ideas themselves.
 import { AGES, BUILDS, GOODS, LEANINGS, OPENS, TECHS } from '../data/index.js';
 import { kept, year } from '../sim/core.js';
-import { INSIGHT, barred, choices, closed, cost, extras, known, left, needsOf, never, path, ready, learn, spread, wait } from '../sim/research.js';
-import { CALLINGS } from '../data/callings.js';
-import { ideas, shut } from '../sim/town.js';
+import { INSIGHT, choices, closed, cost, extras, known, left, needsOf, never, opener, openings, path, ready, learn, spread, wait } from '../sim/research.js';
+import { ideas } from '../sim/town.js';
 import { goals, keysOf, learnedIn } from '../sim/story.js';
 import { howTo, moreOf } from '../sim/advice.js';
 import { BRANCHES, GUEST, H, SEEDS, W, emptyPlan, plan, rowsFor } from './treeplan.js';
@@ -33,6 +32,7 @@ const nextFor = s => [...helpful(s).keys()].find(i => stateOf(s, i) === 'open') 
 const keyOf = (s, id) => keysOf(s).includes(id) && !known(s, id);
 // The little square in front of every idea: ticked, filling up, numbered, empty, a dot or a cross.
 function sign() { const el = make('span', 'tr-sign'); el.setAttribute('aria-hidden', 'true'); return { el, set(state, n) { attr(el, 'data-state', state); refill(el, `${state}${n || ''}`, () => state === 'known' ? icon('check') : state === 'closed' ? icon('close') : state === 'line' ? String(n) : state === 'now' ? make('i') : null); } }; }
+const why = (s, id) => path(s, id).map(i => never(s, i)).find(Boolean) || '';     // what closes the way to it
 const place = (s, id) => s.tech.queue.indexOf(id) + 1;
 const status = (s, id, st) => st === 'known' ? 'Known' : st === 'now' ? s.tech.short ? `Slow without ${lower(GOODS[s.tech.short].name)}` : `${about(wait(s, id))} left` : st === 'closed' ? 'Closed' : st === 'mist' ? '' : about(wait(s, id));
 
@@ -40,11 +40,11 @@ const status = (s, id, st) => st === 'known' ? 'Known' : st === 'now' ? s.tech.s
 
 export function gives(s, id) {
     const T = TECHS[id], out = []; if (T.gives) out.push({ text: T.gives, lead: true });
-    for (const k of T.opens || []) { const B = BUILDS[k], U = UNITS[k] || PARTS[k]; if (B && shut(s, k)) continue; if (B) out.push({ pic: k, text: `${B.own ? 'Only yours' : B.wonder ? 'A wonder' : B.from && !B.from.every(f => BUILDS[f]?.wild) ? 'A better building' : 'A new building'}: ${lower(B.name)}`, sub: B.says }); else if (U) out.push({ pic: k, text: `New: ${lower(U.name)}`, sub: U.says }); }
+    for (const k of openings(s, id)) { const B = BUILDS[k], U = UNITS[k] || PARTS[k]; if (B) out.push({ pic: k, text: `${B.own ? 'Only yours' : B.wonder ? 'A wonder' : B.from && !B.from.every(f => BUILDS[f]?.wild) ? 'A better building' : 'A new building'}: ${lower(B.name)}`, sub: B.says }); else if (U) out.push({ pic: k, text: `New: ${lower(U.name)}`, sub: U.says }); }
     if (T.shows && BUILDS[T.shows]) out.push({ pic: T.shows, text: `You can now see: ${lower(BUILDS[T.shows].name)}`, sub: BUILDS[T.shows].says });
     for (const [key, by] of T.does || []) out.push(plain(key, by, s.age)); for (const l of leaning(T.lean)) out.push({ text: `Your people lean towards ${l.name.toLowerCase()}`, sub: l.says }); return out;
 }
-const brief = (s, id) => { const T = TECHS[id], opens = (T.opens || []).filter(k => !BUILDS[k] || !shut(s, k)).map(k => (BUILDS[k] || UNITS[k] || PARTS[k])?.name).filter(Boolean); return opens.length ? `Opens: ${listed(opens.map(lower))}` : inShort(T, s.age); };
+const brief = (s, id) => { const T = TECHS[id], opens = openings(s, id).map(k => (BUILDS[k] || UNITS[k] || PARTS[k])?.name).filter(Boolean); return opens.length ? `Opens: ${listed(opens.map(lower))}` : inShort(T, s.age); };
 
 /* ---------- the sheet ---------- */
 
@@ -136,7 +136,7 @@ function card(app, pick, close) {
     const after = deed(app, { label: 'Put it last', command: () => id && { do: 'learn', tech: id, after: true }, cls: 'btn quiet', quietly: true, then: () => pick(id, true) }), drop = deed(app, { label: () => app.s.tech.now === id ? 'Stop thinking about this' : 'Take it out', command: () => id && { do: 'unlearn', tech: id }, cls: 'btn quiet', quietly: true, then: () => pick(id, true) }), note = make('p', 'tr-note'), go = button('btn', '', () => pick(go.to)); foot.append(note, go, first.el, after.el, drop.el);
     return {
         el, title, get id() { return id; }, set(to) { if (to === id) return; id = to; seen = 0; body.scrollTop = 0; }, refresh(s) {
-            if (!id) return; const T = TECHS[id], k = stateOf(s, id), way = path(s, id), t = wait(s, id), ahead = k === 'mist'; text(title, T.name); refill(branch, T.branch, () => icon(T.branch)); st.set(k, place(s, id)); text(state, `${k === 'known' ? `Known since year ${Math.floor(s.tech.done[id] / 240) + 1}` : k === 'line' ? `Number ${place(s, id)} in line` : k === 'later' ? `Later: ${count(way.length - 1, 'idea')} before it` : k === 'closed' ? closed(s, id) ? `The ${lower(CALLINGS[s.calling].name)} have no use for it` : 'Closed to your people' : WORDS[k]} · ${BRANCH[T.branch]} · ${AGES[T.age - 1].name}`); text(says, ahead ? `It belongs to the age of ${AGES[T.age - 1].name}. Nobody can picture it yet.` : T.says);
+            if (!id) return; const T = TECHS[id], k = stateOf(s, id), way = path(s, id), t = wait(s, id), ahead = k === 'mist'; text(title, T.name); refill(branch, T.branch, () => icon(T.branch)); st.set(k, place(s, id)); text(state, `${k === 'known' ? `Known since year ${Math.floor(s.tech.done[id] / 240) + 1}` : k === 'line' ? `Number ${place(s, id)} in line` : k === 'later' ? `Later: ${count(way.length - 1, 'idea')} before it` : k === 'closed' ? why(s, id) : WORDS[k]} · ${BRANCH[T.branch]} · ${AGES[T.age - 1].name}`); text(says, ahead ? `It belongs to the age of ${AGES[T.age - 1].name}. Nobody can picture it yet.` : T.says);
             show(B.gives, !ahead); if (!ahead) refill(list, `${id}.${s.age}`, () => gives(s, id).map(g => make('li', g.good === true ? 'good' : g.good === false ? 'bad' : g.lead ? 'lead' : '', g.pic ? picture(g.pic, 44) : make('i', 'dot'), make('span', '', make('b', '', g.text), g.sub && make('small', '', g.sub)))));
             const doing = k !== 'known' && k !== 'closed' && !ahead; show(B.cost, doing); show(B.today, false); if (doing) {
                 const got = s.tech.got[id] || 0, full = cost(s, id), net = ideas(s).net; text(costs, `${num(Math.ceil(full))} ideas${t === Infinity ? '. Nobody is thinking just now' : `, about ${span(full / net * 60)} at ${per(net)}`}.${got > .5 ? ` ${num(Math.floor(got))} done, ${span(t)} left.` : ''}${T.also ? ` It also uses ${listed(Object.entries(extras(s, id)).map(([g, n]) => `${num(n)} ${lower(GOODS[g].name)}`))}.` : ''}`); show(bar.el, got > .5); bar.set(got / full);
@@ -161,7 +161,7 @@ function table(app, pick) {
     return { el, refresh(s) {
         const help = helpful(s), used = new Set(), take = ids => ids.filter(i => !used.has(i) && used.add(i)), here = Object.keys(TECHS).filter(i => TECHS[i].age <= s.age), quick = (a, b) => wait(s, a) - wait(s, b) || cost(s, a) - cost(s, b), hint = id => { const t = brief(s, id); return s.tech.insight[id] ? `${t}${t.endsWith('.') ? '' : '.'} Costs ${INSIGHT * 100}% less` : t; };
         fill(G.now, take([s.tech.now, ...s.tech.queue].filter(Boolean)), s, hint, true); fill(G.goal, take([...help.keys()]).slice(0, 8), s, id => help.get(id).text); fill(G.key, take(keysOf(s).filter(i => !known(s, i))), s, hint); const st = Object.fromEntries(here.map(i => [i, stateOf(s, i)]));
-        fill(G.open, take(here.filter(i => st[i] === 'open')).sort(quick), s, hint); fill(G.later, take(here.filter(i => st[i] === 'later' || st[i] === 'closed')).sort((a, b) => (st[a] === 'closed') - (st[b] === 'closed') || path(s, a).length - path(s, b).length || quick(a, b)), s, id => st[id] === 'closed' ? closed(s, id) ? `Not for the ${lower(CALLINGS[s.calling].name)}` : `You chose ${TECHS[path(s, id).map(i => barred(s, i)).find(Boolean)]?.name || 'another way'} instead` : `Needs ${listed(needsOf(s, id).filter(n => !known(s, n)).map(n => TECHS[n].name))} first`);
+        fill(G.open, take(here.filter(i => st[i] === 'open')).sort(quick), s, hint); fill(G.later, take(here.filter(i => st[i] === 'later' || st[i] === 'closed')).sort((a, b) => (st[a] === 'closed') - (st[b] === 'closed') || path(s, a).length - path(s, b).length || quick(a, b)), s, id => st[id] === 'closed' ? why(s, id) : `Needs ${listed(needsOf(s, id).filter(n => !known(s, n)).map(n => TECHS[n].name))} first`);
         const done = here.filter(i => st[i] === 'known').sort((a, b) => s.tech.done[b] - s.tech.done[a]); fill(past, past.open ? done : done.slice(0, 0), s, id => brief(s, id)); show(past, done.length); text(sum, `Known: ${count(done.length, 'idea')}`);
     } };
 }
@@ -183,7 +183,7 @@ panel('research', {
         function refresh(s) {
             const t = s.tech.now, net = ideas(s).net; text(nowName, t ? TECHS[t].name : 'Nobody is working on an idea'); text(nowSays, t ? s.tech.short ? `Slow without ${lower(GOODS[s.tech.short].name)}` : `${upper(span(wait(s, t)))} left${s.tech.queue.length ? `, then ${TECHS[s.tech.queue[0]].name}${s.tech.queue.length > 1 ? ` and ${s.tech.queue.length - 1} more` : ''}` : ''}` : 'Choose one below'); text(rate, `${per(net)}`); mark(now, 'alarm', !t); bar.set(t ? 1 - left(s, t) / cost(s, t) : 0); legend(); if (mode === 'tree') tree.refresh(s); else list.refresh(s); if (id) info.refresh(s);
         }
-        const lead = to => { if (!to) return null; if (to.tech && TECHS[to.tech]) return to.tech; if (to.opens) return (OPENS[to.opens] || []).find(i => !never(app.s, i)) || OPENS[to.opens]?.[0] || null; return null; }, target = lead(how); show(info.el, false); show(list.el, false); tree.size(); const s = app.s, help = nextFor(s); tree.start(s, target || s.tech.now || help); legend(); if (target) { pick(target); tree.lit(target); } else if (help && !s.tech.now && Object.keys(s.tech.done).length < 5) pick(help); // the first few times, the idea that helps most is open already
+        const lead = to => { if (!to) return null; if (to.tech && TECHS[to.tech]) return to.tech; if (to.opens) return opener(app.s, to.opens) || OPENS[to.opens]?.[0] || null; return null; }, target = lead(how); show(info.el, false); show(list.el, false); tree.size(); const s = app.s, help = nextFor(s); tree.start(s, target || s.tech.now || help); legend(); if (target) { pick(target); tree.lit(target); } else if (help && !s.tech.now && Object.keys(s.tech.done).length < 5) pick(help); // the first few times, the idea that helps most is open already
         return { refresh, follow(to) { const t = lead(to); if (t) { if (id === t) id = null; pick(t); tree.lit(t); } }, back() { if (id) { pick(null); return true; } return false; }, close() { watch.disconnect(); tree.close(); box.classList.remove('tr-room'); } };
     }
 });

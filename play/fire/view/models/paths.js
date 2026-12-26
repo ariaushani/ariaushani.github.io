@@ -9,13 +9,14 @@
 //
 // cloak, turned: a smooth skin over rows of points, and something round as from a potter's wheel.
 import { FLAG, SWAY } from '../kit.js';
-import { flames, jar, logs, sack, straw } from './age1.js';
-import { dot, spike, stone } from './nature.js';
+import { flames, jar, logs, pole, sack, straw } from './age1.js';
+import { door, flat, win } from './age2.js';
+import { by, dot, minus, spike, stone, times } from './nature.js';
 
 const GRASS = [118, 148, 80], GRASS2 = [106, 138, 76]; // as the meadows of ground.js
-const T = Math.PI * 2, by = (n, m = 0) => { const s = Math.sin(n * 127.1 + m * 311.7 + 1.7) * 43758.5453; return s - Math.floor(s); }, minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], times = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], far = (a, b) => Math.hypot(...minus(a, b));
+const T = Math.PI * 2, far = (a, b) => Math.hypot(...minus(a, b));
 const bark = ['bark', 'bark'], plank = ['wood', 'planks'], soft = c => [c, 'leaves'], hot = (c, glow = 1) => [c, 'plain', { glow }], TEAM = ['white', 'plain', { team: 1 }], FLY = ['white', 'hide', { team: 1, thin: 1 }], SOOT = [64, 54, 54], CRUST = [[204, 138, 70], 'plaster'];
-const pole = (g, a, b, t = .05, c = bark) => g.beam(a, b, t, c), path = (g, points, t, c) => { for (let i = 1; i < points.length; i++) g.beam(points[i - 1], points[i], t, c); };
+const path = (g, points, t, c) => { for (let i = 1; i < points.length; i++) g.beam(points[i - 1], points[i], t, c); };
 // Round about: the angle 0 looks to +z and grows towards +x.
 const ring = (n, fn, off = 0) => { for (let i = 0; i < n; i++) { const a = i / n * T + off; fn(Math.sin(a), Math.cos(a), i, a); } };
 // An outline that nobody drew with a compass, for slabs of earth, ash and mud.
@@ -59,8 +60,6 @@ function boat(g, { L = 1, W = .34, H = .46, high = 1, ribs = 0, skin = 'wood', r
     const P = (t, k, s) => { const a = k * Math.PI / 2, lo = .26 * H * Math.abs(t) ** 3.4, up = H * (1 + .42 * t * t); return [t * L * (.86 + .14 * k), lo + (up - lo) * (1 - Math.cos(a)), s * (W * (1 - Math.abs(t) ** 2.5) + .014) * Math.sin(a) ** .8]; }, at = i => i / n * 2 - 1;
     for (const s of [1, -1]) { cloak(g, [0, .3, .62, .82, 1].map(k => Array.from({ length: n + 1 }, (_, i) => P(at(s > 0 ? i : n - i), k * (typeof high === 'function' ? high(s) : high), s))), [skin, 'logs', { thin: 1 }]); if (rail) path(g, Array.from({ length: n + 1 }, (_, i) => P(at(i), typeof high === 'function' ? high(s) : high, s)), .038, rail); for (let i = 0; i < ribs; i++) path(g, [0, .35, .7, 1].map(k => { const p = P((i + .5) / ribs * 1.72 - .86, k * 1.04, s); return [p[0], p[1] + .02, p[2] * .95]; }), .045, 'pale'); path(g, [0, .5, 1].map(k => { const p = P(s, k * 1.12, 1); return [p[0] + s * .02, p[1] + .01, 0]; }), .065, rail || 'dark'); } g.beam([-L * .84, .0, 0], [L * .84, .0, 0], .065, rail || 'dark'); return P;
 }
-// A house of clay as in age2.js, with its beams, a window and a door.
-const clayhouse = (g, x, y, z, w, h, d, c) => { g.soft(x, y, z, w, h + .1, d, [c, 'plaster'], { r: Math.min(.28, w * .3, d * .3), lean: .035, lip: .11, wall: .06, round: .045, top: ['mud', 'earth'] }); const n = Math.round(w / .3); for (let i = 0; i < n; i++) { const q = x + (i - (n - 1) / 2) * .27; g.beam([q, y + h - .12, z + d / 2 - .05], [q, y + h - .12, z + d / 2 + .1], .055, 'bark'); } }, win = (g, x, y, z, w = .2, h = .24) => { g.box(x, y, z - .02, w, h, .05, ['night', 'windows']); g.box(x, y + h, z, w + .1, .045, .05, 'wood'); g.box(x, y - .03, z + .01, w + .06, .035, .06, 'plaster'); }, door = (g, x, y, z, w = .32, h = .58, c = 'dark') => { g.arch(x, y, z, w + .12, h + .07, ['plaster', 'plain'], { deep: .05 }); g.arch(x, y, z + .015, w, h, [c, 'planks'], { deep: .05 }); };
 // Straw over a long house, its ridge along x: the ends stand out and rise, the middle sinks a little. gable: [x, half its depth, where it begins, skin] closes both ends up to the straw.
 function thatched(g, y, z, L, D, H, skin, { n = 8, rise = .10, thick = .09, gable } = {}) {
     const S = [[1, 0], [.84, .22], [.62, .50], [.38, .76], [.16, .95], [0, 1], [-.16, .95], [-.38, .76], [-.62, .50], [-.84, .22], [-1, 0]], P = (i, [a, b], in1 = 0) => { const u = i / n * 2 - 1; return [u * L / 2, y + b * H * (1 - rise + rise * u * u) - in1 + (1 - b) * .03 * Math.sin(i * 2.4), z + a * (D / 2 - in1 * .4)]; };
@@ -152,7 +151,7 @@ export const models = {
         const B = v === 2 ? [[-.70, .74, 1.25, 'wheat'], [-.42, .86, .9, 'berry'], [.10, .84, 1, 'crop']] : [[m * .74, .40, 1.3, 'wheat'], [m * .80, .74, .95, 'straw'], [m * .52, .80, 1.05, 'crop'], [m * -.80, .52, 1, 'wheat']]; for (const [a, b, s, c] of B) basket(g, a, b, s, c); g.at(m * -.62, 0, .82, .1, 1, g => { g.soft(0, 0, 0, .46, .025, .28, ['reed', 'stripes'], { r: .05, round: .01 }); for (let i = 0; i < 3; i++) g.box(-.14 + i * .14, .02, 0, .09, .02, .20, ['wheat', 'ochre', 'bone'][i]); }); if (v === 1) jar(g, .86, .1, 1.1); g.spot('door', x, 0, 1);
     },
     bakehouse(g) {
-        g.soft(0, 0, 0, 2.96, .025, 1.96, [[190, 156, 110], 'earth'], { r: .42, round: .02, lean: .02 }); clayhouse(g, -.66, 0, -.32, 1.56, .92, 1.16, 'mud'); g.soft(-.30, .92, -.42, .66, .42, .62, ['plaster', 'plaster'], { r: .16, lean: .03, lip: .07, wall: .05, round: .04, top: ['mud', 'earth'] }); win(g, -.30, 1.06, -.10, .18, .18); g.soft(-1.02, .90, -.42, .46, .03, .60, ['linen', 'stripes'], { r: .05, round: .01 }); for (let i = 0; i < 6; i++) loaf(g, -1.14 + (i % 2) * .22, .935, -.62 + (i >> 1) * .20, .85, [[222, 176, 110], 'plaster']);
+        g.soft(0, 0, 0, 2.96, .025, 1.96, [[190, 156, 110], 'earth'], { r: .42, round: .02, lean: .02 }); flat(g, -.66, 0, -.32, 1.56, .92, 1.16, 'mud'); g.soft(-.30, .92, -.42, .66, .42, .62, ['plaster', 'plaster'], { r: .16, lean: .03, lip: .07, wall: .05, round: .04, top: ['mud', 'earth'] }); win(g, -.30, 1.06, -.10, .18, .18); g.soft(-1.02, .90, -.42, .46, .03, .60, ['linen', 'stripes'], { r: .05, round: .01 }); for (let i = 0; i < 6; i++) loaf(g, -1.14 + (i % 2) * .22, .935, -.62 + (i >> 1) * .20, .85, [[222, 176, 110], 'plaster']);
         win(g, -1.10, .44, .265); door(g, -.30, 0, .26, .34, .60, 'ink'); g.box(.13, .42, -.30, .03, .20, .24, ['night', 'windows']);
         // The oven: a dome of clay on a foot of brick, black above its mouth.
         const X = .78, Z = -.30; g.tube(X, 0, Z, .66, .22, ['brick', 'brick'], { top: .64, sides: 18, cap: 'clay' }); turned(g, X, .22, Z, [[.58, 0], [.59, .14], [.53, .38], [.40, .60], [.22, .74], [.12, .77]], ['clay', 'plaster'], { sides: 18 }); g.tube(X, .96, Z, .13, .26, ['brick2', 'brick'], { top: .11, sides: 9, cap: 'ink' }); g.arch(X, .20, .26, .58, .50, ['brick', 'brick'], { deep: .18, sides: 9 }); g.arch(X, .22, .345, .42, .38, [SOOT, 'plain'], { deep: .04, sides: 9 }); g.arch(X, .22, .36, .34, .30, hot('ember'), { deep: .03, sides: 8 }); g.arch(X, .22, .372, .20, .18, hot('fire'), { deep: .03, sides: 7 }); g.box(X, .14, .42, .56, .07, .20, ['stone', 'blocks']); loaf(g, X - .10, .21, .44); loaf(g, X + .12, .21, .43, .9); g.beam([X + .30, .24, .46], [X + .62, .92, -.02], .03, 'pale'); g.beam([X + .22, .22, .52], [X + .32, .25, .46], .12, 'pale');

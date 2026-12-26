@@ -1,21 +1,24 @@
 // Ideas: one is worked on at a time, others wait in a row behind it. Doing a thing makes the idea of it easier (an insight), and so does knowing people who have it already.
-import { AGES, TECHS, nowGoods } from '../data/index.js';
-import { CALLINGS } from '../data/callings.js';
+import { AGES, BUILDS, OPENS, TECHS, nowGoods } from '../data/index.js';
+import { CALLINGS, binds } from '../data/callings.js';
 import { SEASON, command, everySecond, kept, news, remember, source, span, sum, touch } from './core.js';
-import { ideas } from './town.js';
+import { ideas, shut } from './town.js';
 import { ask } from './ask.js';
 
 export const INSIGHT = .3, SPREAD = .08;
 export const known = (s, id) => !!s.tech.done[id];
-// What this people will never learn in the first two ages. Nothing waits for it: what it needs itself is asked for in its place.
-export const closed = (s, id) => s.age < 3 && !!CALLINGS[s.calling]?.ideas.includes(id);
+// What this people will never learn as long as its calling binds. Nothing waits for it: what it needs itself is asked for in its place.
+export const closed = (s, id) => binds(s) && !!CALLINGS[s.calling]?.ideas.includes(id);
 export const needsOf = (s, id) => [...new Set(TECHS[id].needs.flatMap(n => closed(s, n) && !known(s, n) ? needsOf(s, n) : n))];
 export const ready = (s, id) => needsOf(s, id).every(n => known(s, n));
 // One of a pair of ways: taking one closes the other for good.
 export const barred = (s, id) => { const x = TECHS[id].not; return x && known(s, x) ? x : null; };
-export const never = (s, id) => closed(s, id) || !!barred(s, id);
+// Why an idea is out of reach for good, or nothing.
+export const never = (s, id) => closed(s, id) ? `Not for the ${CALLINGS[s.calling].name.toLowerCase()}` : barred(s, id) ? `You chose ${TECHS[barred(s, id)].name} instead` : '';
 // What can still be learned some day: not known, and not shut out.
 export const possible = (s, id) => TECHS[id].age <= s.age && !known(s, id) && !never(s, id);
+// The idea that would open a building, and what an idea would open for this people.
+export const opener = (s, kind) => (OPENS[kind] || []).find(i => possible(s, i)), openings = (s, id) => (TECHS[id].opens || []).filter(k => !BUILDS[k] || !shut(s, k));
 export const spread = kept((s, id) => Math.min(.32, s.peoples.filter(p => p.met && p.techs?.[id] && p.opinion > -30).length * SPREAD * (1 + sum(s, 'spread'))));
 export const cost = kept((s, id) => { const T = TECHS[id]; return Math.max(1, T.cost * (AGES[T.age - 1].idea || 1) * s.pace * (1 - (s.tech.insight[id] ? INSIGHT : 0)) * (1 - spread(s, id)) * Math.max(.4, 1 + sum(s, `idea@${T.branch}`)) * (T.age < s.age ? .6 ** (s.age - T.age) : 1)); });
 // What an idea uses besides thought, in the goods of today: what cost books yesterday costs coin once nobody counts books any more.
@@ -27,7 +30,7 @@ export const wait = (s, id) => { const r = ideas(s).net * (s.tech.short && s.tec
 export function path(s, id) { const out = [], go = i => { if (known(s, i) || out.includes(i)) return; for (const n of needsOf(s, i)) go(n); out.push(i); }; go(id); return out; }
 export const choices = s => Object.keys(TECHS).filter(id => possible(s, id) && ready(s, id));
 
-const blocked = (s, id) => { const T = TECHS[id]; if (known(s, id)) return [{ text: 'Your people know this.' }]; if (closed(s, id)) return [{ text: `The ${CALLINGS[s.calling].name.toLowerCase()} have no use for this.` }]; const x = barred(s, id); if (x) return [{ text: `You chose ${TECHS[x].name} instead.`, show: { tech: x } }]; if (T.age > s.age) return [{ text: 'That belongs to a later age.' }]; const far = path(s, id).find(i => TECHS[i].age > s.age || never(s, i)); return far && far !== id ? [{ text: `It needs ${TECHS[far].name}, which is closed to you.`, show: { tech: far } }] : []; };
+const blocked = (s, id) => { const T = TECHS[id]; if (known(s, id)) return [{ text: 'Your people know this.' }]; const no = never(s, id), x = barred(s, id); if (no) return [{ text: `${no}.`, show: x ? { tech: x } : undefined }]; if (T.age > s.age) return [{ text: 'That belongs to a later age.' }]; const far = path(s, id).find(i => TECHS[i].age > s.age || never(s, i)); return far && far !== id ? [{ text: `It needs ${TECHS[far].name}, which is closed to you.`, show: { tech: far } }] : []; };
 command('learn', { can: (s, c) => blocked(s, c.tech), act: (s, c) => { const way = path(s, c.tech); if (c.after) s.tech.queue.push(...way.filter(i => !s.tech.queue.includes(i) && i !== s.tech.now)); else { const rest = s.tech.queue.filter(i => !way.includes(i)); if (s.tech.now && !way.includes(s.tech.now)) rest.unshift(s.tech.now); s.tech.queue = [...way, ...(c.only ? [] : rest)]; s.tech.now = null; } next(s); } });
 command('unlearn', { can: (s, c) => s.tech.queue.includes(c.tech) || s.tech.now === c.tech ? [] : [{ text: 'It is not waiting.' }], act: (s, c) => { const gone = new Set([c.tech]); for (let more = true; more;) { more = false; for (const i of [s.tech.now, ...s.tech.queue]) if (i && !gone.has(i) && needsOf(s, i).some(n => gone.has(n))) { gone.add(i); more = true; } } s.tech.queue = s.tech.queue.filter(i => !gone.has(i)); if (gone.has(s.tech.now)) s.tech.now = null; next(s); } });
 export function next(s) { while (!s.tech.now && s.tech.queue.length) { const i = s.tech.queue.shift(); if (possible(s, i) && ready(s, i)) s.tech.now = i; } touch(s); }

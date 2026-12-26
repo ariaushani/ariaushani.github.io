@@ -5,7 +5,7 @@ export const flames = (g, x, y, z, k = 1) => { const OUT = [[255, 112, 36], 'pla
 export const jar = (g, x, z, s = 1, c = 'clay') => { g.tube(x, 0, z, .07 * s, .12 * s, c, { top: .12 * s, sides: 7 }); g.tube(x, .12 * s, z, .12 * s, .1 * s, c, { top: .05 * s, sides: 7 }); };
 export const sack = (g, x, z, c = 'cloth') => g.ball(x, .1, z, .12, .12, .1, c, { across: 5, down: 3 });
 export const logs = (g, x, z, turn = 0, n = 3) => g.at(x, 0, z, turn, 1, g => { for (let r = 0; r < n; r++) for (let i = 0; i < n - r; i++) g.beam([-.36, .07 + r * .12, (i - (n - r - 1) / 2) * .14], [.36, .07 + r * .12, (i - (n - r - 1) / 2) * .14], .12, ['bark', 'bark']); });
-const pole = (g, a, b, t = .05, c = ['bark', 'bark']) => g.beam(a, b, t, c);
+export const pole = (g, a, b, t = .05, c = ['bark', 'bark']) => g.beam(a, b, t, c);
 // A roof of reed or straw: thick, with round corners and a soft ridge.
 export const straw = (g, x, y, z, w, h, d, c = 'thatch', o = {}) => g.soft(x, y, z, w, h, d, [c, 'thatch'], { r: .22, lean: Math.min(w, d) / 2 - .16, round: .12, seg: 3, ...o });
 const thin = c => [c, 'thatch', { thin: 1 }], basket = (g, x, z, s = 1, fill) => { g.tube(x, 0, z, .11 * s, .15 * s, ['reed', 'thatch'], { top: .14 * s, sides: 8, cap: fill || 'dark' }); if (fill) g.ball(x, .15 * s, z, .11 * s, .06 * s, .11 * s, fill, { cut: .5, across: 6, down: 2, rough: .3 }); };

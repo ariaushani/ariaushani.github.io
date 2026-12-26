@@ -1,6 +1,6 @@
 // All content of all ages in one place.
 import * as a1 from './age1.js'; import * as a2 from './age2.js'; import * as a3 from './age3.js'; import * as a4 from './age4.js'; import * as a5 from './age5.js'; import * as a6 from './age6.js'; import * as a7 from './age7.js'; import * as a8 from './age8.js';
-import { LAWS, LEANINGS, TRADITIONS } from './lore.js'; import { events as ways } from './ways.js'; import { events as dangers } from './dangers.js'; import { events as rival } from './rival.js'; import { events as callings } from './callings.js';
+import { LAWS, LEANINGS, TRADITIONS } from './lore.js'; import { events as ways } from './ways.js'; import { events as dangers } from './dangers.js'; import { events as rival } from './rival.js'; import { CALLINGS, events as callings } from './callings.js';
 export { GOODS, goodsOf, inAge, nowGood, nowGoods } from './goods.js';
 const files = [a1, a2, a3, a4, a5, a6, a7, a8];
 export const AGES = files.map(f => f.age), BUILDS = {}, TECHS = {}, CHAPTERS = {}, EVENTS = {}, ENDINGS = {};
@@ -15,4 +15,6 @@ for (const more of [ways, dangers, rival, callings]) for (const k in more) EVENT
 export const STORY = { ages: 2 };
 // Which idea opens which building.
 export const OPENS = {}; for (const id in TECHS) for (const k of TECHS[id].opens || []) (OPENS[k] ||= []).push(id);
+// What only one calling builds, and what it never builds: also whatever none but its closed ideas would open.
+for (const B of Object.values(BUILDS)) if (B.own) CALLINGS[B.own].own.push(B.id); for (const C of Object.values(CALLINGS)) C.shut.push(...Object.keys(OPENS).filter(k => BUILDS[k] && OPENS[k].every(i => C.ideas.includes(i))));
 export { LAWS, LEANINGS, TRADITIONS };

@@ -4,7 +4,7 @@ import { SEASON, SEASONS, clamp, command, everySecond, kept, list, news, remembe
 import { KIND, MID, N, land } from './land.js';
 import { BESIDE } from '../data/beside.js';
 import { TALKS } from '../data/ways.js';
-import { CALLINGS, VOWS } from '../data/callings.js';
+import { CALLINGS, VOWS, binds } from '../data/callings.js';
 
 export const town = (s, c) => s.towns[c?.town || 0], home = s => s.towns[0];
 export const place = (T, id) => T.places.find(p => p.id === id);
@@ -67,8 +67,8 @@ export const crews = s => 2 + sum(s, 'crews');
 export const buildTime = (s, kind) => BUILDS[kind].time * Math.max(.3, 1 + sum(s, 'buildtime')) * s.pace;
 // Everything the people know how to build now. A thing is open when it needs no idea, or the idea is known; old versions go when a newer one is open.
 export const open = (s, kind) => { const B = BUILDS[kind]; return !B.wild && B.age <= s.age && (B.free || !!s.open[kind]) && !shut(s, kind); };
-// Why this people will never build it, in the first two ages: what only others build, what its calling leaves alone, what it has vowed. Else nothing.
-export function shut(s, kind) { const B = BUILDS[kind], C = CALLINGS[s.calling]; if (B.own && B.own !== s.calling) return `Only the ${CALLINGS[B.own].name.toLowerCase()} build this.`; if (s.age > 2) return ''; if (C?.shut.includes(kind)) return `The ${C.name.toLowerCase()} do not build this.`; for (const v in s.vows || {}) { const a = VOWS[v]?.answers[s.vows[v]]; if (a?.shut?.includes(kind)) return `You vowed not to: ${a.label.toLowerCase()}.`; } return ''; }
+// Why this people will never build it: what only others build, what its calling leaves alone, what it has vowed. Else nothing.
+export function shut(s, kind) { const B = BUILDS[kind], C = CALLINGS[s.calling]; if (B.own && B.own !== s.calling) return `Only the ${CALLINGS[B.own].name.toLowerCase()} build this.`; if (!binds(s)) return ''; if (C?.shut.includes(kind)) return `The ${C.name.toLowerCase()} do not build this.`; for (const v in s.vows) { const a = VOWS[v]?.answers[s.vows[v]]; if (a?.shut?.includes(kind)) return `You vowed not to: ${a.label.toLowerCase()}.`; } return ''; }
 // Is `to` a later form of `kind`? (campfire → assembly court → royal hall …)
 const AFTER = new Map(), LEADS = new Map(); for (const id in BUILDS) for (const f of BUILDS[id].from || []) { if (!AFTER.has(f)) AFTER.set(f, []); AFTER.get(f).push(id); }
 const cameFrom = to => { let m = LEADS.get(to); if (!m) { LEADS.set(to, m = new Set()); for (const f of BUILDS[to]?.from || []) { m.add(f); for (const g of cameFrom(f)) m.add(g); } } return m; };
@@ -191,6 +191,7 @@ export const sites = T => T.places.filter(p => p.built < 1 || p.next);
 export const limit = (s, kind) => { const B = BUILDS[kind]; return B.unique ? 1 : B.limit ? B.limit + Math.round(sum(s, `limit@${B.line}`)) : 99; };
 // How many places of its line are taken, as the limit counts them.
 const taken = (s, T, kind) => { const B = BUILDS[kind]; return T.places.filter(p => build(p).line === B.line && (p.kind === kind || !B.unique) && !build(p).wild).length; };
+export const atLimit = (s, T, kind) => taken(s, T, kind) >= limit(s, kind);
 // The older building here that grows into this kind, where a second one beside it makes no sense or has no room. It is turned into the new one; nothing else is put up.
 // A building here that can become this one.
 export const older = (T, kind) => T.places.find(p => leadsTo(p.kind, kind) && !p.next);

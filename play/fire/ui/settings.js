@@ -1,13 +1,14 @@
 // Settings, saved games, help, and the page behind "More" on a phone.
 import { block, button, each, icon, lower, make, panel, switcher, text, toggle } from './dom.js';
 import { ago, filePick, slotList } from './title.js';
+import { FITS } from './shell.js';
 import { SEASONS, season, year, yearAt } from '../sim/core.js';
 
 panel('more', {
     title: 'More', icon: 'more',
     open(box, app) {
         const ul = make('ul', 'list'); box.append(ul);
-        return { refresh(s) { const all = [...app.shell.tabs().slice(4), ['settings', 'Settings', 'settings', null, 'Saved games, music and sounds, help.']]; app.head({ title: `${s.name}, ${lower(SEASONS[season(s)])} of year ${year(s)}` }); each(ul, all, t => t[0], ([id, name, sign, , says]) => { const dot = make('i', 'dot'); return { el: make('li', '', button('item', [icon(sign), make('span', 'words', make('b', '', name), make('small', '', says)), dot, make('span', 'go', icon('back'))], () => app.open(id, null, { keep: true }))), dot, id }; }, row => { row.dot.hidden = s.ui.tabs?.[row.id] !== 1; }); } };
+        return { refresh(s) { const all = [...app.shell.tabs().slice(FITS), ['settings', 'Settings', 'settings', null, 'Saved games, music and sounds, help.']]; app.head({ title: `${s.name}, ${lower(SEASONS[season(s)])} of year ${year(s)}` }); each(ul, all, t => t[0], ([id, name, sign, , says]) => { const dot = make('i', 'dot'); return { el: make('li', '', button('item', [icon(sign), make('span', 'words', make('b', '', name), make('small', '', says)), dot, make('span', 'go', icon('back'))], () => app.open(id, null, { keep: true }))), dot, id }; }, row => { row.dot.hidden = s.ui.tabs?.[row.id] !== 1; }); } };
     }
 });
 

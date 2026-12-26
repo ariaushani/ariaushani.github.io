@@ -21,11 +21,11 @@ import { BOB, FLAP, HEAD, LEGL, LEGR, ROLL, SWAY } from '../kit.js';
 
 // A colour of our own may be written plainly as [r, g, b].
 export const S = c => typeof c?.[0] === 'number' ? [c] : c;
-const T2 = Math.PI * 2, by = (n, m = 0) => { const s = Math.sin(n * 127.1 + m * 311.7 + 1.7) * 43758.5453; return s - Math.floor(s); };
+const T2 = Math.PI * 2; export const by = (n, m = 0) => { const s = Math.sin(n * 127.1 + m * 311.7 + 1.7) * 43758.5453; return s - Math.floor(s); };
 const soft = c => [c, 'leaves']; // thin things in this skin are not darkened by the outline
 const HORN = soft([222, 196, 150]); // and a little glow (over .1) keeps the snow off: water, oil
 const ring = (n, fn, off = 0) => { for (let i = 0; i < n; i++) { const a = i / n * T2 + off; fn(Math.cos(a), Math.sin(a), i, a); } };
-const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], times = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+export const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], times = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
 // A thorn, a blade of grass, a bare twig, an antler: 3 or 4 triangles from a to a point at b.
 export function spike(g, a, b, r, skin, sides = 3) {

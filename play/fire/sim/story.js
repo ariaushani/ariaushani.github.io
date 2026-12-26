@@ -2,8 +2,8 @@
 import { AGES, BUILDS, CHAPTERS, EVENTS, GOODS, LEANINGS, STORY, TECHS, TRADITIONS, goodsOf } from '../data/index.js';
 import { CALLINGS } from '../data/callings.js';
 import { YEAR, act, clamp, command, everySecond, kept, lasting, lower, news, remember, source, touch } from './core.js';
-import { assign, cap, home, join, leave } from './town.js';
-import { learn } from './research.js';
+import { assign, cap, home, join, leave, shut } from './town.js';
+import { INSIGHT, closed, learn } from './research.js';
 import { roll, weighted } from './rng.js';
 import { ask } from './ask.js';
 
@@ -26,14 +26,15 @@ const span = t => { const n = Math.round(t / YEAR * 2) / 2; return n === 1 ? 'a 
 // Every effect in plain words: [{ text, good: true | false | null }].
 export const tell = (s, effects) => (effects || []).flatMap(e => {
     if (e.call) { const a = acts[e.call]; if (a?.means) return tell(s, a.means(s, e)); const t = a?.says?.(s, e); return t ? { text: t, good: e.nice ?? null } : null; }
-    if (e.good) return { text: `${e.add > 0 ? '+' : '−'}${Math.abs(Math.round(e.add))} ${GOODS[e.good].name.toLowerCase()}`, good: e.add > 0 }; if (e.people) return { text: `${e.people > 0 ? '+' : '−'}${Math.abs(e.people)} ${Math.abs(e.people) === 1 ? 'person' : 'people'}`, good: e.people > 0 }; if (e.ideas) return { text: `+${e.ideas} ideas`, good: true }; if (e.tech) return { text: `Learn ${TECHS[e.tech].name}`, good: true }; if (e.insight) return { text: `${TECHS[e.insight].name}: 30% fewer ideas`, good: true };
+    if (e.good) return { text: `${e.add > 0 ? '+' : '−'}${Math.abs(Math.round(e.add))} ${GOODS[e.good].name.toLowerCase()}`, good: e.add > 0 }; if (e.people) return { text: `${e.people > 0 ? '+' : '−'}${Math.abs(e.people)} ${Math.abs(e.people) === 1 ? 'person' : 'people'}`, good: e.people > 0 }; if (e.ideas) return { text: `+${e.ideas} ideas`, good: true }; if (e.tech) return { text: `Learn ${TECHS[e.tech].name}`, good: true }; if (e.insight) return { text: `${TECHS[e.insight].name}: ${INSIGHT * 100}% fewer ideas`, good: true };
     if (e.key) { const bad = /^(cost|idea@|buildtime|eat|cold|use|upkeep|risk|unrest|launchcost|missionrisk)/.test(e.key) ? e.by > 0 : e.by < 0; return { text: `${amount(e.key, e.by)} ${keyName(e.key)}${e.for ? ` for ${e.for >= YEAR ? span(e.for) : 'a season or so'}` : ''}`, good: !bad, key: e.key, by: e.by, span: e.for ? ` for ${e.for >= YEAR ? span(e.for) : 'a season or so'}` : '' }; } if (e.trust) return { text: `${e.by > 0 ? '+' : '−'}${Math.abs(e.by)} trust ${e.trust === 'met' ? 'with everyone you know' : `with ${s.peoples.find(p => p.id === e.trust)?.name || 'them'}`}`, good: e.by > 0 }; return null;
 }).filter(Boolean);
 
 /* ---------- chapters and goals ---------- */
 
-// A chapter is told the way of the people it is about (`as`), with the goals that are theirs: `own` ones of one calling, and none that their calling skips.
-export const chapters = kept(s => CHAPTERS[s.age].map(c => ({ ...c, ...c.as?.[s.calling], goals: c.goals.filter(g => (!g.own || g.own === s.calling) && !(s.calling && g.skip?.includes(s.calling))) }))), chapter = s => chapters(s)[s.story.chapter] || null;
+// A chapter is told the way of the people it is about (`as`), with the goals that are theirs: `own` is for one calling only, `skip` for all but some, and nobody is asked for what is shut to them.
+const theirs = (s, x) => !x.own || x.own === s.calling, asks = (s, g) => theirs(s, g) && !g.skip?.includes(s.calling) && !(g.show?.build && shut(s, g.show.build)) && !(g.show?.tech && closed(s, g.show.tech));
+export const chapters = kept(s => CHAPTERS[s.age].map(c => ({ ...c, ...c.as?.[s.calling], goals: c.goals.filter(g => asks(s, g)) }))), chapter = s => chapters(s)[s.story.chapter] || null;
 // The ideas that an age asks for.
 export const keysOf = s => CALLINGS[s.calling]?.keys[s.age] || AGES[s.age - 1].keys;
 // The great trial of an age, or a winter that is held for it: nothing else begins then.
@@ -55,7 +56,7 @@ everySecond(40, s => {
 
 /* ---------- things that happen ---------- */
 
-export const fits = (s, e) => (!e.once || !s.story.seen[e.id]) && (!s.story.seen[e.id] || s.t - s.story.seen[e.id] > (e.again || YEAR * 6)) && (!e.chapter || (s.story.chapter >= e.chapter[0] && s.story.chapter <= (e.chapter[1] ?? 99))) && (!e.when || e.when(s, ask(s)));
+export const fits = (s, e) => (!e.once || !s.story.seen[e.id]) && (!s.story.seen[e.id] || s.t - s.story.seen[e.id] > (e.again || YEAR * 6)) && (!e.chapter || (s.story.chapter >= e.chapter[0] && s.story.chapter <= (e.chapter[1] ?? 99))) && theirs(s, e) && (!e.when || e.when(s, ask(s)));
 export const showing = (s, e = s.story.event) => { const E = e && EVENTS[e.id], v = x => typeof x === 'function' ? x(s, e.data || {}, ask(s)) : x; return E ? { ...E, ...e, icon: v(E.icon), title: v(E.title), text: v(E.text), picks: v(E.picks) } : null; };
 // What is small does not stop the time. It stands beside everything else as s.story.aside, and when nobody has answered after a while, the people decide by themselves.
 export const ASIDE = 75;
@@ -69,8 +70,8 @@ command('answer', { // aside: the answer to what is small; alone: nobody gave it
 // What an answer brings long afterwards ({ after, text, does } as `echo` of the answer, or of how its chance fell): told as a note, and most of it stays for good.
 const ECHO = 480;
 function echo(s, l) {
-    const E = showing(s, l), p = E?.picks?.[l.pick], x = l.won === null ? p?.echo : (l.won ? p?.win : p?.lose)?.echo; if (!x) return; const does = typeof x.does === 'function' ? x.does(s, l.data || {}, ask(s)) : x.does || [], text = typeof x.text === 'function' ? x.text(s, l.data || {}) : x.text;
-    apply(s, does.map(e => ({ why: E.title, ...e }))); remember(s, text, E.icon); news(s, { type: 'echo', icon: E.icon, title: E.title, text, tells: tell(s, does) });
+    const E = showing(s, l), p = E?.picks?.[l.pick], x = l.won === null ? p?.echo : (l.won ? p?.win : p?.lose)?.echo; if (!x) return; const does = x.does.filter(e => !s.tech.done[e.tech || e.insight]);
+    apply(s, does.map(e => ({ why: E.title, ...e }))); remember(s, x.text, E.icon); news(s, { type: 'echo', icon: E.icon, title: E.title, text: x.text, tells: tell(s, does) });
 }
 const asked = (s, c) => c.aside ? s.story.aside : s.story.event;
 // Without the player they choose what costs least.
