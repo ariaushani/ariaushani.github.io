@@ -7,8 +7,8 @@ import { AGES, CHAPTERS, EVENTS, GOODS, TECHS, goodsOf } from '../data/index.js'
 import { COLOURS, CRAFTS, DEMANDS, FINDINGS, FRIENDLY, GROUPNAMES, MOTIONS, NEEDED, PEOPLES, QUARRELS, REQUESTS, RULERNAMES, TITLES, TRAITS, TREATIES, TROUBLES, VALUE, WORKS, events } from '../data/peoples.js';
 import { SEASON, YEAR, can, clamp, command, everySecond, lasting, news, remember, setFlows, source, span, sum, touch } from './core.js';
 import { acts, happen, learnedIn, opened, turning, KEYNAMES } from './story.js';
-import { cost, known, learn, ready } from './research.js';
-import { cap, eaten, home, join as arrive, rates, total } from './town.js';
+import { cost, known, ready } from './research.js';
+import { cap, eaten, home, join as arrive, total } from './town.js';
 import { questions } from './ask.js';
 import { hash, pick, roll, weighted } from './rng.js';
 import { advisers } from './advice.js';
@@ -133,7 +133,7 @@ export function giftWorth(s, id, good, n) {
 export const giftIdeas = (s, id) => { const T = home(s), p = personOf(s, id), e = noEnvoy(s); return goodsOf(s.age).map(g => { const base = Math.max(2, Math.round(11 * SCALE[s.age - 1] / VALUE[g] * .8)), have = Math.floor(T.goods[g] || 0), keep = g === 'food' ? eaten(s, T) * 2 : 0, n = Math.min(base, Math.floor((have - keep) * .6)); return n >= 2 ? { good: g, n, ...giftWorth(s, id, g, n), ok: !e, left: have - n } : null; }).filter(x => x && x.by > 0).sort((a, b) => b.by - a.by || (T.goods[b.good] / Math.max(1, cap(s, T, b.good))) - (T.goods[a.good] / Math.max(1, cap(s, T, a.good)))).slice(0, 4).map(x => ({ ...x, for: p.id })); };
 command('gift', {
     can: (s, c) => { const no = known_(s, c.people); if (no.length) return no; const have = Math.floor(home(s).goods[c.good] || 0); return [noEnvoy(s), c.n > 0 ? null : { text: 'An empty basket is not a gift.' }, have < c.n ? { text: `You have ${have} ${low(c.good)}, and want to give ${c.n}.`, show: { good: c.good } } : null]; },
-    act: (s, c) => { const p = personOf(s, c.people), { by } = giftWorth(s, c.people, c.good, c.n); home(s).goods[c.good] -= c.n; const m = p.memory.find(m => m.why === 'Your gifts'); const k = 1 + sum(s, 'trust'); remind(s, p, by / k, 'Your gifts', YEAR * 9, 38); void m; send(s, p, `A gift of ${low(c.good)}`); s.tally.gifts = (s.tally.gifts || 0) + 1; say(s, `The ${p.name} thank you for the ${low(c.good)}.`, [{ text: `+${by} trust with ${p.name}`, good: true }]); news(s, { type: 'trust', people: p.id, by, why: 'Your gifts' }); return by; }
+    act: (s, c) => { const p = personOf(s, c.people), { by } = giftWorth(s, c.people, c.good, c.n); home(s).goods[c.good] -= c.n; const k = 1 + sum(s, 'trust'); remind(s, p, by / k, 'Your gifts', YEAR * 9, 38); send(s, p, `A gift of ${low(c.good)}`); s.tally.gifts = (s.tally.gifts || 0) + 1; say(s, `The ${p.name} thank you for the ${low(c.good)}.`, [{ text: `+${by} trust with ${p.name}`, good: true }]); news(s, { type: 'trust', people: p.id, by, why: 'Your gifts' }); return by; }
 });
 
 // How much trust this people wants for a treaty: the ruler and the character move it.
@@ -266,7 +266,7 @@ function vanish(s, p, into) { const A = s.affairs; A.gone.push({ id: p.id, name:
 // A weak people looks for shelter: with the neighbour it likes best, or with us.
 function fold(s, p) { const list = s.peoples.filter(q => q !== p && !warBetween(s, p.id, q.id)).map(q => ({ q, v: tieOf(s, p.id, q.id).by - steps(p.home, q.home) * 9 + (near(s, p, q) ? 25 : 0) })).sort((a, b) => b.v - a.v)[0]; if (list) merge(s, p, list.q, `The last families of the ${p.name} have moved in with the ${list.q.name}. They took their names with them.`); }
 function split(s, p) {
-    const away = p.lands.filter(l => l !== p.home).sort((a, b) => steps(p.home, b) - steps(p.home, a)), first = away[0], n = Math.max(1, Math.floor(p.lands.length * .4)), lands = [first, ...away.slice(1).sort((a, b) => steps(first, a) - steps(first, b))].slice(0, n), old = s.affairs.gone.find(g => lands.includes(g.home)), name = old ? null : null; void name; p.lands = p.lands.filter(l => !lands.includes(l)); p.unity = 70; p.hurt = Math.min(.6, p.hurt + .12);
+    const away = p.lands.filter(l => l !== p.home).sort((a, b) => steps(p.home, b) - steps(p.home, a)), first = away[0], n = Math.max(1, Math.floor(p.lands.length * .4)), lands = [first, ...away.slice(1).sort((a, b) => steps(first, a) - steps(first, b))].slice(0, n), old = s.affairs.gone.find(g => lands.includes(g.home)); p.lands = p.lands.filter(l => !lands.includes(l)); p.unity = 70; p.hurt = Math.min(.6, p.hurt + .12);
     const q = old ? again(s, old, lands) : begin(s, { land: first, lands, ...(s.affairs.unused.length ? {} : { like: p, name: fresh(s, p) }) }); q.level = p.level; q.age = p.age; if (p.met) { q.met = s.t; q.memory = p.memory.filter(m => worth(s, m) > 4).map(m => ({ ...m, by: m.by * .5 })); tune(s, q); } stock(s, q); const t = tieFor(s, p.id, q.id); t.by = -20; t.base = 5; t.truce = s.t + TRUCE; p.rest = q.rest = s.t + YEAR * 5; tale(s, old ? `The ${q.name} are back. ${landName(first)} has broken away from the ${p.name}, and lit the old fire again.` : `${landName(first)} has broken away from the ${p.name}. The people there call themselves the ${q.name}.`, [p.id, q.id], 'sword', true); return q;
 }
 const fresh = (s, p) => { const base = p.name.replace(/^(Free|New|Lower|Upper|Far|Old) /, ''); return ['Free', 'New', 'Upper', 'Far', 'Lower', 'Old'].map(x => `${x} ${base}`).find(n => !s.peoples.some(q => q.name === n)) || `Other ${base}`; };
@@ -379,4 +379,4 @@ advisers.push((s, T, add) => {
 });
 habits.push((s, goal) => { if (!s.affairs || goal.show?.tab !== 'peoples' && !(goal.show?.tech === 'envoys')) return false; const b = bestOffer(s); if (b) return act_(s, { do: 'treaty', people: b.p.id, kind: b.kind }); const x = bestGift(s, 60); return x ? act_(s, { do: 'gift', people: x.p.id, good: x.g.good, n: x.g.n }) : false; });
 habits.push(s => { if (!s.affairs || s.t % 60 >= 6) return false; const b = bestOffer(s); return b && s.t > (b.p.met || 0) + 120 ? act_(s, { do: 'treaty', people: b.p.id, kind: b.kind }) : false; });
-import { act } from './core.js'; const act_ = (s, c) => act(s, c).ok; void rates; void learn;
+import { act } from './core.js'; const act_ = (s, c) => act(s, c).ok;

@@ -17,7 +17,7 @@ export function createFolk(px, solid, { ground, ways }) {
     const group = new THREE.Group(), x = new Float32Array(MANY), z = new Float32Array(MANY), dir = new Float32Array(MANY), pace = new Float32Array(MANY), timer = new Float32Array(MANY), phase = new Float32Array(MANY), gx = new Float32Array(MANY), gz = new Float32Array(MANY), state = new Uint8Array(MANY), then = new Uint8Array(MANY), step1 = new Uint8Array(MANY), at = new Int32Array(MANY), long = new Int32Array(MANY), trail = new Int32Array(MANY * LONG), seed = new Float32Array(MANY), tint = new Float32Array(MANY * 3), leaving = new Uint8Array(MANY), glad = new Float32Array(MANY), sits = new Uint8Array(MANY);
     const job = new Array(MANY).fill(null), home = new Array(MANY).fill(null), goal = new Array(MANY).fill(null), body = new Array(MANY).fill(''), lot = new Array(MANY).fill(null), out = new Int32Array(LONG), lots = new Map(); for (let i = 0; i < MANY; i++) seed[i] = hash(i, 3);
     let n = 0, age = 0, spots = [], stores = [], sites = [], fire = [36, 38, 1.3], coming = 0, hour = 9, first = true, name = '';
-    const wear = (i, args) => { const kind = body[i], key = `${kind}|${args}`; let l = lots.get(key); if (!l) { const [who, v] = kind.split(' '); l = new Lot(model(who, { v: +v, age, ...(who === 'child' || who === 'old' || who === 'priest' ? {} : { dye: 1 }), ...(args ? JSON.parse(args) : {}) }), solid, 8); lots.set(key, l); group.add(l.mesh); } lot[i] = l; };
+    let suit = false; const wear = (i, args) => { const kind = suit ? 'spaceman 0' : body[i]; if (suit) args = ''; const key = `${kind}|${args}`; let l = lots.get(key); if (!l) { const [who, v] = kind.split(' '); l = new Lot(suit ? model(who) : model(who, { v: +v, age, ...(who === 'child' || who === 'old' || who === 'priest' ? {} : { dye: 1 }), ...(args ? JSON.parse(args) : {}) }), solid, 8); lots.set(key, l); group.add(l.mesh); } lot[i] = l; };
     const TOOL = {}, LOAD = {}, toolOf = p => { if (!p) return ''; const t = p.site ? 'hammer' : WORK_TOOL[p.line] || (age > 4 ? '' : 'basket'); return t ? TOOL[t] ||= JSON.stringify({ hold: t }) : ''; }, loadOf = g => g ? LOAD[g] ||= JSON.stringify({ carry: g }) : '';
     function born(i) { const r = hash(i, 11), v = i % 4 < 2 ? 0 : 1; body[i] = i > 5 && r < .13 ? `child ${i % 4}` : i > 5 && r < .22 ? `old ${i % 2}` : i % 2 ? `woman ${v + (i % 3 === 2 ? 1 : 0)}` : `man ${v + (i % 3 === 2 ? 1 : 0)}`; const d = DYES[age] || DYES[Math.max(...Object.keys(DYES).map(Number))], c = d[Math.floor(hash(i, 5) * d.length)]; for (let k = 0; k < 3; k++) tint[i * 3 + k] = Array.isArray(c) ? (c[k] > 1 ? c[k] / 255 : c[k]) : .8; pace[i] = .82 + hash(i, 8) * .3; if (body[i][0] === 'c') pace[i] *= 1.15; if (body[i][0] === 'o') pace[i] *= .72; leaving[i] = 0; glad[i] = 0; job[i] = home[i] = goal[i] = null; step1[i] = 0; }
 
@@ -27,14 +27,14 @@ export function createFolk(px, solid, { ground, ways }) {
         goal[i] = to; gx[i] = tx; gz[i] = tz; then[i] = after; const m = ways.route(ways.node(x[i], z[i]), node, out); long[i] = m; at[i] = m > 1 ? 1 : 0; const o = i * LONG; for (let k = 0; k < m; k++) trail[o + k] = out[k]; state[i] = WALK; sits[i] = 0;
     }
     // Nobody stops inside a wall or in the river.
-    const free = i => { const q = ways.node(gx[i], gz[i]); if (q !== Math.floor(gz[i] * 2) * 144 + Math.floor(gx[i] * 2) || ground.wet(gx[i], gz[i])) { gx[i] = ways.x[q]; gz[i] = ways.z[q]; } return q; };
+    const free = i => { const q = ways.node(gx[i], gz[i]); if (q !== Math.floor(gz[i] * 2) * M + Math.floor(gx[i] * 2) || ground.wet(gx[i], gz[i])) { gx[i] = ways.x[q]; gz[i] = ways.z[q]; } return q; };
     function spotIn(i, p) { // where at a place this person stands: among the bushes, or by the door
         const edge = p.site || p.open === 2; if (p.open || p.site) for (let k = 0, a = hash(i, p.id + Math.floor(rnd() * 7)) * 6.283; k < 6; k++, a += 1.05) { const r = edge ? 1.05 : .35 + rnd() * .5, e = edge ? .2 : 0; gx[i] = p.x + Math.cos(a) * (p.w / 2 * r + e); gz[i] = p.z + Math.sin(a) * (p.d / 2 * r + e); if (!ground.wet(gx[i], gz[i])) break; if (k === 5) { gx[i] = p.dx; gz[i] = p.dz; } }
         else { gx[i] = p.dx + (rnd() - .5) * .9; gz[i] = p.dz + (rnd() - .5) * .5; }
     }
     function toPlace(i, p, after, args) { spotIn(i, p); wear(i, args || ''); const q = p.wild || p.open === 1 ? p.node : free(i); for (let k = 0; k < 9 && ground.wet(gx[i], gz[i]); k++) { const u = p.x - gx[i], w = p.z - gz[i], m = Math.hypot(u, w) || 1; gx[i] += u / m * .18; gz[i] += w / m * .18; } walk(i, p, q, gx[i], gz[i], after); }
     function toFire(i) {
-        const court = fire[2] !== 1.35, r = fire[2] * (.92 + hash(i, 9) * .35); let q = 0; for (let k = 0, a = hash(i, 21 + Math.floor(rnd() * 3)) * 6.283; k < 6; k++, a += 1.05) { gx[i] = fire[0] + Math.cos(a) * r; gz[i] = fire[1] + Math.sin(a) * r; q = ways.node(gx[i], gz[i]); if (!court || q === Math.floor(gz[i] * 2) * 144 + Math.floor(gx[i] * 2)) break; if (k === 5) free(i); }
+        const court = fire[2] !== 1.35, r = fire[2] * (.92 + hash(i, 9) * .35); let q = 0; for (let k = 0, a = hash(i, 21 + Math.floor(rnd() * 3)) * 6.283; k < 6; k++, a += 1.05) { gx[i] = fire[0] + Math.cos(a) * r; gz[i] = fire[1] + Math.sin(a) * r; q = ways.node(gx[i], gz[i]); if (!court || q === Math.floor(gz[i] * 2) * M + Math.floor(gx[i] * 2)) break; if (k === 5) free(i); }
         wear(i, ''); walk(i, null, q, gx[i], gz[i], REST);
     }
     const asleep = i => { const h = hour + (seed[i] - .5) * 1.6; return h > 20.6 || h < 5.9; };
@@ -50,7 +50,7 @@ export function createFolk(px, solid, { ground, ways }) {
     function settle(i) { next(i); arrive(i); if (state[i] === HID) timer[i] = rnd() * 6; timer[i] *= rnd(); }
 
     function plan(s, T, list, more) {
-        const fresh = first || name !== `${T.id}`; name = `${T.id}`; if (fresh || age !== Math.min(8, s.age)) { age = Math.min(8, s.age); for (const l of lots.values()) l.dispose(); lots.clear(); for (const k in TOOL) delete TOOL[k]; const old = n; if (fresh) n = 0; for (let i = 0; i < old && !fresh; i++) { born(i); wear(i, ''); } }
+        const fresh = first || name !== `${T.id}`; name = `${T.id}`; suit = T.body !== 'earth' && has('spaceman'); if (fresh || age !== Math.min(8, s.age)) { age = Math.min(8, s.age); for (const l of lots.values()) l.dispose(); lots.clear(); for (const k in TOOL) delete TOOL[k]; const old = n; if (fresh) n = 0; for (let i = 0; i < old && !fresh; i++) { born(i); wear(i, ''); } }
         spots = list; stores = list.filter(p => p.store && !p.site); sites = list.filter(p => p.site); fire = more.fire; const cap = px.quality > 1 ? 140 : px.quality ? 90 : 48, want = Math.min(cap, T.people);
         for (let i = n - 1, over = n - want; i >= 0 && over > 0; i--) { if (!leaving[i]) { leaving[i] = 1; if (state[i] !== WALK) timer[i] = 0; } over--; } let staying = 0; for (let i = 0; i < n; i++) if (!leaving[i]) staying++;
         const byId = new Map(list.map(p => [p.id, p])), room = new Map(); for (const p of list) if (p.work) room.set(p, p.work); for (let i = 0; i < n; i++) { home[i] = home[i] && byId.get(home[i].id); const j = job[i] && byId.get(job[i].id); if (j && room.get(j) > 0 && body[i][0] !== 'c') { room.set(j, room.get(j) - 1); job[i] = j; } else job[i] = null; if (goal[i]) goal[i] = byId.get(goal[i].id) || null; }
@@ -128,7 +128,7 @@ export function createFolk(px, solid, { ground, ways }) {
     }
     const f = {
         group, plan, step, onback: null, get count() { return n; }, colour(r, g, b) { own[0] = r; own[1] = g; own[2] = b; }, come(k) { coming += k; }, cheer(cx, cz, r) { for (let i = 0; i < n; i++) if (Math.hypot(x[i] - cx, z[i] - cz) < r && state[i] !== HID && state[i] !== WALK) glad[i] = 1.8 + rnd(); },
-        debug: () => Array.from({ length: n }, (_, i) => ({ x: x[i], z: z[i], state: state[i], body: body[i], job: job[i]?.kind, home: home[i]?.kind, goal: goal[i]?.kind })), // for tests
+        trips: () => Array.from({ length: trips }, (_, t) => ({ sea: team[t].sea, phase: phaseT[t], at: where[t], long: tl[t], p: [...along(t, where[t])] })), debug: () => Array.from({ length: n }, (_, i) => ({ x: x[i], z: z[i], state: state[i], body: body[i], job: job[i]?.kind, home: home[i]?.kind, goal: goal[i]?.kind })), // for tests
         reset() { first = true; n = 0; tripKey = ''; }, dispose() { for (const l of [...lots.values(), ...beast.values()]) l.dispose(); lots.clear(); beast.clear(); }
     };
     return f;

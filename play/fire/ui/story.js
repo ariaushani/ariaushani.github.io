@@ -2,6 +2,7 @@
 import { AGES, GOODS, LEANINGS, goodsOf, inAge } from '../data/index.js';
 import { answers, chapter, chapters, showing, traditions, turnNeeds } from '../sim/story.js';
 import { compass, howTo, stepsOf } from '../sim/advice.js';
+import { UNITS } from '../data/units.js';
 import { plain } from './plain.js';
 import { add, block, button, deed, each, goodIcon, icon, lower, make, mark, meter, num, panel, refill, show, soon, text, uid } from './dom.js';
 
@@ -73,7 +74,7 @@ export function openScene(app, which) {
 
 // A battle that has already been decided: watch it, or go straight to how it ended.
 export function battleScene(app, b) {
-    const [us, them] = b.sides || [], side = x => x && make('li', '', make('span', 'words', make('b', '', x.name), make('small', '', (x.units || []).map(u => `${num(u.n)} ${lower(u.name || u.kind || u.role || '')}`).join(', '))));
+    const [us, them] = b.sides || [], side = x => x && make('li', '', make('span', 'words', make('b', '', x.name), make('small', '', (x.units || []).map(u => `${num(u.n)} ${lower(UNITS[u.kind]?.name || u.name || u.role || '')}`).join(', '))));
     const end = () => stage('battle', b.win === 0 ? 'You won' : 'You lost', (d, h, close) => { add(d, make('p', 'over', b.name), h, b.after?.length ? make('ul', 'plain', ...b.after.map(x => make('li', '', typeof x === 'string' ? x : x.text))) : null, make('div', 'keys', button('btn', 'Go on', close))); }, { esc: close => close() });
     stage('battle', b.name || 'A battle', (d, h, close) => {
         add(d, make('p', 'over', { raid: 'Raiders are here', siege: 'A siege', field: 'A battle' }[b.kind] || 'A battle'), h, make('ul', 'list', side(us), side(them)), make('div', 'keys', button('btn', 'Watch it', async () => { close(); await app.play('battle', { battle: b }); end(); }), button('btn quiet', 'See how it ended', () => { close(); end(); })));

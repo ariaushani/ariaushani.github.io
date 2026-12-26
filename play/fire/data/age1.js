@@ -86,7 +86,7 @@ export const chapters = [
         { id: 'meet1', text: 'Meet another people', why: 'You can only trade, learn or argue with people you know.', after: 'scout2', is: (s, q) => [q.met(), 1], show: { tab: 'world' } },
         { id: 'stories1', text: 'Learn Stories, and build a story circle', why: 'It is time to think faster: every person in the circle adds ideas.', is: (s, q) => [q.count('storycircle'), 1], show: { build: 'storycircle' } },
         { id: 'trade1', text: 'Learn Gifts, and send out your first traders', why: 'Swap what you have too much of for what you are short of.', after: 'meet1', is: (s, q) => [q.routes(), 1], show: { tab: 'trade' }, steps: [{ tech: 'gifts' }, { build: 'tradestones' }, { tab: 'trade', text: 'Choose who to trade with, and what to swap' }] }
-    ], pay: [{ ideas: 14 }], done: s => `Your people have met ${s.peoples.find(p => p.met)?.name || 'strangers'}, and nobody was hurt.` },
+    ], pay: [{ ideas: 14 }], done: s => `Your people have met ${s.peoples.some(p => p.met) ? `the ${s.peoples.find(p => p.met).name}` : 'strangers'}, and nobody was hurt.` },
     { id: 'roots', name: 'Roots', text: 'The camp has not moved for years. It is becoming a place.', opens: ['laws', 'leanings'], goals: [
         { id: 'healer1', text: "Build a healer's hut", why: 'Illness comes with many people in one place.', is: (s, q) => [q.count('healer'), 1], show: { build: 'healer' } },
         { id: 'council1', text: 'Learn Council of elders, and choose a law', why: 'A law helps in one way and costs in another. You can change it later.', is: (s, q) => [q.laws(), 1], show: { tab: 'laws' }, steps: [{ tech: 'council' }, { tab: 'laws', text: 'Choose a law' }] },

@@ -34,7 +34,7 @@ const app = {
     // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
     look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { app.picture = name; app.drawn = 0; app.views.town?.front?.(name === 'town'); v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
     get view() { return app.views[app.picture]; },
-    pause(on = !app.paused) { app.paused = on; app.shell.refresh(true); }, pace(n) { app.speed = n; app.paused = false; app.shell.refresh(true); },
+    pause(on = !app.paused) { app.paused = on; app.shell.refresh(true); }, pace(n) { app.speed = n; if (n > 1 && app.s) app.s.ui.fast = 1; app.paused = false; app.shell.refresh(true); },
     async keep() { if (!app.s || !app.slot) return false; const ok = await store.put(app.slot, app.s); app.kept = ok ? Date.now() : app.kept; app.unsafe = !ok; return ok; },
     // Begin, or go on with, a game.
     start(s, slot, fresh) { app.s = s; app.slot = slot; app.townId = 0; app.speed = 1; app.paused = false; app.picture = 'town'; app.drawn = 0; app.views.town?.front?.(true); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); },

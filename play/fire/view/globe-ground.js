@@ -106,7 +106,7 @@ void main() {
                 float many = grow.r * (1. - smoothstep(.40, .55, h)) * (1. - step(.9, cold)); 
                 float shade = clamp(dot(nor, sun), 0., 1.); shade = clamp(shade + (shape.a - .502) * .9, 0., 1.);
                 if (snow) col = mix(vec3(.66, .75, .88), vec3(.86, .91, .97), step(.42, v + (grain - .5) * .3));
-                if (many > .06) { vec4 t = trees(dir, q, many * (uNear < .3 ? .92 : .9), grow.g); if (t.a > .5) { float autumn = grow.g > .25 && grow.g < .75 && abs(dir.y) > .5 ? (dir.y > 0. ? uFall : uFall2) : 0.; if (autumn > 0. && hash(floor(q * 900.)) < autumn * .8) t.rgb = t.rgb.gbr * vec3(1.5, 1.6, .8) + vec3(t.g * 1.1, 0., 0.); col = snow ? mix(t.rgb, vec3(.70, .78, .88), t.g > .24 ? .75 : .22) : t.rgb; } else if (t.a > .1) col *= .62; }
+                if (many > .06) { vec4 t = trees(dir, q, many * (uNear < .3 ? .92 : .9), grow.g); if (t.a > .5) { float autumn = grow.g > .25 && grow.g < .75 && abs(dir.y) > .5 ? (dir.y > 0. ? uFall : uFall2) : 0.; if (autumn > 0.) { vec3 tree = floor(dir / uTree * .62 + .5); float r = hash(tree.xy + tree.z * 17.); if (r < autumn * .72) t.rgb = t.g * (r < autumn * .3 ? vec3(1.62, .66, .16) : vec3(1.55, 1.02, .22)); } col = snow ? mix(t.rgb, vec3(.70, .78, .88), t.g > .24 ? .75 : .22) : t.rgb; } else if (t.a > .1) col *= .62; }
                 // Rivers: a dot or two wide, whatever the zoom.
                 float wide = clamp(dotR / R * 4096. / (2. * PI) * .62, .30, 1.15); if (shape.b * 2.55 < wide + .12 && uLod < 2.4) col = snow ? vec3(.50, .64, .78) : mix(vec3(.10, .28, .38), vec3(.16, .38, .46), step(.6, w2));
                 col *= .22 + 1.06 * stair(shade, 5., .75); col = max(vec3(0.), mix(vec3(dot(col, vec3(.3, .55, .15))), col, 1.18));
