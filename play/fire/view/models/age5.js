@@ -395,6 +395,8 @@ export const models = {
         for (const s of [-1, 1]) { g.box(s * 1.04, .06, 1.52, 1.3, .04, .62, ['leaf3', 'leaves']); for (const [x, c] of [[.68, 'berry'], [1.04, 'flower'], [1.4, 'pink']]) g.box(s * x, .1, 1.62, .26, .05, .3, [c, 'leaves']); tree(g, s * 1.74, 1.3, .7, .24, s + 3, .06); g.at(0, .06, 0, 0, 1, g => palm(g, s * 1.68, .2, .8, .34)); statue(g, s * .5, 1.3, .3, .06); } basin(g, 0, 1.62, .26, .06); g.at(0, .06, 0, 0, 1, g => { for (const s of [-1, 1]) gaslamp(g, s * .34, 1.84, .72); }); g.spot('lamp', 0, .9, 1.3, { r: 5 }); g.spot('lamp', 0, 1.6, .5, { r: 4 }); g.spot('door', 0, 0, 1.95);
     },
     rails(g) { track(g, 0, 0, 1, 'z', 0); },
+    railtrack(g) { g.box(0, -.3, 0, .74, .31, 1.02, ['ash', 'rubble']); track(g, 0, 0, 1.02, 'z', 0, .56); },
+    trestle(g) { g.box(0, -.06, 0, .7, .08, 1.02, ['wood', 'planks']); track(g, 0, 0, 1.02, 'z', 0, .56); for (const q of [-1, 1]) g.box(q * .28, -1.4, 0, .1, 1.36, .12, ['wood', 'planks']); },
     locomotive(g) { engine(g, .25); },
     railcar(g, a) { railcar(g, 0, a); },
     steamtrain(g, { load: good, cars = 2, seats = !good, v = 1 }) { let z = (2.02 + cars * 1.12) / 2 - .78; engine(g, z); z -= 1.82; for (let i = 0; i < cars; i++, z -= 1.12) railcar(g, z, { load: good, seats, v }); },
