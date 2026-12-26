@@ -22,4 +22,3 @@ const EN = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 export const far = m => { m = Math.max(0, m); return m < 1000 ? `${Math.round(m)} m` : m < 1e4 ? `${(m / 1000).toFixed(1)} km` : `${EN.format(Math.round(m / 1000))} km`; };
 export const quick = v => Math.abs(v) < 1000 ? `${Math.round(v)} m/s` : `${(v / 1000).toFixed(2)} km/s`;
 export const mass = t => t < 10 ? `${t.toFixed(1)} t` : `${EN.format(Math.round(t))} t`;
-export const clock = s => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m}:${String(s % 60).padStart(2, '0')}`; };

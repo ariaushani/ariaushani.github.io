@@ -8,7 +8,7 @@ import { ask } from './ask.js';
 
 /* ---------- what an answer or a reward does, as data, so that it can also be told ---------- */
 // { good, add } · { people } · { ideas } · { tech } · { key, by, for, why } (for: seconds; none: for good) · { flag, not } · { lean, by } · { trust: 'met' | id, by } · { say } · { call: name, … } (see `acts`)
-export const acts = {};         // other parts of the rules add what they can do: acts.raid = { do: (s, e) => …, says: (s, e) => 'text' }
+export const acts = {};         // other parts of the rules add what they can do: acts.raid = { do: (s, e) => …, says: (s, e) => 'text' }, or means: (s, e) => the effects it stands for
 export function apply(s, effects) {
     const T = home(s); for (const e of effects || []) {
         if (e.call) { acts[e.call]?.do(s, e); if (e.say) remember(s, e.say, e.icon); continue; } // what is called reads the other fields itself: { call: 'theywar', people: 'oru' }
@@ -23,8 +23,8 @@ export const KEYNAMES = {};     // other parts add names for their own keys
 export const amount = (key, by) => POINTS.has(key) || /^(slots|limit|homes)/.test(key) ? `${by > 0 ? '+' : '−'}${Math.abs(by)}` : `${by > 0 ? '+' : '−'}${Math.round(Math.abs(by) * 100)}%`;
 const span = t => { const n = Math.round(t / YEAR * 2) / 2; return n === 1 ? 'a year' : n === 1.5 ? 'a year and a half' : `${n} years`; };
 // Every effect in plain words: [{ text, good: true | false | null }].
-export const tell = (s, effects) => (effects || []).map(e => {
-    if (e.call) { const t = acts[e.call]?.says?.(s, e); return t ? { text: t, good: e.nice ?? null } : null; }
+export const tell = (s, effects) => (effects || []).flatMap(e => {
+    if (e.call) { const a = acts[e.call]; if (a?.means) return tell(s, a.means(s, e)); const t = a?.says?.(s, e); return t ? { text: t, good: e.nice ?? null } : null; }
     if (e.good) return { text: `${e.add > 0 ? '+' : '−'}${Math.abs(Math.round(e.add))} ${GOODS[e.good].name.toLowerCase()}`, good: e.add > 0 }; if (e.people) return { text: `${e.people > 0 ? '+' : '−'}${Math.abs(e.people)} ${Math.abs(e.people) === 1 ? 'person' : 'people'}`, good: e.people > 0 }; if (e.ideas) return { text: `+${e.ideas} ideas`, good: true }; if (e.tech) return { text: `Learn ${TECHS[e.tech].name}`, good: true };
     if (e.key) { const bad = /^(cost|idea@|buildtime|eat|cold|use|upkeep|risk|unrest|launchcost|missionrisk)/.test(e.key) ? e.by > 0 : e.by < 0; return { text: `${amount(e.key, e.by)} ${keyName(e.key)}${e.for ? ` for ${e.for >= YEAR ? span(e.for) : 'a season or so'}` : ''}`, good: !bad, key: e.key, by: e.by, span: e.for ? ` for ${e.for >= YEAR ? span(e.for) : 'a season or so'}` : '' }; } if (e.trust) return { text: `${e.by > 0 ? '+' : '−'}${Math.abs(e.by)} trust ${e.trust === 'met' ? 'with everyone you know' : `with ${s.peoples.find(p => p.id === e.trust)?.name || 'them'}`}`, good: e.by > 0 }; return null;
 }).filter(Boolean);
@@ -32,6 +32,8 @@ export const tell = (s, effects) => (effects || []).map(e => {
 /* ---------- chapters and goals ---------- */
 
 export const chapters = s => CHAPTERS[s.age], chapter = s => chapters(s)[s.story.chapter] || null;
+// The great trial of an age, or a winter that is held for it: nothing else begins then.
+export const inTrial = s => !!s.hold || !!chapter(s)?.trial;
 export const goalState = (s, g) => { const [have, want] = g.is(s, ask(s)); return { ...g, have: Math.min(have, want), want, done: !!s.story.goals[g.id] || have >= want }; };
 // Every goal of the chapter we are in, and which of them count right now (some wait for another).
 const counts = (s, g) => (!g.after || s.story.goals[g.after]) && (!g.if || g.if(s, ask(s)));
@@ -49,8 +51,8 @@ everySecond(40, s => {
 
 /* ---------- things that happen ---------- */
 
-const fits = (s, e) => (!e.once || !s.story.seen[e.id]) && (!s.story.seen[e.id] || s.t - s.story.seen[e.id] > (e.again || YEAR * 6)) && (!e.chapter || (s.story.chapter >= e.chapter[0] && s.story.chapter <= (e.chapter[1] ?? 99))) && (!e.when || e.when(s, ask(s)));
-export const showing = s => { const e = s.story.event, E = e && EVENTS[e.id], v = x => typeof x === 'function' ? x(s, e.data || {}, ask(s)) : x; return E ? { ...E, ...e, icon: v(E.icon), picks: v(E.picks) } : null; };
+export const fits = (s, e) => (!e.once || !s.story.seen[e.id]) && (!s.story.seen[e.id] || s.t - s.story.seen[e.id] > (e.again || YEAR * 6)) && (!e.chapter || (s.story.chapter >= e.chapter[0] && s.story.chapter <= (e.chapter[1] ?? 99))) && (!e.when || e.when(s, ask(s)));
+export const showing = s => { const e = s.story.event, E = e && EVENTS[e.id], v = x => typeof x === 'function' ? x(s, e.data || {}, ask(s)) : x; return E ? { ...E, ...e, icon: v(E.icon), title: v(E.title), text: v(E.text), picks: v(E.picks) } : null; };
 export function happen(s, id, data = {}) { if (!EVENTS[id]) return; if (s.story.event) { s.story.line.push({ id, data }); return; } s.story.event = { id, data, t: s.t }; s.story.seen[id] = s.t; news(s, { type: 'event', event: id }); touch(s); }
 // There is always one way out: if nothing can be paid for, the people give what they have.
 export const answers = s => { const e = showing(s); const list = e ? e.picks.map((p, i) => { const data = e.data || {}, does = typeof p.does === 'function' ? p.does(s, data, ask(s)) : p.does || [], short = does.filter(x => x.good && x.add < 0 && (home(s).goods[x.good] || 0) < -x.add).map(x => ({ text: `You need ${-x.add} ${GOODS[x.good].name.toLowerCase()}, and have ${Math.floor(home(s).goods[x.good] || 0)}.` })), why = [...short, ...(p.can?.(s, data, ask(s)) || [])]; return { i, label: typeof p.label === 'function' ? p.label(s, data, ask(s)) : p.label, note: typeof p.note === 'function' ? p.note(s, data, ask(s)) : p.note, tells: tell(s, does), win: p.chance === undefined ? [] : tell(s, typeof p.win?.does === 'function' ? p.win.does(s, data) : p.win?.does), lose: p.chance === undefined ? [] : tell(s, typeof p.lose?.does === 'function' ? p.lose.does(s, data) : p.lose?.does), chance: p.chance, why, ok: !why.length, short: short.length > 0 && short.length === why.length }; }) : []; if (list.length && !list.some(a => a.ok)) { const a = list.find(a => a.short) || list[list.length - 1]; Object.assign(a, { ok: true, why: [], note: 'You give what you have.' }); } return list; };

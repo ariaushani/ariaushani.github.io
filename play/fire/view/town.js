@@ -7,7 +7,8 @@
 //   v.ghost({ kind, x, z, turn, ok } | null)   v.mark(placeId | null)
 //   v.force: { hour, season, part, snow, rain, snowing } holds the light still, for pictures and tests      v.stats
 import * as THREE from '../lib/three.js';
-import { BUILDS } from '../data/index.js';
+import { BUILDS, EVENTS } from '../data/index.js';
+import { DANGERS } from '../data/dangers.js';
 import { KIND, N, land } from '../sim/land.js';
 import { output, siteProblem, usable } from '../sim/town.js';
 import { hash } from '../sim/rng.js';
@@ -227,7 +228,7 @@ export function createTownView(px) {
     function feast(dt) { for (let i = 0; i < feasts.length; i++) { const f = feasts[i]; if ((f[1] -= dt) > 0 || jobs.length) continue; feasts.splice(i--, 1); const q = info.get(f[0]); if (q) party(q, q.B.line === 'wonder' ? 2 : q.B.unique || q.w > 3 ? 1 : 0); else if (ring?.id === f[0]) for (const g of ring.gates || []) fx.done(g[0], ground.y(g[0], g[1]), g[1], 1.3, 0); } }
     // One place after the other is asked what it makes; when a whole one is ready, a small sign goes up.
     let asked = 0; function signs(dt) {
-        if (!makers.length || !rate) return; const q = makers[asked++ % makers.length]; if (q.p.work && usable(s, q.p)) { const o = output(s, T, q.p).makes; let g = null, most1 = 0; for (const k in o) if (o[k] > most1) { most1 = o[k]; g = k; } q.good = g; q.rate = most1 / 60; } else q.rate = 0; signAt -= dt; for (const m of makers) if (m.rate) { m.sum = (m.sum ?? m.seed * 1.5) + m.rate * dt * rate; } if (signAt > 0) return;
+        if (!makers.length || !rate) return; const q = makers[asked++ % makers.length]; if (q.asked !== s.rev) { q.asked = s.rev; if (q.p.work && usable(s, q.p)) { const o = output(s, T, q.p).makes; let g = null, most1 = 0; for (const k in o) if (o[k] > most1) { most1 = o[k]; g = k; } q.good = g; q.rate = most1 / 60; } else q.rate = 0; } signAt -= dt; for (const m of makers) if (m.rate) { m.sum = (m.sum ?? m.seed * 1.5) + m.rate * dt * rate; } if (signAt > 0) return;
         for (let i = 0; i < makers.length; i++) { const m = makers[(asked + i) % makers.length]; if (!m.rate || m.sum < Math.max(1, m.rate * 9)) continue; const n = Math.floor(m.sum); m.sum -= n; const a = m.x - view.x, c = m.z - view.z; if (Math.abs(a * view.rx + c * view.rz) > view.w - 4) continue; const v = a * view.ux + c * view.uz; if (v > view.up - 4 || v < 4 - view.down) continue; fx.sign(m.x, m.y + m.h + .35, m.z, m.good, `+${n}`); signAt = .9; break; }
     }
 
@@ -235,8 +236,8 @@ export function createTownView(px) {
 
     // The first night is dark until somebody has said what to do, and then the morning comes. When wolves are about, their eyes stand round the fire, nearer and nearer.
     let dark = 0, pack = []; function prowl(dt) {
-        const night = T.id === 0 && s.story?.event?.id === 'firstnight', D = T.id === 0 && s.danger?.id === 'wolves' ? s.danger : null, near = night ? 1 : D ? clamp((60 - D.at + s.t) / 60, 0, 1) : 0;
-        light.force.dark = dark; if (night) { dark = 1; light.force.hour = 1.7; } else if (dark > 0) { dark = light.now.still ? 0 : Math.max(0, dark - dt / 6); if (dark) light.force.hour = 1.7 + (hourAt(clock) - 1.7) * (1 - dark) ** 1.6; else delete light.force.hour; }
+        const mood = light.mood, first = T.id === 0, night = first && EVENTS[s.story?.event?.id]?.scene === 'night', D = first && DANGERS[s.danger?.id]?.eyes ? s.danger : null, near = night ? 1 : D ? clamp((60 - D.at + s.t) / 60, 0, 1) : 0;
+        if (night) { dark = 1; mood.hour = 1.7; } else if (dark > 0) { dark = light.now.still ? 0 : Math.max(0, dark - dt / 6); if (dark) mood.hour = 1.7 + (hourAt(clock) - 1.7) * (1 - dark) ** 1.6; else delete mood.hour; } mood.dark = dark;
         if (!near) { if (pack.length) fx.eyes(pack = []); return; } if (pack.length && pack.near === near) return; const list = []; for (let i = 0; i < 5; i++) { const a = i * 1.257 + hash(i, s.seed) * .8, r = 9.6 - near * 4.6 + hash(i, 5) * 1.3, x = HUB + Math.cos(a) * r, z = HUB + Math.sin(a) * r; list.push({ x, y: ground.y(x, z) + .34, z, seed: hash(i, 9) }); } fx.eyes(pack = Object.assign(list, { near }));
     }
     function frame(dt, state) {

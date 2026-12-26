@@ -1,5 +1,5 @@
 // The second age: fields, clay, bronze, writing and the first cities.
-export const age = { name: 'First cities', era: 'The Age of Bronze', ideas: 16, keys: ['writing', 'bronze', 'settling'], gap: 140, idea: 3.2, price: 1.3, start: { bricks: 20, coin: 20 }, dawn: 'Two hundred years later the camp was a town. The fire still burned in the middle of it, and nobody was allowed to let it go out.' };
+export const age = { name: 'First cities', era: 'The Age of Bronze', ideas: 16, keys: ['writing', 'bronze', 'settling'], gap: 140, idea: 3.2, council: true, price: 1.3, start: { bricks: 20, coin: 20 }, dawn: 'Two hundred years later the camp was a town. The fire still burned in the middle of it, and nobody was allowed to let it go out.' };
 
 export const builds = {
     court: { line: 'hearth', age: 2, free: true, name: 'Assembly court', from: ['campfire'], size: [4, 4], unique: true, cost: { wood: 60, stone: 60, bricks: 60 }, time: 80, homes: 6, gathers: 60, stores: 160, ideasGiven: 6, gives: { coin: 3 }, light: true, says: 'The old fire, with a courtyard round it. +3 ideas, room for more goods, and people bring their taxes here. It can bring up to 60 workers together.' },

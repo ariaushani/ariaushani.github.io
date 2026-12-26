@@ -5,8 +5,8 @@ import { MISSIONS, LEGS } from '../data/missions.js';
 import { BODIES } from '../data/bodies.js';
 import { arrived, canBurn, canDrop, chute, drop, fly, hands as take, hint, launch, line, newFlight, power, skip, steer, tick, want } from '../sim/flight.js';
 import { extraNow } from '../sim/space.js';
-import { button, icon, lower, make, mark, meter, show, style, text, uid, attr, span } from './dom.js';
-import { clock, far, quick } from './rocket.js';
+import { button, clock, icon, lower, make, mark, meter, show, style, text, uid, attr, span } from './dom.js';
+import { far, quick } from './rocket.js';
 
 const { PI, abs, atan2, cos, hypot, max, min, sin } = Math, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const takeOff = (app, how) => { const r = app.act({ do: 'launch', how }); if (r.ok && r.got) cockpit(app, r.got, true); return r.ok; };

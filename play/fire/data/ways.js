@@ -4,11 +4,11 @@
 //   PAIRS  two ways that make each other stronger
 const trade = s => !!s.flags.trade, boats = (s, q) => q.count('harbour') > 0 || s.age > 1 || !!s.tech.done.hooks;
 export const KINS = {
-    river: { name: 'River', icon: 'water', lean: 'trade', says: 'Roads, boats and strangers.', at: { 3: [['carriers', 1], ['load', .15]], 6: [['trust', .3], ['load', .3]] } },
-    fire: { name: 'Fire', icon: 'fire', lean: 'reason', says: 'Making and building.', at: { 3: [['crews', 1]], 6: [['cost', -.15], ['buildtime', -.15]] } },
-    field: { name: 'Field', icon: 'food', lean: 'trade', says: 'Food, homes and children.', at: { 3: [['grow', .35], ['spirits', 3]], 6: [['homes', 1], ['make.food', .1]] } },
-    spear: { name: 'Spear', icon: 'sword', lean: 'might', says: 'Hunting, and keeping safe.', at: { 3: [['guard', 10], ['make@hunt', .2]], 6: [['guard', 25], ['strength', .25]] } },
-    star: { name: 'Star', icon: 'star', lean: 'spirit', says: 'Songs, questions and dreams.', at: { 3: [['ideas', .12]], 6: [['laws', 1], ['ideas', .12]] } }
+    river: { name: 'River', icon: 'water', lean: 'trade', at: { 3: [['carriers', 1], ['load', .15]], 6: [['trust', .3], ['load', .3]] } },
+    fire: { name: 'Fire', icon: 'fire', lean: 'reason', at: { 3: [['crews', 1]], 6: [['cost', -.15], ['buildtime', -.15]] } },
+    field: { name: 'Field', icon: 'food', lean: 'trade', at: { 3: [['grow', .35], ['spirits', 3]], 6: [['homes', 1], ['make.food', .1]] } },
+    spear: { name: 'Spear', icon: 'sword', lean: 'might', at: { 3: [['guard', 10], ['make@hunt', .2]], 6: [['guard', 25], ['strength', .25]] } },
+    star: { name: 'Star', icon: 'star', lean: 'spirit', at: { 3: [['ideas', .12]], 6: [['laws', 1], ['ideas', .12]] } }
 };
 export const WAYS = {
     riverpeople: { kin: 'river', name: 'River people', says: 'They swim before they walk.', does: [['make@fish', .3], ['make@harbour', .3]], when: (s, q) => boats(s, q) || q.at('fish') > 0 },
@@ -49,10 +49,10 @@ export const PAIRS = [
 ];
 // Every spring the people sit down together. The three ways are drawn when it begins, and kept in the event.
 export const events = {
-    firstnight: { only: true, icon: 'wolf', title: 'The first night', text: s => `Six people, one small fire, and very little wood. Just outside the light something moves. Then there are two eyes, and then there are ten. Everyone looks at you.`, picks: [
-        { label: 'Throw all the wood on the fire', note: 'We are the ones who keep the fire.', does: [{ good: 'wood', add: -8 }, { call: 'way', id: 'firekeepers', nice: true }], lean: { reason: 1 }, then: 'It roars up as high as a tree. For one moment you see all of them, thin and grey, and then you see their backs.' },
-        { label: 'Run at them, shouting', note: 'We are the ones who do not wait.', does: [{ good: 'food', add: -6 }, { call: 'way', id: 'wolfrunners', nice: true }], lean: { might: 1 }, then: 'Nobody has ever run at them before. They have no idea what to do about it. Some of the food is trampled into the mud.' },
-        { label: 'Hold hands, and sing', note: 'We are the ones who stay together.', does: [{ good: 'food', add: -10 }, { call: 'way', id: 'nightsingers', nice: true }], lean: { spirit: 1 }, then: 'They take the meat, and sit down at the edge of the light, and listen until morning.' }] },
-    springfire: { only: true, icon: 'fire', title: 'The spring fire', text: (s, d) => d.first ? 'The snow is gone, and everyone sits down at the same fire. "We are still here," says the oldest. "So what are we?" From now on you decide it every spring, and it stays.' : 'The snow is gone, and everyone sits down at the same fire. "What are we?" asks the oldest, as every spring. Three people get up to answer.',
-        picks: [0, 1, 2].map(i => ({ label: (s, d) => WAYS[d.ways[i]].name, note: (s, d) => WAYS[d.ways[i]].says, does: (s, d) => [{ call: 'way', id: d.ways[i], nice: true }] })) }
+    firstnight: { scene: 'night', icon: 'wolf', title: 'The first night', text: s => `Six people, one small fire, and very little wood. Just outside the light something moves. Then there are two eyes, and then there are ten. Everyone looks at you.`, picks: [
+        { label: 'Throw all the wood on the fire', note: 'We are the ones who keep the fire.', does: [{ good: 'wood', add: -8 }, { call: 'way', id: 'firekeepers' }], lean: { reason: 1 }, then: 'It roars up as high as a tree. For one moment you see all of them, thin and grey, and then you see their backs.' },
+        { label: 'Run at them, shouting', note: 'We are the ones who do not wait.', does: [{ good: 'food', add: -6 }, { call: 'way', id: 'wolfrunners' }], lean: { might: 1 }, then: 'Nobody has ever run at them before. They have no idea what to do about it. Some of the food is trampled into the mud.' },
+        { label: 'Hold hands, and sing', note: 'We are the ones who stay together.', does: [{ good: 'food', add: -10 }, { call: 'way', id: 'nightsingers' }], lean: { spirit: 1 }, then: 'They take the meat, and sit down at the edge of the light, and listen until morning.' }] },
+    springfire: { scene: 'council', icon: 'fire', title: 'The spring fire', text: (s, d) => d.first ? 'The snow is gone, and everyone sits down at the same fire. "We are still here," says the oldest. "So what are we?" From now on you decide it every spring, and it stays.' : 'The snow is gone, and everyone sits down at the same fire. "What are we?" asks the oldest, as every spring. Three people get up to answer.',
+        picks: [0, 1, 2].map(i => ({ label: (s, d) => WAYS[d.ways[i]].name, note: (s, d) => WAYS[d.ways[i]].says, does: (s, d) => [{ call: 'way', id: d.ways[i] }] })) }
 };

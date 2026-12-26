@@ -1,5 +1,5 @@
 // The first age: a handful of people, a fire and the seasons. See SPEC.md for what every field means. No imports here: `s` is the state and `q` answers questions about it.
-export const age = { name: 'Tribe', era: 'The Age of Fire', ideas: 14, keys: ['seeds', 'pots', 'council'], gap: 130, idea: 1.9, start: { food: 24, wood: 16 }, dawn: 'A few tired people stopped by the water and lit a fire. They did not know that it would never go out.' };
+export const age = { name: 'Tribe', era: 'The Age of Fire', ideas: 14, keys: ['seeds', 'pots', 'council'], gap: 130, idea: 1.9, council: true, start: { food: 24, wood: 16 }, dawn: 'A few tired people stopped by the water and lit a fire. They did not know that it would never go out.' };
 
 export const builds = {
     // What nature gives. People can work here from the first minute.
@@ -80,7 +80,7 @@ export const chapters = [
         { id: 'wintered', text: 'See one winter through without hunger', why: 'Keep food and wood in store before the snow comes.', is: (s, q) => [Math.min(1, q.tally('winters')), 1], show: { good: 'food' }, pay: [{ ideas: 8 }] },
         { id: 'twelve', text: 'Grow to 12 people', why: 'More hands do more, as long as there is a home and food for them.', is: (s, q) => [q.people(), 12], show: { line: 'home' } }
     ], pay: [{ good: 'hides', add: 10 }], done: 'The snow came and went, and in the morning the fire was still burning.' },
-    { id: 'beyond', name: 'Beyond the hills', text: 'Smoke rises on the horizon, and it is not yours.', opens: ['world', 'peoples'], starts: 'r_visit', goals: [
+    { id: 'beyond', name: 'Beyond the hills', text: 'Smoke rises on the horizon, and it is not yours.', opens: ['world', 'peoples', 'spirits', 'nextage'], starts: 'r_visit', goals: [
         { id: 'lookout1', text: 'Learn Reading the land, and build a lookout', why: 'From the lookout one scout can walk to other lands.', is: (s, q) => [q.count('lookout'), 1], show: { build: 'lookout' } },
         { id: 'scout2', text: 'Explore 2 other lands', why: 'Every land has something of its own, and some have people.', after: 'lookout1', is: (s, q) => [q.seen(), 2], show: { tab: 'world' } },
         { id: 'stories1', text: 'Learn Stories, and build a story circle', why: 'It is time to think faster: every person in the circle adds ideas.', is: (s, q) => [q.count('storycircle'), 1], show: { build: 'storycircle' } },

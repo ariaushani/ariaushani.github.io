@@ -28,6 +28,8 @@ export function plain(key, by, age = 8) {
 }
 // One line of what an event does; the rules' own names of things are put in plain words.
 export const told = (t, age) => t.key ? plain(t.key, t.by, age).text + t.span : t.text;
+// A list of such lines, each with its colour.
+export const signs = (all, age) => all.length ? make('ul', 'tells', ...all.map(t => make('li', t.good === true ? 'good' : t.good === false ? 'bad' : '', told(t, age)))) : null;
 export const leaning = lean => Object.entries(lean || {}).map(([k, n]) => ({ k, n, name: LEANINGS[k].name, says: LEANINGS[k].says }));
 
 // The same day with something changed and without it: inYourTown(s, day => learn(day, 'pots')) → [{ text, good }]. Jobs stay as they are, and the player's own game is not touched.

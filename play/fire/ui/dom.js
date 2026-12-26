@@ -46,6 +46,8 @@ export const share = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.round(Math.
 export const count = (n, one, many = `${one}s`) => `${EN.format(n)} ${n === 1 ? one : many}`;
 export const lower = s => s && !/^[A-Z][A-Z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s || '';
 export const upper = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+// Time left or gone: 2:05, 3 h 20 min, 4 d 6 h.
+export const clock = s => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m}:${String(s % 60).padStart(2, '0')}`; };
 export { listed } from '../sim/core.js';
 export const soon = seconds => seconds === null || seconds === undefined || seconds === Infinity || seconds > 86400 ? '' : `in about ${span(seconds)}`;
 

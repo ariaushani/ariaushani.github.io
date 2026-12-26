@@ -1,7 +1,7 @@
 // Hour, season and weather, and the light they give. All of it follows from the game's time and seed, so a saved game looks the same when it is opened again.
 //
 //   hour(s) → 0 to 24           weather(s, T) → { rain, snowing, wind, cloud }, each 0 to 1
-//   createLight(px) → { now, step(dt, s, T, clock), lamps(list, n, x, z), force }     `now` has what the rest of the picture asks for: hour, day, night, snow, rain, season …
+//   createLight(px) → { now, step(dt, s, T, clock), lamps(list, n, x, z), force, mood }     `now` has what the rest of the picture asks for: hour, day, night, snow, rain, season …
 //
 // A day takes three and a half minutes, so that a year (four minutes) never has the same hours in the same season twice running; the night takes a fifth of it.
 import { SEASON, season } from '../sim/core.js';
@@ -26,7 +26,7 @@ export function weather(s, T, t = s.t) {
 }
 
 export function createLight(px) {
-    const U = px.uniforms, now = { hour: 9, day: 1, night: 0, snow: 0, rain: 0, snowing: 0, wind: .4, season: 0, part: 0, year: 0, grass: [.15, .27, .09, .3, .38, .11], flare: 0, time: 0, still: false }, force = {}; let fresh = true, sunAt = -1;
+    const U = px.uniforms, now = { hour: 9, day: 1, night: 0, snow: 0, rain: 0, snowing: 0, wind: .4, season: 0, part: 0, year: 0, grass: [.15, .27, .09, .3, .38, .11], flare: 0, time: 0, still: false }, force = {}, mood = {}; let fresh = true, sunAt = -1;
     const pickAt = new Float32Array(33), pickIs = new Int32Array(33), C1 = [[1.5, 1.0, .5], [1.8, .9, .3], [1.0, 1.15, 1.4], [1.3, .4, 1.1]], tint = [0, 0, 0, 0, 0, 0];
     function step(dt, s, T, clock) {
         const C = climate(T), W = weather(s, T, clock), ease = fresh ? 1 : Math.min(1, dt * .35), q = force.season ?? season(s), part = force.part ?? (s.hold ? .5 : clock % SEASON / SEASON); now.season = q; now.part = part; now.year = q + (clock < SEASON && force.part === undefined ? Math.max(part, .45) : part);
@@ -36,8 +36,8 @@ export function createLight(px) {
         const old = q === 2 ? smooth(0, .8, part) : q === 3 ? 1 : q === 0 && !first ? 1 - smooth(0, .4, part) : 0, young = q === 0 ? first ? .8 : smooth(.1, .5, part) : q === 1 ? 1 - smooth(0, .6, part) : 0; for (let i = 0; i < 6; i++) tint[i] = C.grass[i] * (1 + young * (i % 3 === 1 ? .12 : i % 3 === 0 ? -.08 : 0)) * (1 + old * (i % 3 === 0 ? .38 : i % 3 === 1 ? -.10 : -.1)); for (let i = 0; i < 6; i++) now.grass[i] = mix(now.grass[i], tint[i], ease);
         now.flare = Math.max(0, now.flare - dt * .8); fresh = false;
         // The sun moves in small steps: shadows that crept a little in every picture would never lie still.
-        const h = now.hour = force.hour ?? hourAt(clock), a = (Math.round(h * 24) / 24 - 6) / 12 * Math.PI, up = Math.sin(a), red = T.body === 'mars', bare = T.body !== 'earth' && !red;
-        const day = Math.min(1, Math.max(0, up * 3 + .35)), low = 1 - Math.min(1, Math.max(0, up * 1.8)), sun = smooth(-.05, .14, up), moon = smooth(-.05, -.22, up) * (1 - (force.dark || 0) * .66), wet = 1 - now.rain * .74 - now.snowing * .45; const deep = 1 - (force.dark || 0) * .66; now.day = day; now.night = Math.max(1 - day, now.rain * .62);
+        const h = now.hour = force.hour ?? mood.hour ?? hourAt(clock), a = (Math.round(h * 24) / 24 - 6) / 12 * Math.PI, up = Math.sin(a), red = T.body === 'mars', bare = T.body !== 'earth' && !red;
+        const deep = 1 - (mood.dark || 0) * .66, day = Math.min(1, Math.max(0, up * 3 + .35)), low = 1 - Math.min(1, Math.max(0, up * 1.8)), sun = smooth(-.05, .14, up), moon = smooth(-.05, -.22, up) * deep, wet = 1 - now.rain * .74 - now.snowing * .45; now.day = day; now.night = Math.max(1 - day, now.rain * .62);
         if (sunAt !== a) { sunAt = a; if (up > -.05) U.uSun.value.set(Math.cos(a) * .8, Math.max(up, .14) * .9, .45).normalize(); else U.uSun.value.set(-.4, .7, .4).normalize(); }
         U.uSunColor.value.set(1.75 * sun * day * wet + .13 * moon, (1.5 - low * .5 - (red ? .12 : 0)) * sun * day * wet + .18 * moon, (1.18 - low * .72 - (red ? .2 : 0)) * sun * day * wet + .32 * moon);
         const sky = bare ? .3 : .9; U.uSky.value.set((red ? .52 : .44 + now.rain * .03) * day * sky + .07 * (1 - day) * deep, (red ? .40 : .54) * day * sky + .10 * (1 - day) * deep, (red ? .34 : .74) * day * sky + .20 * (1 - day) * deep); U.uGroundLight.value.set(.30 * day * sky + .035 * (1 - day) * deep, .25 * day * sky + .045 * (1 - day) * deep, .23 * day * sky + .09 * (1 - day) * deep);
@@ -54,5 +54,5 @@ export function createLight(px) {
             U.uLamps.value[i].set(list[q], list[q + 1], list[q + 2], list[q + 3]); U.uLampColor.value[i].set(c[0] * k, c[1] * k, c[2] * k);
         }
     }
-    return { now, force, step, lamps, reset() { fresh = true; } };
+    return { now, force, mood, step, lamps, reset() { fresh = true; } };
 }
