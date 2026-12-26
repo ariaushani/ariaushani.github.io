@@ -63,7 +63,7 @@ const TROOPS = {
 const ROLE = { line: a => [`line${a}`, 1], shot: a => a === 3 ? ['shot3', 1] : a < 6 ? ['cannon', 3] : [['rockets', 'rail', 'beam8'][a - 6], 3], fast: a => [['fast3', 'fast4', 'car', 'copter', 'drone', 'swarm'][a - 3], a < 5 ? 1.6 : 3], heavy: a => [['sling', 'mortar', 'landship', 'tank', 'walker', 'colossus'][a - 3], 4], plane: a => [`plane${Math.max(5, a)}`, 5], ship: () => ['ship', 5] };
 // The first two ages, when a unit is not in UNIT_LOOK: the soldiers of models/folk.js.
 const EARLY = { line: ['soldier', { role: 'line' }, 1], shot: ['soldier', { role: 'shot' }, 1], fast: ['soldier', { role: 'fast' }, 1], heavy: ['soldier', { role: 'heavy' }, 1.4] };
-const FEW = { chariot: 2.4, ram: 5 };
+const FEW = { chariot: 2.4, ram: 5, howitzer: 4, armouredcar: 3, landship: 4, troopcarrier: 3, rocketgun: 4, tank: 4 };
 export function lookOf(kind, age, v = 0) {
     const U = UNITS[kind], role = U?.role || 'line', a = U?.age || age, own = UNIT_LOOK[kind]; if (own && has(own[0])) return { name: own[0], args: { ...own[1], v }, few: FEW[own[0]] || 1, foot: own[0] === 'soldier', role };
     if (a < 3) { const [name, args, few] = EARLY[role] || EARLY.line; return { name, args: { ...args, age: a, v }, few, foot: true, role }; } if (role === 'missile') return null; const [name, few] = (ROLE[role] || ROLE.line)(a); return { name, args: { v, age: a }, few, foot: /^(line|shot3)/.test(name), role };

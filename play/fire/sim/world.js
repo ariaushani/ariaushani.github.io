@@ -52,9 +52,10 @@ export const byShip = kept((s, id) => { let best = null; for (const a of myLands
 /* ---------- where a number comes from, and what would add to it ---------- */
 
 const counted = kept(s => { const m = new Map(); for (const p of home(s).places) if (working(p) && !p.hidden && !p.closed) m.set(p.kind, (m.get(p.kind) || 0) + 1); return m; });
+const NAMED = new Map(Object.values(TECHS).map(t => [t.name, t]));
 export function sourcesOf(s, key) {
     const out = []; for (const [kind, n] of counted(s)) { const by = BUILDS[kind][key]; if (by) out.push({ by: by * n, why: n > 1 ? `${BUILDS[kind].name} (${n})` : BUILDS[kind].name, show: { kind } }); }
-    for (const e of list(s, key)) { const t = Object.values(TECHS).find(t => t.name === e.why); out.push({ by: e.by, why: e.why, show: e.show || (t ? { tech: t.id } : undefined) }); } return out;
+    for (const e of list(s, key)) { const t = NAMED.get(e.why); out.push({ by: e.by, why: e.why, show: e.show || (t ? { tech: t.id } : undefined) }); } return out;
 }
 export const amountOf = (s, key) => sourcesOf(s, key).reduce((n, x) => n + x.by, 0);
 // Everything that would add to `key`, as things to do. sign -1 is for what should become smaller (robbers).
@@ -106,7 +107,7 @@ const offered = (s, id, f) => s.age >= FOCUS[f].from && (f !== 'finds' || LAND[i
 // How much a list of goods is worth to the town just now: more for what it is short of.
 export function use(s, goods, ideas = 0) { const w = wish(s); let v = ideas * 4; for (const g in goods) v += goods[g] * VALUE[g] * (w[g] ?? .5); return v; }
 export const wish = kept(s => { const T = home(s); if (!T) return {}; const w = worth(s, T), out = {}; for (const g in w) out[g] = clamp(w[g], .05, 2.2); return out; });
-function bestFocus(s, id) { if (!s.towns.length) return 'food'; let best = 'food', top = -1; for (const f of ['food', 'build', 'craft', 'finds', 'coin', 'learn']) { if (!offered(s, id, f)) continue; const x = sends(s, id, { focus: f }), v = use(s, x.goods, x.ideas); if (v > top) { top = v; best = f; } } return best; }
+const bestFocus = kept((s, id) => { if (!s.towns.length) return 'food'; let best = 'food', top = -1; for (const f of ['food', 'build', 'craft', 'finds', 'coin', 'learn']) { if (!offered(s, id, f)) continue; const x = sends(s, id, { focus: f }), v = use(s, x.goods, x.ideas); if (v > top) { top = v; best = f; } } return best; });
 export const focuses = (s, id) => { const h = s.world.held[id], best = bestFocus(s, id); return Object.keys(FOCUS).filter(f => offered(s, id, f)).map(f => ({ id: f, ...FOCUS[f], sends: sends(s, id, { focus: f }), now: h?.focus === f, best: f === best, ok: !!h, cmd: { do: 'focus', land: id, focus: f } })); };
 
 /* ---------- settling and looking after lands ---------- */
@@ -235,9 +236,15 @@ export function landInfo(s, id) {
 }
 export const lands = s => Object.values(s.world.held).map(h => ({ id: h.id, name: h.name, land: LAND[h.id].name, level: h.level, focus: h.focus, own: !!h.own, governor: h.governor, sends: sends(s, h.id), loyalty: s.age > 2 ? Math.round(h.loyalty) : null, road: h.road, building: h.building || null, trouble: s.age > 2 && h.loyalty < 35 }));
 // The best free lands for the town as it is now. What it lacks counts most, then what would come first, then how near it is.
-export function settleable(s, n = 3) {
-    const out = [], far = reach(s).n, T = home(s), rare = new Set(goodsOf(s.age).filter(g => g !== 'coin' && !((s.tally[`made.${g}`] || 0) > 20) && (T.goods[g] || 0) < 20)); for (const id in s.world.seen) { if (!freeLand(s, id)) continue; const w = wayTo(s, id); if (!w || w.n > far) continue; const x = sends(s, id), r = can(s, { do: 'settle', land: id }), cost = settleCost(s, id), has = LAND[id].finds.filter(f => findGives(f, s.age)), new_ = has.filter(f => Object.keys(findGives(f, s.age).gives).some(g => rare.has(g))), tin = has.includes('tin') && s.age === 2 && !questions.gets(s, 'tin'); const score = use(s, x.goods, x.ideas) + new_.length * 6 + (tin ? 14 : 0) + x.keys.length * 2 - (w.n - 1) * 2.5; out.push({ land: id, name: LAND[id].name, sends: x, score, why: tin ? 'Has tin, for better bronze.' : new_.length ? `Has ${listed(new_.map(f => FINDS[f].name.toLowerCase()))}, which you cannot get at home.` : has.length ? `Has ${listed(has.map(f => FINDS[f].name.toLowerCase()))}.` : 'Good ground.', cost, time: settleTime(s, id), ok: r.ok, no: r.why, cmd: { do: 'settle', land: id } }); } return out.sort((a, b) => b.score - a.score).slice(0, n);
-}
+// Every free land in reach, the best for the town first. What it costs and whether it can be paid is asked only for those that are shown.
+const inReach = kept(s => {
+    const far = reach(s).n, T = home(s), rare = new Set(goodsOf(s.age).filter(g => g !== 'coin' && !((s.tally[`made.${g}`] || 0) > 20) && (T.goods[g] || 0) < 20)), out = [];
+    for (const id in s.world.seen) {
+        if (!freeLand(s, id)) continue; const w = wayTo(s, id); if (!w || w.n > far) continue; const x = sends(s, id), has = LAND[id].finds.filter(f => findGives(f, s.age)), new_ = has.filter(f => Object.keys(findGives(f, s.age).gives).some(g => rare.has(g))), tin = has.includes('tin') && s.age === 2 && !questions.gets(s, 'tin');
+        out.push({ land: id, name: LAND[id].name, sends: x, score: use(s, x.goods, x.ideas) + new_.length * 6 + (tin ? 14 : 0) + x.keys.length * 2 - (w.n - 1) * 2.5, why: tin ? 'Has tin, for better bronze.' : new_.length ? `Has ${listed(new_.map(f => FINDS[f].name.toLowerCase()))}, which you cannot get at home.` : has.length ? `Has ${listed(has.map(f => FINDS[f].name.toLowerCase()))}.` : 'Good ground.' });
+    } return out.sort((a, b) => b.score - a.score);
+});
+export const settleable = (s, n = 3) => inReach(s).slice(0, n).map(x => { const cmd = { do: 'settle', land: x.land }, r = can(s, cmd); return { ...x, cost: settleCost(s, x.land), time: settleTime(s, x.land), ok: r.ok, no: r.why, cmd }; });
 
 /* ---------- questions, acts, advice, and what the newcomer does ---------- */
 

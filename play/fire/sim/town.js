@@ -41,7 +41,7 @@ const roomRound = (T, kind, x, z) => { const [w, d] = BUILDS[kind].size; return 
 /* ---------- what things cost ---------- */
 
 // What a building costs in goods of today. Every age has its own level of prices (`price` of its data file).
-const priced = (s, B) => { const k = AGES[B.age - 1]?.price || 1, c = nowGoods(B.cost, s.age); return k === 1 ? c : Object.fromEntries(Object.entries(c).map(([g, n]) => [g, n * k])); };
+const priced = (s, B) => { const k = B.body && B.body !== 'earth' ? 1 : AGES[B.age - 1]?.price || 1, c = nowGoods(B.cost, s.age); return k === 1 ? c : Object.fromEntries(Object.entries(c).map(([g, n]) => [g, n * k])); };
 export const costOf = (s, kind, T = home(s)) => { const B = BUILDS[kind], n = B.wild ? 0 : T.places.filter(p => build(p).line === B.line && !build(p).wild).length, more = B.unique ? 1 : (B.more || (B.line === 'home' ? 1.05 : 1.12)) ** Math.max(0, n - (B.line === 'home' ? 2 : 1)), k = Math.max(.4, 1 + sum(s, 'cost', `cost@${B.line}`)) * more; return Object.fromEntries(Object.entries(priced(s, B)).map(([g, n]) => [g, Math.max(1, Math.round(n * k))])); };
 export const upgradeCost = (s, p, to, T = home(s)) => { const next = priced(s, BUILDS[to]), old = priced(s, build(p)), k = Math.max(.4, 1 + sum(s, 'cost', `cost@${build(p).line}`)); return Object.fromEntries(Object.entries(next).map(([g, n]) => [g, Math.max(1, Math.round((n - (old[g] || 0) * .5) * k))])); };
 // People without a place of work help the builders: each makes building 5% faster, up to twelve of them.
@@ -51,10 +51,11 @@ export const buildTime = (s, kind) => BUILDS[kind].time * Math.max(.3, 1 + sum(s
 // Everything the people know how to build now. A thing is open when it needs no idea, or the idea is known; old versions go when a newer one is open.
 export const open = (s, kind) => { const B = BUILDS[kind]; return !B.wild && B.age <= s.age && !s.shut[kind] && (B.free || !!s.open[kind]); };
 // Is `to` a later form of `kind`? (campfire → assembly court → royal hall …)
-export const leadsTo = (kind, to) => (BUILDS[to]?.from || []).some(f => f === kind || leadsTo(kind, f));
+const AFTER = new Map(), LEADS = new Map(); for (const id in BUILDS) for (const f of BUILDS[id].from || []) { if (!AFTER.has(f)) AFTER.set(f, []); AFTER.get(f).push(id); }
+export const leadsTo = (kind, to) => { const k = `${kind}|${to}`; if (!LEADS.has(k)) LEADS.set(k, (BUILDS[to]?.from || []).some(f => f === kind || leadsTo(kind, f))); return LEADS.get(k); };
 // Where a building may stand: on Earth, unless it says otherwise.
 export const fits = (B, T) => [B.body || 'earth'].flat().includes(T.body);
-export const newest = (s, kind) => { let k = kind; for (;;) { const next = Object.keys(BUILDS).find(n => BUILDS[n].from?.includes(k) && open(s, n)); if (!next) return k; k = next; } };
+export const newest = kept((s, kind) => { let k = kind; for (;;) { const next = AFTER.get(k)?.find(n => open(s, n)); if (!next) return k; k = next; } });
 export const missing = (s, T, cost) => Object.entries(cost).filter(([g, n]) => (T.goods[g] || 0) < n - 1e-6).map(([g, n]) => lack(s, T, g, n));
 // What to say when there is not enough of something: how much more, how long that takes at the present rate, and where it comes from.
 export function lack(s, T, g, n) {
@@ -146,7 +147,7 @@ const taken = (s, T, kind) => { const B = BUILDS[kind]; return T.places.filter(p
 export function elder(s, T, kind) { const B = BUILDS[kind]; if (B.unique && T.places.some(p => p.kind === kind || p.next?.kind === kind) || !(B.unique || B.ring || B.line === 'hearth' || taken(s, T, kind) >= limit(s, kind))) return null; const old = T.places.filter(p => leadsTo((p.next || p).kind, kind)); return old.find(p => working(p) && !p.next) || old[0] || null; }
 // What this place can become: now, and later with an idea that is still missing. A step that has been overtaken is left out.
 export function becomes(s, T, p) { const all = Object.keys(BUILDS).filter(k => BUILDS[k].age <= s.age && fits(BUILDS[k], T) && leadsTo(p.kind, k)), now = all.filter(k => open(s, k)); return { now: now.filter(k => !now.some(n => leadsTo(k, n))), later: all.filter(k => !now.includes(k) && !s.shut[k] && !now.some(n => leadsTo(k, n)) && BUILDS[k].from.some(f => f === p.kind || now.includes(f))) }; }
-const need = (s, T, kind) => { const B = BUILDS[kind]; if (!B || B.wild) return [{ text: 'That cannot be built.' }]; if (B.age > s.age) return [{ text: 'That belongs to a later age.' }]; if (!fits(B, T)) return [{ text: T.body === 'earth' ? 'That is for other worlds.' : 'That is for Earth.' }]; if (s.shut[kind]) return [{ text: s.shut[kind] }]; if (!open(s, kind)) return [{ text: 'Your people do not know how yet.', show: { opens: kind } }]; return []; };
+const need = (s, T, kind) => { const B = BUILDS[kind]; if (!B || B.wild) return [{ text: 'That cannot be built.' }]; if (B.age > s.age) return [{ text: 'That belongs to a later age.' }]; if (!fits(B, T)) return [{ text: T.body === 'earth' ? 'That is for other worlds.' : 'That is for Earth.' }]; if (s.shut[kind]) return [{ text: s.shut[kind] }]; if (!open(s, kind)) return [{ text: 'Your people do not know how yet.', show: { opens: kind } }]; if (B.grown && !T.places.some(p => B.from.includes(p.kind) && p.built >= 1)) return [{ text: `First: ${BUILDS[B.from[0]].name}.`, show: { build: B.from[0] } }]; return []; };
 command('build', {
     can: (s, c) => { const T = town(s, c), B = BUILDS[c.kind], no = need(s, T, c.kind); if (no.length) return no; const n = taken(s, T, c.kind), most = limit(s, c.kind), out = [];
         if (B.unique && T.places.some(p => p.kind === c.kind)) return [{ text: 'You have one, and one is enough.', show: { kind: c.kind } }]; const old = elder(s, T, c.kind); if (old) return [{ text: `Turn the ${build(old).name.toLowerCase()} into this. You need no second one.`, show: { upgrade: c.kind } }]; if (n >= most) out.push({ text: `You can have ${most} of these for now.`, show: B.more_ ? { tech: B.more_ } : undefined }); out.push(...missing(s, T, costOf(s, c.kind, T))); if (c.x !== undefined) { const p = siteProblem(s, T, c.kind, c.x, c.z); if (p) out.push({ text: p, spot: true }); } return out; },

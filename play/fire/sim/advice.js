@@ -1,7 +1,8 @@
 // What a good friend would say, looking over your shoulder: what is wrong now, what soon will be, and what would help most. Never a secret, always with a way to do it.
 import { BUILDS, GOODS, OPENS, TECHS, WRITTEN, goodsOf, nowGoods } from '../data/index.js';
-import { SEASON, can, season, span, sum } from './core.js';
-import { most, build, cap, elder, fits, leadsTo, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, spirits, feelings, upgradeCost, usable, yearFood } from './town.js';
+import { VALUE } from '../data/earth.js';
+import { SEASON, can, kept, season, span, sum } from './core.js';
+import { most, build, cap, elder, fits, leadsTo, limit, costOf, crews, eaten, free, growth, home, homes, lack, newest, open, output, rates, sites, slots, spirits, feelings, upgradeCost, usable, worth, yearFood } from './town.js';
 import { choices, cost, known, path, ready, wait } from './research.js';
 import { goals, turnNeeds } from './story.js';
 import { ask } from './ask.js';
@@ -16,13 +17,16 @@ const want = (s, T, kind) => { const w = wayTo(s, T, kind), r = can(s, w.cmd), c
 const better = (s, T, line) => T.places.find(p => build(p).line === line && !p.next && newest(s, p.kind) !== p.kind);
 // Other parts of the rules add their own: fn(s, T, add) with add(level, id, text, more) — level 0 is urgent, 1 soon, 2 an idea.
 export const advisers = [];
-export function advice(s) {
+// Worked out once for each second of the game, however often the page asks.
+let told = {}; export function advice(s) { if (told.s !== s || told.t !== s.t || told.rev !== s.rev) told = { s, t: s.t, rev: s.rev, all: advise(s) }; return told.all; }
+function advise(s) {
     const T = home(s), r = rates(s, T), out = [], add = (level, id, text, more = {}) => out.push({ level, id, text, ...more });
     const hungry = T.goods.food <= 0, food = r.food.net, last = food < 0 ? T.goods.food / -food * SEASON : Infinity, year4 = yearFood(s, T);
     if (hungry) add(0, 'hunger', 'There is no food. People will start to leave.', { why: 'Move people to places that give food now.', do: { label: 'Show food', show: { good: 'food' } } }); else if (last < 90) add(0, 'food', `Food runs out in about ${span(last)}.`, { why: 'More people eat than bring food home.', do: { label: 'Show food', show: { good: 'food' } } });
     else if (year4 < 0 && T.goods.food + year4 < 0 && s.t > SEASON * 2) add(1, 'winterfood', 'Not enough food for the whole year.', { why: 'It looks fine now, but winter brings in little. Put more people on food, or store more.', do: { label: 'Show food', show: { good: 'food' } } });
     if (T.cold) add(0, 'cold', 'There is no wood for the fires.', { why: 'Nobody new comes while it is this cold.', do: { label: 'Show wood', show: { good: 'wood' } } }); else if (season(s) === 2 && s.age < 5 && T.goods.wood < T.people * .5) add(1, 'coldsoon', 'Winter is close, and there is little wood.', { why: `Your people burn about ${Math.ceil(T.people * .34)} wood in a winter.`, do: { label: 'Show wood', show: { good: 'wood' } } });
     if (free(T) > 0 && !T.steward) add(1, 'idle', `${free(T)} ${free(T) === 1 ? 'person has' : 'people have'} nothing to do.`, { why: 'Tap a place and send them there, or let the steward do it.', do: { label: 'Send them', show: { busy: true } } });
+    const more = T.steward && !sites(T).some(p => !p.next && build(p).slots) && workplace(s, T); if (more) add(1, 'work', `${free(T)} people have no place to work.`, { why: `${BUILDS[more].name}: ${BUILDS[more].slots} more could work there, and bring what you need most.`, do: want(s, T, more) });
     const idea = !s.tech.now && nextIdea(s); if (idea) add(0, 'noidea', 'Nobody is working on an idea.', { why: idea.why, do: { label: `Learn: ${TECHS[idea.first].name}`, act: { do: 'learn', tech: idea.tech } }, also: { label: 'Choose another', show: { tab: 'research' } } }); else if (s.tech.short) add(0, 'techshort', `Your thinkers wait for ${GOODS[s.tech.short].name.toLowerCase()}.`, { do: { label: `Show ${GOODS[s.tech.short].name.toLowerCase()}`, show: { good: s.tech.short } } });
     const room = homes(s, T) - T.people, kind = bestOf(s, 'home'); const wish = goals(s).filter(g => !g.done && g.show?.line === 'home').reduce((n, g) => Math.max(n, g.want), 0), saving = saveFor(s); if (room <= 0 && !hungry && T.people < most(s, T) && !sites(T).some(p => BUILDS[(p.next || p).kind].homes)) { const old = better(s, T, 'home'); const clash = clashes(s, costOf(s, kind)); add(T.people < wish || !clash ? 1 : 2, 'homes', 'Every home is full, so nobody new comes.', { why: old ? `Build another, or turn a ${build(old).name.toLowerCase()} into something bigger.` : clash ? `You are also saving for: ${BUILDS[saving.kind].name.toLowerCase()}.` : 'One more home, and people come by themselves.', clash, do: want(s, T, kind) }); }
     // A full store is worth a word only if somebody can do something about it: the steward sends people elsewhere by itself, but cannot make room for what is being saved up.
@@ -41,10 +45,16 @@ export function nextIdea(s) {
     for (const g of goals(s)) { const to = !g.done && howTo(s, g).learn; if (to) return { tech: to, first: path(s, to)[0], why: `It leads to your goal: ${g.text}.` }; }
     const c = choices(s).sort((a, b) => TECHS[b].age - TECHS[a].age || cost(s, a) - cost(s, b))[0]; return c ? { tech: c, first: c, why: TECHS[c].age === s.age ? 'Every idea of this age brings the next one closer.' : TECHS[c].gives || TECHS[c].says } : null;
 }
+// When every place of work is taken and many are left over: the kind of place that would help the town most now.
+const workplace = kept((s, T) => {
+    if (free(T) < Math.max(4, T.people * .12) || T.places.some(p => usable(s, p) && !build(p).wild && slots(s, p) > p.work + 1 && Object.keys(build(p).makes || {}).some(g => T.goods[g] < cap(s, T, g) * .5))) return null; const w = worth(s, T), k = kind => T.places.filter(p => p.kind === kind).length;
+    return Object.values(BUILDS).filter(b => b.slots && (b.makes || b.ideas) && open(s, b.id) && fits(b, T) && !b.unique && !b.wonder && newest(s, b.id) === b.id && k(b.id) < limit(s, b.id) && !elder(s, T, b.id)).map(b => { const each = g => VALUE[g] * (w[g] ?? .5), makes = nowGoods(b.makes, s.age), uses = nowGoods(b.uses, s.age); let v = (b.ideas || 0) * 3; for (const g in makes) v += makes[g] * each(g); for (const g in uses) v -= uses[g] * each(g); return { id: b.id, v: v * b.slots / (1 + k(b.id) * .3) }; }).sort((a, b) => b.v - a.v)[0]?.id || null;
+});
 // The building a goal asks for that is not paid for yet: what the people are saving up for. { kind, cost, goal }
 export function saveFor(s) { for (const g of goals(s)) { if (g.done) continue; const kind = aimOf(s, stepsOf(s, g).find(x => !x.done)?.show || g.show || {}); if (kind && open(s, kind) && !sites(home(s)).some(p => (p.next || p).kind === kind)) return { kind, cost: costOf(s, kind), goal: g }; } return null; }
 // What gives more room for a good: a store that can be built, or the first one whose turn comes. → kind
-const roomier = (s, g) => { const T = home(s), all = Object.values(BUILDS).filter(b => open(s, b.id) && fits(b, T) && newest(s, b.id) === b.id && (typeof b.stores === 'number' || nowGoods(b.stores, s.age)[g]) && b.line !== 'hearth'), size = b => typeof b.stores === 'number' ? b.stores : nowGoods(b.stores, s.age)[g], free = b => T.places.filter(p => p.kind === b.id).length < limit(s, b.id); return all.sort((a, b) => free(b) - free(a) || size(b) - size(a))[0]?.id; };
+const stores = kept(s => Object.values(BUILDS).filter(b => b.stores && b.line !== 'hearth' && open(s, b.id) && fits(b, home(s)) && newest(s, b.id) === b.id));
+const roomier = (s, g) => { const T = home(s), all = stores(s).filter(b => typeof b.stores === 'number' || nowGoods(b.stores, s.age)[g]), size = b => typeof b.stores === 'number' ? b.stores : nowGoods(b.stores, s.age)[g], free = b => T.places.filter(p => p.kind === b.id).length < limit(s, b.id); return all.sort((a, b) => free(b) - free(a) || size(b) - size(a))[0]?.id; };
 // The building behind a `show`: the one it names, or for a wonder the one that can be built.
 const aimOf = (s, S) => S.build || S.upgrade || (S.line === 'wonder' ? Object.values(BUILDS).find(b => b.wonder && b.age === s.age && open(s, b.id))?.id : undefined);
 // The three goals always in view: something small now, something for this chapter, and the next age.

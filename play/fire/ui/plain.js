@@ -24,6 +24,8 @@ export function plain(key, by, age = 8) {
     if (a === 'slots') return { text: `Room for ${count(Math.abs(by), 'more person', 'more people')} at ${called(b, age)}`, good: by > 0 }; if (a === 'homes') return { text: `Room for ${Math.abs(by)} more in ${called(b, age)}`, good: by > 0 }; if (a === 'limit') return { text: `You can have ${Math.abs(by)} more ${called(b, age)}`, good: by > 0 }; if (a === 'use') return { text: `${share(by)} used up by ${called(b, age)}`, good: by < 0 };
     return { text: `${Math.abs(by) < 1.01 ? share(by) : signed(by)} ${KEYNAMES[key] || keyName(key)}`, good: by > 0 };
 }
+// One line of what an event does; the rules' own names of things are put in plain words.
+export const told = (t, age) => t.key ? plain(t.key, t.by, age).text + t.span : t.text;
 export const leaning = lean => Object.entries(lean || {}).map(([k, n]) => ({ k, n, name: LEANINGS[k].name, says: LEANINGS[k].says }));
 
 // The same day with something changed and without it: inYourTown(s, day => learn(day, 'pots')) → [{ text, good }]. Jobs stay as they are, and the player's own game is not touched.
