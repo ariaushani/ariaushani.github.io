@@ -2,7 +2,7 @@
 import { plain } from './plain.js';
 import { AGES, BUILDS, GOODS, OPENS, TECHS, WRITTEN, goodsOf } from '../data/index.js';
 import { SEASONS, season, year } from '../sim/core.js';
-import { build, buildTime, cap, crews, growth, homes, ideas, newest, place, rates, sites, slots, usable, working } from '../sim/town.js';
+import { build, buildTime, cap, crews, growth, homes, ideas, leadsTo, newest, place, rates, sites, slots, usable, working } from '../sim/town.js';
 import { chapter, opened } from '../sim/story.js';
 import { advice, bestOf, compass, howTo } from '../sim/advice.js';
 import { $, add, attr, button, each, fresh, goodIcon, icon, lower, make, mark, meter, num, panels, per, picture, show, signed, soon, span, style, text, uid } from './dom.js';
@@ -108,7 +108,7 @@ export function createShell(app) {
     shell.go = show => {
         const s = app.s, T = app.town; if (!show || !s) return; const keep = { keep: !!cur }, to = (id, what) => shell.open(id, what, keep); closeScenes();
         const at = p => { if (app.picture !== 'town') app.look('town'); to('place', { place: p.id, ...(show.upgrade ? { upgrade: show.upgrade } : {}) }); };
-        if (show.place !== undefined) { const p = place(T, show.place); return p ? at(p) : to('town', null); } if (show.upgrade) { const p = T.places.find(p => BUILDS[show.upgrade].from?.includes(p.kind) && !p.next) || T.places.find(p => p.kind === show.upgrade || p.next?.kind === show.upgrade); return p ? at(p) : to('build', { build: show.upgrade }); }
+        if (show.place !== undefined) { const p = place(T, show.place); return p ? at(p) : to('town', null); } if (show.upgrade) { const p = T.places.find(p => leadsTo(p.kind, show.upgrade) && !p.next) || T.places.find(p => p.kind === show.upgrade || p.next?.kind === show.upgrade); return p ? at(p) : to('build', { build: show.upgrade }); }
         if (show.mission || show.world) return to('missions', show);
         if (show.kind) { const p = find(s, T, show.kind); return p ? at(p) : BUILDS[show.kind] && !BUILDS[show.kind].wild ? to('build', { build: show.kind }) : to('town', null); } if (show.build) { if (app.picture !== 'town') app.look('town'); return to('build', { build: show.build }); } if (show.good) return to('good', { good: show.good }); if (show.tech) return to('research', { tech: show.tech }); if (show.opens) return to('research', OPENS[show.opens] ? { tech: OPENS[show.opens].find(i => !s.tech.done[i]) || OPENS[show.opens][0] } : { opens: show.opens });
         if (show.line) { if (show.line === 'hearth') { const p = find(s, T, 'hearth'), up = p && newest(s, p.kind); if (p && (up !== p.kind || s.age === build(p).age)) return at(p); } const k = bestOf(s, show.line, T); if (['home', 'store', 'larder', 'wonder'].includes(show.line)) return k ? to('build', { build: k }) : to('build', { line: show.line }); const p = find(s, T, show.line); return p ? at(p) : k ? to('build', { build: k }) : to('build', { line: show.line }); }

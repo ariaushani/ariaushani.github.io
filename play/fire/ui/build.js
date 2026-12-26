@@ -1,17 +1,15 @@
 // What can be built, and putting it on the ground: a ghost to push about, "Put it here", and "Choose a good place for me".
 import { BUILDS, OPENS, TECHS } from '../data/index.js';
 import { span } from '../sim/core.js';
-import { build, buildTime, costOf, crews, fits, newest, open as openKind, siteFor, siteProblem, sites } from '../sim/town.js';
+import { build, buildTime, crews, elder, fits, newest, open as openKind, siteFor, siteProblem, sites } from '../sim/town.js';
 import { goals } from '../sim/story.js';
-import { bestOf, stepsOf } from '../sim/advice.js';
+import { bestOf, stepsOf, wayTo } from '../sim/advice.js';
 import { path } from '../sim/research.js';
 import { attr, block, button, count, deed, each, icon, lower, make, mark, panel, picture, price, show, text, whys } from './dom.js';
 import { doing, doings } from './place.js';
 
 const GROUPS = [['Homes', ['hearth', 'home']], ['Food', ['forage', 'fish', 'hunt', 'farm', 'herds', 'larder', 'harbour']], ['Wood, stone and what is made of them', ['wood', 'stone', 'clay', 'vein', 'metal', 'kiln', 'weave', 'mill', 'saw', 'forge', 'factory', 'machine', 'oil', 'refine', 'chips', 'isotope']], ['Stores and tools', ['store', 'tools']], ['Thinking, health and spirits', ['learn', 'press', 'health', 'faith', 'fun', 'culture', 'park', 'union']], ['Trade and travel', ['market', 'carts', 'port', 'rail', 'air']], ['Power', ['power']], ['Safety', ['watch', 'guard', 'wall']], ['Space', ['launch', 'space', 'pad']], ['Great works', ['wonder']]];
 const groupOf = B => GROUPS.find(g => g[1].includes(B.line))?.[0] || 'More';
-// A thing there is only one of, and that grows out of an older one, is not put up a second time: the old one is turned into it.
-const grows = (T, B) => B.from && (B.unique || B.line === 'hearth') ? T.places.find(p => B.from.includes(p.kind)) : null;
 
 panel('build', {
     title: 'Build', icon: 'build', view: 'town',
@@ -23,17 +21,17 @@ panel('build', {
             drawn = 'list'; box.replaceChildren(); app.head({}); const free = make('p', 'muted'), wish = make('ul', 'list'), wishBox = block('For your goals', wish), all = make('div', 'stack'), later = make('ul', 'list'), laterBox = block('Later, with new ideas', later); parts = { free, wish, wishBox, all, later, laterBox }; box.append(free, wishBox, all, laterBox); void s;
         }
         const row = kind => { const B = BUILDS[kind], b = make('b', '', B.name), t = make('small'), c = price(app), n = make('span', 'tag'); return { el: make('li', '', button('item', [picture(kind, 48), make('span', 'words', make('span', 'row', b, n), t, c.el), make('span', 'go', icon('back'))], () => choose(kind))), t, c, n, kind }; };
-        const fill = (r, kind) => { const s = app.s, T = app.town, B = BUILDS[kind], have = T.places.filter(p => p.kind === kind).length, facts = doing(s, kind); text(r.t, facts.slice(0, B.slots ? 1 : 2).map(f => f[1]).join('. ')); r.c.refresh(costOf(s, kind, T)); text(r.n, have ? `you have ${have}` : ''); show(r.n, have); mark(r.el, 'can', app.can({ do: 'build', kind }).ok); };
+        const fill = (r, kind) => { const s = app.s, T = app.town, B = BUILDS[kind], have = T.places.filter(p => p.kind === kind).length, facts = doing(s, kind); text(r.t, facts.slice(0, B.slots ? 1 : 2).map(f => f[1]).join('. ')); r.c.refresh(wayTo(s, T, kind).cost); text(r.n, have ? `you have ${have}` : ''); show(r.n, have); mark(r.el, 'can', app.can(wayTo(s, T, kind).cmd).ok); };
         function detail(s) {
-            const B = BUILDS[one]; drawn = one; box.replaceChildren(); app.head({ title: B.name, back: true }); const old = grows(app.town, B), cost = price(app), note = make('p', 'muted'), ul = whys(app); parts = { cost, note, old, ul };
+            const B = BUILDS[one]; drawn = one; box.replaceChildren(); app.head({ title: B.name, back: true }); const old = elder(s, app.town, one), cost = price(app), note = make('p', 'muted'), ul = whys(app); parts = { cost, note, old, ul };
             box.append(make('div', 'intro', picture(one, 72), make('p', '', B.says)), make('ul', 'does', ...doings(doing(s, one))));
             if (!openKind(s, one)) { const idea = (OPENS[one] || []).find(i => !s.tech.done[i] && !(TECHS[i].not && s.tech.done[TECHS[i].not])) || (OPENS[one] || [])[0]; const far = idea && TECHS[idea].age <= s.age ? path(s, idea).length : 0; box.append(block('Not yet', make('p', '', idea ? `Your people need to know: ${lower(TECHS[idea].name)}.${far > 1 ? ` There ${far === 2 ? 'is one idea' : `are ${far - 1} ideas`} to learn before it.` : ''}` : 'Your people do not know how to build this yet.'), idea ? button('btn', 'See the idea', () => app.go({ tech: idea })) : null)); parts.locked = true; return; }
-            box.append(cost.el, note); if (old) { box.append(make('p', '', `Your ${lower(build(old).name)} turns into it.`), button('btn', `Show the ${lower(build(old).name)}`, () => app.go({ place: old.id, upgrade: one }))); parts.locked = true; return; }
+            box.append(cost.el, note); if (old) { const name = lower(build(old).name), d = parts.d = deed(app, { label: `Turn the ${name} into it`, command: () => ({ do: 'upgrade', place: old.id, to: one }), then: () => app.close() }); box.append(make('p', '', `It takes the place of the ${name} you have, and you need no second one.`), d.el, button('link', `Show the ${name}`, () => app.go({ place: old.id }))); return; }
             const kind = one, d = parts.d = deed(app, { label: B.ring ? 'Build it round the town' : 'Choose where', command: () => ({ do: 'build', kind }), instead: B.ring ? null : () => app.shell.startPlacing(kind), then: () => app.close() }); box.append(d.el);
         }
         function refresh(s) {
             const T = app.town; if (one ? drawn !== one : drawn !== 'list') one ? detail(s) : list(s);
-            if (one) { const known = openKind(s, one); if (known === !!parts.locked && !parts.old) { drawn = null; return refresh(s); } parts.cost.refresh(costOf(s, one, T)); text(parts.note, `Takes ${span(buildTime(s, one))} to build. ${spare(s)}`); parts.d?.refresh(); return; }
+            if (one) { const known = openKind(s, one); if (known === !!parts.locked || elder(s, T, one)?.id !== parts.old?.id) { drawn = null; return refresh(s); } parts.cost.refresh(wayTo(s, T, one).cost); text(parts.note, `Takes ${span(buildTime(s, one))} to build. ${spare(s)}`); parts.d?.refresh(); return; }
             text(parts.free, spare(s)); const mine = Object.values(BUILDS).filter(B => openKind(s, B.id) && newest(s, B.id) === B.id && !(B.unique && T.places.some(p => p.kind === B.id || p.next?.kind === B.id)) && fits(B, T)), wishes = []; for (const g of goals(s)) if (!g.done) { const S = stepsList(s, g); for (const k of S) if (mine.some(B => B.id === k) && !wishes.includes(k)) wishes.push(k); } show(parts.wishBox, wishes.length); each(parts.wish, wishes, k => k, row, fill);
             const by = new Map(GROUPS.map(g => [g[0], []])); by.set('More', []); for (const B of mine) by.get(groupOf(B)).push(B.id); each(parts.all, [...by].filter(g => g[1].length), g => g[0], ([name]) => { const ul = make('ul', 'list'), el = block(name, ul); return { el, ul }; }, (r, [name, kinds]) => { each(r.ul, kinds.sort((a, b) => BUILDS[b].age - BUILDS[a].age), k => k, row, fill); if (group && GROUPS.find(g => g[0] === name)?.[1].includes(group)) { group = null; mark(r.el, 'lit', true); r.el.scrollIntoView({ block: 'nearest' }); } });
             const later = Object.values(BUILDS).filter(B => !B.wild && B.age === s.age && fits(B, app.town) && !openKind(s, B.id) && !s.shut[B.id] && (OPENS[B.id] || []).some(i => !(TECHS[i].not && s.tech.done[TECHS[i].not]))); show(parts.laterBox, later.length); each(parts.later, later, B => B.id, B => make('li', '', button('item', [picture(B.id, 40), make('span', 'words', make('b', '', B.name), make('small', '', `Idea: ${lower(TECHS[OPENS[B.id][0]].name)}`)), icon('lock')], () => choose(B.id))), () => {});

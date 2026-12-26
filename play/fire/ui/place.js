@@ -1,7 +1,7 @@
 // The panels about the town itself: a place, a good, the people, their spirits, and who works where (which is also the way to play without the picture).
 import { BUILDS, GOODS, OPENS, TECHS } from '../data/index.js';
 import { SEASONS, clamp, list, season, span, sum, winter } from '../sim/core.js';
-import { build, buildTime, cap, crews, eaten, burnt, feelings, free, growth, homes, most, newest, open as openKind, output, place, rates, sites, slots, spirits, upgradeCost, usable, working, yearFood } from '../sim/town.js';
+import { becomes, build, buildTime, cap, crews, eaten, burnt, feelings, free, growth, homes, most, newest, open as openKind, output, place, rates, sites, slots, spirits, upgradeCost, usable, working, yearFood } from '../sim/town.js';
 import { moreOf, saveFor } from '../sim/advice.js';
 import { known } from '../sim/research.js';
 import { opened } from '../sim/story.js';
@@ -47,7 +47,7 @@ panel('place', {
             else if (!usable(s, p) && B.needs && !known(s, B.needs)) box.append(block('Nobody can work here yet', make('p', '', `Your people need to know: ${lower(TECHS[B.needs].name)}.`), button('btn quiet small', 'See the idea', () => app.go({ tech: B.needs }))));
             if (work) { const h = hands(app, () => [P()].filter(Boolean)), idle = make('span', 'muted'), gives = make('p', 'big'), next = make('p', 'muted'), who = make('small', 'muted'), back = button('link', 'Let the steward decide', () => app.act({ do: 'work', place: id, n: null })); parts.work = { h, idle, gives, next, who, back }; box.append(block('People here', make('div', 'row wrap', h.el, idle), gives, next, make('div', 'row wrap', who, back))); const ul = make('ul', 'reasons'); parts.why = { ul, el: block('What helps and hinders', ul) }; box.append(parts.why.el); }
             const facts = doing(s, p.kind).filter(f => f[0] !== 'people'); if (facts.length && !B.wild) box.append(block('What it does', make('ul', 'does', ...doings(facts))));
-            if (working(p) && !p.next) for (const to of Object.keys(BUILDS).filter(k => BUILDS[k].from?.includes(p.kind) && BUILDS[k].age <= s.age)) {
+            if (working(p) && !p.next) for (const to of (all => [...all.now, ...all.later])(becomes(s, T, p))) {
                 const N = BUILDS[to]; if (!openKind(s, to)) { const idea = (OPENS[to] || []).find(i => !known(s, i)); if (idea) box.append(block(`Later: ${lower(N.name)}`, make('p', 'muted', `Your people can turn it into this once they know: ${lower(TECHS[idea].name)}.`), button('link', 'See the idea', () => app.go({ tech: idea })))); continue; }
                 const cost = price(app), d = deed(app, { label: `Turn it into: ${lower(N.name)}`, command: () => ({ do: 'upgrade', place: id, to }) }), el = block(`Can become: ${lower(N.name)}`, make('div', 'intro', picture(to, 56), make('ul', 'does', ...doings(doing(s, to)))), make('p', 'muted', `Takes ${span(buildTime(s, to))}. What stands here now pays for a part of it.`), cost.el, d.el); (parts.ups ||= []).push({ cost, d, to }); box.append(el); if (up === to) { up = null; mark(el, 'lit', true); requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' })); }
             }
