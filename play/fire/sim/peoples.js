@@ -7,7 +7,7 @@ import { AGES, CHAPTERS, EVENTS, GOODS, TECHS, goodsOf } from '../data/index.js'
 import { COLOURS, CRAFTS, DEMANDS, FINDINGS, FRIENDLY, GROUPNAMES, MOTIONS, NEEDED, PEOPLES, QUARRELS, REQUESTS, RULERNAMES, TITLES, TRAITS, TREATIES, TROUBLES, VALUE, WORKS, events } from '../data/peoples.js';
 import { SEASON, YEAR, can, clamp, command, everySecond, lasting, news, remember, setFlows, source, span, sum, touch } from './core.js';
 import { acts, happen, learnedIn, opened, turning, KEYNAMES } from './story.js';
-import { cost, known, ready } from './research.js';
+import { cost, known, possible, ready } from './research.js';
 import { cap, eaten, home, join as arrive, total } from './town.js';
 import { questions, real } from './ask.js';
 import { hash, pick, roll, weighted } from './rng.js';
@@ -166,7 +166,7 @@ source(s => { const out = [], seen = {}; if (!s.affairs) return out; for (const 
 /* ---------- asking, demanding, sharing ---------- */
 
 const lately = (s, key, years) => { const t = s.affairs.recent[key], end = t === undefined ? 0 : t + years * YEAR - s.t; return end > 0 ? end : 0; };
-const wantTech = (s, p) => Object.keys(p.techs).filter(id => TECHS[id].age <= s.age && !known(s, id) && ready(s, id) && !(TECHS[id].not && known(s, TECHS[id].not))).sort((a, b) => cost(s, a) - cost(s, b))[0];
+const wantTech = (s, p) => Object.keys(p.techs).filter(id => possible(s, id) && ready(s, id)).sort((a, b) => cost(s, a) - cost(s, b))[0];
 const stranger = (s, p) => s.peoples.filter(q => !q.met && steps(p.home, q.home) <= 7 + s.age).sort((a, b) => steps(p.home, a.home) - steps(p.home, b.home))[0];
 const sour = (s, p) => met(s).filter(q => q !== p && q.opinion < 15 && !war.warWith(s, q.id)).at(-1);
 const foeOf = (s, p) => { const w = s.affairs.wars.find(w => (w.a === p.id || w.b === p.id) && w.a !== 'us' && w.b !== 'us'); return w ? personOf(s, w.a === p.id ? w.b : w.a) : null; };

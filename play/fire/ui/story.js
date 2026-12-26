@@ -4,7 +4,8 @@ import { answers, chapter, chapters, closes, finished, lastAge, onward, showing,
 import { compass, howTo, stepsOf } from '../sim/advice.js';
 import { troops } from '../data/units.js';
 import { plain, signs } from './plain.js';
-import { SCENES, backScene as back, waysBlock } from './watch.js';
+import { SCENES, backScene as back } from './watch.js';
+import { waysBlock } from './callings.js';
 import { closingScene as closing } from './closing.js';
 import { add, block, button, deed, each, goodIcon, icon, lower, make, mark, meter, num, panel, refill, show, soon, text, uid } from './dom.js';
 
@@ -13,7 +14,7 @@ import { add, block, button, deed, each, goodIcon, icon, lower, make, mark, mete
 panel('story', {
     title: 'Goals', icon: 'story',
     open(box, app, what) {
-        const name = make('h3', 'big'), says = make('p', 'muted'), list = make('ul', 'goals'), needs = make('ul', 'goals'), all = meter('This age'), about = make('p', 'muted'), turn = button('btn', '', () => app.shell.turn()), log = make('ul', 'log'), next = block('', about, all.el, needs, turn), title = next.insertBefore(make('h3', 'big'), next.firstChild), first = make('section', 'block first', name, says, list); const ways = waysBlock(app); box.append(first, ways.el, next, block('Just now', log, button('btn quiet', `The book of ${app.s.name}`, () => app.open('book', null, { keep: true })))); let lit = what?.near;
+        const name = make('h3', 'big'), says = make('p', 'muted'), list = make('ul', 'goals'), needs = make('ul', 'goals'), all = meter('This age'), about = make('p', 'muted'), turn = button('btn', '', () => app.shell.turn()), log = make('ul', 'log'), next = block('', about, all.el, needs, turn), title = next.insertBefore(make('h3', 'big'), next.firstChild), first = make('section', 'block first', name, says, list); const ways = waysBlock(); box.append(first, ways.el, next, block('Just now', log, button('btn quiet', `The book of ${app.s.name}`, () => app.open('book', null, { keep: true })))); let lit = what?.near;
         const row = g => { const t = make('b'), why = make('small'), how = make('small', 'how'), bar = meter(g.text), steps = make('ol', 'steps'), go = button('btn quiet small', 'Show me', () => app.go(r.to)), r = { t, why, how, bar, steps, go, to: null, el: make('li', '', make('span', 'tick', icon('check')), make('div', 'words', t, why, bar.el, steps, how, go)) }; return r; };
         return { follow(w) { lit = w?.near; }, refresh(s) {
             const c = compass(s), ch = chapter(s), near = c.near?.g.id; text(name, ch ? `${ch.name}` : 'The chapters of this age are done'); const to = onward(s); text(says, ch?.text || to.left);
@@ -39,7 +40,7 @@ export function eventScene(app, later, aside) {
     const s = app.s, e = showing(s, aside); if (!e?.picks) return; if (SCENES[e.scene]) return SCENES[e.scene](app, stage, e, pick => app.act({ do: 'answer', pick }), back => later(false, back)); const all = answers(s, aside), stuck = !all.some(a => a.ok);
     stage('event', e.title, (d, h, close) => {
         const list = make('ul', 'answers'); for (const a of all) { const p = a.chance === undefined ? null : typeof a.chance === 'function' ? a.chance(s, e.data || {}) : a.chance, id = uid('no'), b = button('answer', [make('b', '', a.label), a.note && make('small', '', a.note), signs(a.tells, s.age), p !== null && make('small', 'odds', icon('dice'), make('span', '', `${odds(p)}: ${Math.round(p * 100)}%`)), p !== null && stakes('If it does', a.win, s.age), p !== null && stakes('If not', a.lose, s.age)].filter(Boolean), () => { if (!a.ok) { app.shell.say(a.why[0].text); return; } close(); app.act({ do: 'answer', pick: a.i, aside: !!aside }); }); if (!a.ok) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', id); } const no = a.ok ? null : make('ul', 'whys', ...a.why.map(w => make('li', '', icon('lock'), make('span', 'says', w.text), w.show ? button('link', 'Show me', () => app.go(w.show)) : null))); if (no) no.id = id; list.append(make('li', '', b, no)); }
-        add(d, make('div', 'head', make('span', 'big-sign', icon(e.icon || 'talk')), h), make('p', 'says', e.text), list, stuck && make('p', 'muted', 'You cannot do any of this yet. Time goes on until you can.'), button('link', stuck ? 'Come back later' : 'Look round the town first', () => { close(); later(stuck); }));
+        add(d, make('div', 'head', make('span', 'big-sign', icon(e.icon || 'talk')), h), make('p', 'says', e.text), e.over && make('p', 'over', e.over), list, stuck && make('p', 'muted', 'You cannot do any of this yet. Time goes on until you can.'), button('link', stuck ? 'Come back later' : 'Look round the town first', () => { close(); later(stuck); }));
     }, { aside: () => later(stuck, true), esc: close => { close(); later(stuck); } });
 }
 

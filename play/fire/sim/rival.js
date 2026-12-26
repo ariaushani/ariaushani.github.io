@@ -5,11 +5,11 @@ import { RIVAL, events as TALES } from '../data/rival.js';
 import { YEAR, clamp, everySecond, news, remember, touch } from './core.js';
 import { acts, fits, happen, inTrial, turning } from './story.js';
 import { ask, questions, real } from './ask.js';
-import { costOf, count, home, open } from './town.js';
+import { costOf, count, home, homes, join, leave, open } from './town.js';
 import { choices, path } from './research.js';
 import { meet, personOf, remind, safeWith } from './peoples.js';
 import { norm, safety } from './war.js';
-import { ENOUGH, aftermath, endings, threaten } from './dangers.js';
+import { aftermath, endings, enough, threaten } from './dangers.js';
 import { roll } from './rng.js';
 
 // Who it is: the people that settled nearest to us. A saved game from before there was a rival gets one here.
@@ -36,7 +36,9 @@ aftermath.push((s, D, ready) => { const r = s.rival, p = r && rival(s); if (!p |
 questions.lesson = s => { const id = choices(s).filter(id => TECHS[id].age === s.age && !TECHS[id].not && s.tech.now !== id).sort((a, b) => TECHS[a].cost - TECHS[b].cost)[1]; return id ? { tech: id, name: TECHS[id].name } : null; };
 everySecond(47, s => {
     const R = RIVAL[s.age]; if (!R || s.over) return; const p = rival(s), r = s.rival; if (!p) return; const T = home(s), seen = s.story.seen, c = s.story.chapter, trial = inTrial(s);
-    if (s.t % YEAR === 0) r.luck = .7 + roll(s) * .6; r.people += R.grows / s.pace * r.luck * clamp(1 + (T.people - r.people) * .16, .3, 4); if (s.t % 3) return;
+    if (s.t % YEAR === 0) r.luck = .7 + roll(s) * .6; r.people += R.grows / s.pace * r.luck; if (s.t % 3) return;
+    // Nobody evens it out: every other year those who wander about go to whoever is clearly bigger.
+    if (s.t % (YEAR * 2) === 0 && s.t && standings(s)) { const by = T.people / r.people; if (by > 1.3 && homes(s, T) > T.people) { r.people--; join(s, T, 1, `From the ${p.name}: they would rather live with you.`); } else if (by < .77 && T.people > 12) { r.people++; leave(s, T, 1, `Gone to live with the ${p.name}.`); } }
     if (r.race) { if (count(s, 'wonder') && greats(s).some(id => count(s, id))) { r.won[s.age] = 'us'; return over(s, 'won'); } if (s.t - r.race.from >= r.race.need && !trial) { r.won[s.age] = 'them'; return over(s, 'lost'); } }
     if (s.story.event || s.story.line.length || trial || s.danger && s.danger.at - s.t < 25 || s.t < (r.next || 0)) return; const tell = (id, data) => { r.next = s.t + 150; happen(s, id, data); };
     if (s.age === 1 && !seen.r_smoke && !p.met) return s.t >= YEAR + 40 && c < 2 ? tell('r_smoke') : undefined; if (s.age === 2 && !seen.r2_name) return s.t - s.story.turned[2] > 100 ? tell('r2_name') : undefined; if (!p.met) return;
@@ -44,11 +46,11 @@ everySecond(47, s => {
     if (roll(s) > .04) return; const id = Object.keys(TALES).find(id => EVENTS[id].age === s.age && fits(s, EVENTS[id])); if (id) tell(id, EVENTS[id].data?.(s, ask(s)));
 });
 const over = (s, how) => { s.rival.race = null; remember(s, how === 'won' ? `We finished our great work before the ${rival(s).name}.` : `The ${rival(s).name} finished their great work before us.`, how === 'won' ? 'star' : 'sad'); happen(s, RIVAL[s.age][how]); };
-turning.push(s => { if (s.rival) { s.rival.race = null; s.rival.next = s.t + 100; s.rival.people = clamp(s.rival.people, home(s).people - 4, home(s).people + 4); } });
+turning.push(s => { if (s.rival) { s.rival.race = null; s.rival.next = s.t + 100; } });
 
 /* ---------- the army at the gate ---------- */
 
 real('trustof', (s, id) => Math.round(personOf(s, id)?.opinion || 0));
 const angry = (s, p) => p.opinion < 8 && !safeWith(p) && s.t - s.story.turned[2] > 700;
 function threatenArmy(s, p) { const worst = [...p.memory].filter(m => m.by < 0).sort((a, b) => a.by - b.by)[0], size = clamp(.7 + p.character.might * .06, .7, .95), power = Math.max(Math.round(safety(s).now * 1.1 + 4), Math.round(norm(s) * size)); return threaten(s, 'army', { by: p.id, name: p.name, ruler: p.ruler.name, power, size, why: worst ? `"${worst.why}": that is what they shout.` : 'They want what is in your stores.' }); }
-endings.army = (s, d, n) => { const p = rival(s); if (!p) return; happen(s, n >= ENOUGH ? 'r2_away' : 'r2_gate', { ...d, k: n ? 1 : 2, size: d.size * (n ? .95 : 1.1) }); };
+endings.army = (s, d, n) => { const p = rival(s); if (!p) return; happen(s, n >= enough(s) ? 'r2_away' : 'r2_gate', { ...d, k: n ? 1 : 2, size: d.size * (n ? .95 : 1.1) }); };

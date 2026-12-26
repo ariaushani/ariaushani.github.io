@@ -1,21 +1,20 @@
-// What is coming and who else is there: the line about the people across the river, the card of a danger on its way, their pages, and the scenes of the first night and the spring fire.
+// What is coming and who else is there: the line about the people across the river, the card of a danger on its way, their pages, and the scene of the first night.
 import { TECHS } from '../data/index.js';
 import { DANGERS } from '../data/dangers.js';
-import { KINS, WAYS } from '../data/ways.js';
-import { answers, inTrial } from '../sim/story.js';
-import { ENOUGH, needs, readyFor } from '../sim/dangers.js';
+import { answers } from '../sim/story.js';
+import { enough, needs, readyFor } from '../sim/dangers.js';
 import { standings } from '../sim/rival.js';
-import { brings, fading, gives, held, nextFire, partners } from '../sim/ways.js';
 import { mood, reasons as remembered } from '../sim/peoples.js';
 import { build, buildTime, sites } from '../sim/town.js';
 import { compass, saveFor } from '../sim/advice.js';
 import { cost } from '../sim/research.js';
-import { plain, signs } from './plain.js';
+import { callingScene } from './callings.js';
+import { signs } from './plain.js';
 import { add, attr, badge, block, button, clock, count, each, fact, facts, icon, lower, make, mark, meter, num, panel, reasons, refill, show, soon, span, style, text, upper } from './dom.js';
 
-const enough = n => n >= ENOUGH ? 'You are ready' : `${n} of ${ENOUGH} ready`;
+const state = (s, n) => n >= enough(s) ? 'You are ready' : `${n} of ${enough(s)} ready`, any = s => enough(s) > 1 ? 'Any two of three things are enough.' : 'One of three things is enough.';
 // What is told when one is seen for the first time.
-export const seenComing = s => { const d = s.danger, D = DANGERS[d.id]; return { icon: D.icon, title: typeof D.title === 'function' ? D.title(s, d) : D.title, text: `${D.name}: here in ${span(d.at - s.t)}. Any two of three things are enough.` }; };
+export const seenComing = s => { const d = s.danger, D = DANGERS[d.id]; return { icon: D.icon, title: typeof D.title === 'function' ? D.title(s, d) : D.title, text: `${D.name}: here in ${span(d.at - s.t)}. ${any(s)}` }; };
 // What helps against a danger, each with a tick and the way to it, and how much time is left.
 function helps(app) {
     const run = meter('Time left'), list = make('ul', 'needs'), row = n => { const t = make('span', 'words'), m = make('small'), r = { t, m, show: n.show }; r.el = make('li', '', button('', [make('span', 'tick', icon('check')), t, m], () => app.go(r.show))); return r; };
@@ -28,11 +27,11 @@ function race(box, tag) { const them = meter('Their great work'), us = meter('Yo
 
 export function watchRow(app) {
     const colour = badge('#fff'), who = make('b'), says = make('small'), both = race(['span', 'race'], 'small'), rival = button('rival', [colour, make('span', 'words', who, says), both.el], () => app.open('rival'));
-    const sign = make('span', 'sign'), name = make('b'), state = make('small'), left = make('b', 'left'), head = button('coming', [sign, make('span', 'words', name, state), left], () => app.open('danger')), help = helps(app), danger = make('section', 'danger', head, help.run, help.list), el = make('div', 'watch', danger, rival);
+    const sign = make('span', 'sign'), name = make('b'), how = make('small'), left = make('b', 'left'), head = button('coming', [sign, make('span', 'words', name, how), left], () => app.open('danger')), help = helps(app), danger = make('section', 'danger', head, help.run, help.list), el = make('div', 'watch', danger, rival);
     return { el, refresh(s) {
         const r = standings(s), d = s.danger; show(rival, r); show(danger, d); show(el, r || d);
         if (r) { style(colour, 'background', badge(r.p.colour).style.background); text(who, `${r.p.name} ${num(r.theirs)}`); text(says, `you ${num(r.ours)}`); both.set(r.race); attr(rival, 'aria-label', `The ${r.p.name}: ${num(r.theirs)} people. You: ${num(r.ours)}.${r.race ? ` Their great work: ${Math.round(r.race.theirs * 100)}%, yours: ${Math.round(r.race.ours * 100)}%.` : ''}`); }
-        if (d) { const D = DANGERS[d.id], t = d.at - s.t, n = help.set(s); refill(sign, D.icon, () => icon(D.icon)); text(name, D.name); text(state, enough(n)); text(left, clock(t)); mark(danger, 'ready', n >= ENOUGH); mark(danger, 'near', t < 45); }
+        if (d) { const D = DANGERS[d.id], t = d.at - s.t, n = help.set(s); refill(sign, D.icon, () => icon(D.icon)); text(name, D.name); text(how, app.wide ? state(s, n) : n >= enough(s) ? 'ready' : `${n}/${enough(s)}`); text(left, clock(t)); mark(danger, 'ready', n >= enough(s)); mark(danger, 'near', t < 45); }
     } };
 }
 
@@ -41,8 +40,8 @@ export function watchRow(app) {
 panel('danger', {
     title: 'What is coming', icon: 'warn',
     open(box, app) {
-        const says = make('p'), when = make('p', 'big'), help = helps(app), rule = make('p', 'muted', 'Any two of these are enough. With one it will still hurt, with none it will hurt more. What it costs is up to you then.'), what = block('What helps', help.list, rule), quiet = make('p', 'muted', 'Nothing that anyone knows of.'); box.append(quiet, when, help.run, says, what);
-        return { refresh(s) { const d = s.danger, D = d && DANGERS[d.id]; for (const e of [says, when, help.run, what]) show(e, d); show(quiet, !d); app.head({ title: d ? D.name : 'What is coming' }); if (!d) return; text(says, typeof D.text === 'function' ? D.text(s, d) : D.text); text(when, `Here in ${clock(d.at - s.t)}. ${enough(help.set(s))}.`); } };
+        const says = make('p'), when = make('p', 'big'), help = helps(app), rule = make('p', 'muted'), what = block('What helps', help.list, rule), quiet = make('p', 'muted', 'Nothing that anyone knows of.'); box.append(quiet, when, help.run, says, what);
+        return { refresh(s) { const d = s.danger, D = d && DANGERS[d.id]; for (const e of [says, when, help.run, what]) show(e, d); show(quiet, !d); app.head({ title: d ? D.name : 'What is coming' }); if (!d) return; text(says, typeof D.text === 'function' ? D.text(s, d) : D.text); text(when, `Here in ${clock(d.at - s.t)}. ${state(s, help.set(s))}.`); text(rule, `${any(s)} If you are not ready it costs you something, and leaves a mark.`); } };
     }
 });
 panel('rival', {
@@ -53,17 +52,6 @@ panel('rival', {
     }
 });
 
-/* ---------- the ways of the people ---------- */
-
-const pips = (n, at) => make('span', 'pips', ...Array.from({ length: at }, (_, i) => make('i', i < n ? 'on' : ''))), effects = (does, age) => signs(does.map(([k, by]) => plain(k, by, age)), age);
-// All that they have agreed on, for the page of goals.
-export function waysBlock(app) { const when = make('p', 'muted'), ul = make('ul', 'opens ways'), el = block('What you are', when, ul); return { el, refresh(s) { const all = Object.entries(held(s)).filter(([id]) => WAYS[id]), next = nextFire(s); show(el, all.length); text(when, next ? `${inTrial(s) ? 'No spring fire is lit until this trial is over.' : `The next spring fire is ${soon(next - s.t)}.`} Three ways of one kind make each other stronger, and so do six.` : 'What was agreed round the first fires still holds.'); refill(ul, JSON.stringify([all, s.age]), () => all.sort((a, b) => WAYS[a[0]].kin < WAYS[b[0]].kin ? -1 : 1).map(([id, n]) => make('li', '', icon(KINS[WAYS[id].kin].icon), make('span', 'words', make('b', '', WAYS[id].name, n > 1 ? ` ×${n}` : ''), effects(gives(id).map(([k, by]) => [k, fading(s, by) * n]), s.age))))); } }; }
-function card(s, id, press) {
-    const W = WAYS[id], K = KINS[W.kin], b = brings(s, id), n = held(s)[id] || 0, now = b.pairs.filter(p => p.now), later = partners(id).filter(p => !held(s)[p.with]).slice(0, 1), at = b.next || (b.set ? b.n : 6);
-    return button('answer way', [make('span', 'kin', icon(K.icon), make('small', '', K.name), pips(b.n, at)), make('b', '', W.name, n ? make('span', 'again', ' again') : null), make('small', '', W.says), effects(gives(id), s.age),
-        ...now.map(p => make('span', 'pair', make('small', '', `With ${lower(WAYS[p.with].name)}: ${lower(p.name)}`), effects(p.does, s.age))), b.set ? make('span', 'pair', make('small', '', `${b.n} of ${K.name}`), effects(b.set, s.age)) : null, !now.length && !b.set ? make('small', 'hint', later.length ? `Goes well with ${lower(WAYS[later[0].with].name)}` : `${K.name}: ${b.n} of ${at}`) : null].filter(Boolean), press);
-}
-
 /* ---------- scenes: each gets (app, stage, e, act) and builds its own page ---------- */
 
 // By the name that an event gives as its scene. later(back) puts it aside until it is asked for, or with `back` until the page that was opened is closed.
@@ -73,13 +61,11 @@ export const SCENES = {
             add(d, make('p', 'over', `Year 1 · ${s.name}`), h, make('p', 'says', e.text), make('ul', 'answers', ...answers(s).map(a => make('li', '', button('answer', [make('b', '', a.label), make('small', '', a.note), signs(a.tells, 1)], () => { close(); act(a.i); })))));
         });
     },
-    council(app, stage, e, act, later) {
-        const s = app.s; stage('event fire', e.title, (d, h, close) => add(d, make('div', 'head', make('span', 'big-sign', icon('fire')), h), make('p', 'says', e.text), make('ul', 'answers cards', ...e.data.ways.map((id, i) => make('li', '', card(s, id, () => { close(); act(i); })))), button('link', 'Look round the town first', () => { close(); later(); })), { esc: close => { close(); later(); }, aside: () => later(true) });
-    }
+    calling: callingScene
 };
 // The way back into a game that was put away: what happened last, what is nearly done, and what was being planned.
 export function backScene(app, stage) {
     const s = app.s, T = app.town, last = s.book.at(-1), site = sites(T).map(p => ({ name: build({ kind: p.next?.kind || p.kind }).name, left: (1 - (p.next ? p.next.done : p.built)) * buildTime(s, p.next?.kind || p.kind) })).sort((a, b) => a.left - b.left)[0], idea = s.tech.now, near = compass(s).near, save = saveFor(s), d = s.danger;
     const nearly = [site && `${upper(lower(site.name))}, ready ${soon(site.left)}`, idea && `${TECHS[idea].name}, ${Math.round(Math.min(1, (s.tech.got[idea] || 0) / cost(s, idea)) * 100)}% thought through`].filter(Boolean), plan = near?.g.text || (save ? `Saving for: ${lower(build({ kind: save.kind }).name)}` : 'The end of this age');
-    stage('back', `Back at ${s.name}`, (box, h, close) => add(box, h, make('ul', 'opens', ...[['book', 'What happened last', last?.text], ['clock', 'Under way', nearly.length ? `${nearly.join('. ')}.` : ''], ['story', 'What you were doing', `${plan}.`], d && ['warn', 'What is coming', `${DANGERS[d.id].name}, in ${span(d.at - s.t)}. ${enough(readyFor(s))}.`]].filter(x => x && x[2]).slice(0, 4).map(([i, name, says]) => make('li', '', icon(i), make('span', 'words', make('small', '', name), make('b', '', says))))), make('div', 'keys', button('btn', 'Go on', close))), { esc: close => close() });
+    stage('back', `Back at ${s.name}`, (box, h, close) => add(box, h, make('ul', 'opens', ...[['book', 'What happened last', last?.text], ['clock', 'Under way', nearly.length ? `${nearly.join('. ')}.` : ''], ['story', 'What you were doing', `${plan}.`], d && ['warn', 'What is coming', `${DANGERS[d.id].name}, in ${span(d.at - s.t)}. ${state(s, readyFor(s))}.`]].filter(x => x && x[2]).slice(0, 4).map(([i, name, says]) => make('li', '', icon(i), make('span', 'words', make('small', '', name), make('b', '', says))))), make('div', 'keys', button('btn', 'Go on', close))), { esc: close => close() });
 }

@@ -8,8 +8,8 @@ import { ARMYNAMES, HOSTS, LEADERNAMES, LEADERS, ROLES, TACTICS, UNITS } from '.
 import { BANDS, REASONSFORWAR, TREATIES } from '../data/peoples.js';
 import { SEASON, YEAR, act, can, clamp, command, everySecond, lasting, list, news, remember, season, setFlows, source, span, sum, touch } from './core.js';
 import { acts, happen, opened, turning } from './story.js';
-import { build, cap, count, home, lack, leave, newest, open, total, usable } from './town.js';
-import { known, path } from './research.js';
+import { build, cap, count, home, lack, leave, newest, open, shut, total, usable } from './town.js';
+import { known, path, possible } from './research.js';
 import { questions, real } from './ask.js';
 import { hash, pick, roll } from './rng.js';
 import { advisers } from './advice.js';
@@ -44,7 +44,7 @@ function temptation(s) { const T = home(s), n = norm(s) * .8, rich = ['food', 'c
 export function ways(s) {
     const T = home(s), out = []; for (const id in BUILDS) { const B = BUILDS[id]; if (!B.guard || !open(s, id) || newest(s, id) !== id) continue; const old = B.from && T.places.find(p => B.from.includes(p.kind) && !p.next), c = old ? { do: 'upgrade', place: old.id, to: id } : { do: 'build', kind: id }, r = can(s, c); if (r.why.some(w => /enough\.$|for now\.$/.test(w.text))) continue; if (T.places.some(p => (p.next || (p.built < 1 ? p : {})).kind === id)) continue; out.push({ text: `Build: ${B.name}`, by: B.guard - (old ? build(old).guard || 0 : 0), show: { build: id }, act: c, ok: r.ok, why: r.why }); }
     if (s.flags.army) { const t = troops(s).filter(t => t.open).sort((a, b) => b.power - a.power), k = t.find(x => x.ok) || t[0]; if (k) out.push({ text: `Train: ${k.name}`, by: Math.round(k.power * (1 + sum(s, 'strength'))), show: { tab: 'army' }, act: { do: 'train', kind: k.kind, n: 1 }, ok: k.ok, why: k.why }); }
-    for (const id in TECHS) { const X = TECHS[id]; if (X.age > s.age || known(s, id) || X.not && known(s, X.not)) continue; const by = (X.does || []).filter(([k]) => k === 'guard').reduce((n, [, v]) => n + v, 0) + (X.opens || []).reduce((n, o) => n + (BUILDS[o]?.guard || 0), 0); if (by > 0) out.push({ text: `Learn: ${X.name}`, by, show: { tech: id }, act: { do: 'learn', tech: id }, ok: path(s, id).length === 1, why: path(s, id).length > 1 ? [{ text: `Learn ${TECHS[path(s, id)[0]].name} first.`, show: { tech: path(s, id)[0] } }] : [] }); }
+    for (const id in TECHS) { const X = TECHS[id]; if (!possible(s, id)) continue; const by = (X.does || []).filter(([k]) => k === 'guard').reduce((n, [, v]) => n + v, 0) + (X.opens || []).reduce((n, o) => n + (BUILDS[o] && !shut(s, o) && BUILDS[o].guard || 0), 0); if (by > 0) out.push({ text: `Learn: ${X.name}`, by, show: { tech: id }, act: { do: 'learn', tech: id }, ok: path(s, id).length === 1, why: path(s, id).length > 1 ? [{ text: `Learn ${TECHS[path(s, id)[0]].name} first.`, show: { tech: path(s, id)[0] } }] : [] }); }
     if (s.affairs && s.age > 2) { const p = met(s).find(p => !p.treaties.defence && !p.treaties.alliance && can(s, { do: 'treaty', people: p.id, kind: 'defence' }).ok); if (p) out.push({ text: `Defence treaty with the ${p.name}`, by: Math.round(p.strength * .1), show: { people: p.id }, act: { do: 'treaty', people: p.id, kind: 'defence' }, ok: true, why: [] }); }
     return out.filter(w => w.by > 0).sort((a, b) => b.ok - a.ok || b.by - a.by);
 }
