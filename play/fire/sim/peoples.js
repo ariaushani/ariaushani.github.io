@@ -320,7 +320,7 @@ function askUs(s) {
 /* ---------- what events can do ---------- */
 
 Object.assign(acts, {
-    treaty: { do: (s, e) => { const p = personOf(s, e.with); if (p) sign(s, p, e.kind); }, says: (s, e) => `${TREATIES[e.kind].name}${TREATIES[e.kind].opinion ? `, +${TREATIES[e.kind].opinion} trust` : ''}` },
+    treaty: { do: (s, e) => { const p = personOf(s, e.with); if (p) sign(s, p, e.kind); }, says: (s, e) => `${TREATIES[e.kind].us[0] || TREATIES[e.kind].name}${TREATIES[e.kind].opinion ? `, +${TREATIES[e.kind].opinion} trust` : ''}` },
     untreaty: { do: (s, e) => { const p = personOf(s, e.with); if (p) for (const k of e.kind ? [e.kind] : ['alliance', 'defence']) if (p.treaties[k]) drop(s, p, k); }, says: (s, e) => e.kind ? `The end of: ${TREATIES[e.kind].name.toLowerCase()}` : 'The treaty ends' },
     treatybest: { do: (s, e) => { const p = met(s).find(p => !p.treaties[e.kind] && !war.warWith(s, p.id)); if (p) sign(s, p, e.kind); }, says: (s, e) => { const p = met(s).find(p => !p.treaties[e.kind] && !war.warWith(s, p.id)); return p ? `${TREATIES[e.kind].name} with the ${p.name}` : null; } },
     tie: { do: (s, e) => { if (personOf(s, e.a) && personOf(s, e.b)) shift(s, e.a, e.b, e.by); } }, warmth: { do: (s, e) => { for (const k in s.affairs?.ties || {}) s.affairs.ties[k].by = clamp(s.affairs.ties[k].by + e.by, -100, 100); }, says: (s, e) => e.by > 0 ? 'The peoples of the world like each other a little better' : 'The peoples of the world trust each other less' },
