@@ -34,10 +34,10 @@ const stakes = (when, all, age) => all.length ? make('span', 'stakes', make('sma
 const odds = p => p >= .85 ? 'Almost certain to go well' : p >= .65 ? 'Will probably go well' : p >= .45 ? 'Could go either way' : p >= .25 ? 'Will probably go wrong' : 'Will almost certainly go wrong';
 
 // Something happens, and wants an answer. Time stands still. One can look round the town first: later(stuck) is called then, and `stuck` lets time run on when no answer is possible yet.
-export function eventScene(app, later) {
-    const s = app.s, e = showing(s); if (!e?.picks) return; if (SCENES[e.scene]) return SCENES[e.scene](app, stage, e, pick => app.act({ do: 'answer', pick }), back => later(false, back)); const all = answers(s), stuck = !all.some(a => a.ok);
+export function eventScene(app, later, aside = null) {
+    const s = app.s, e = showing(s, aside || undefined); if (!e?.picks) return; if (SCENES[e.scene]) return SCENES[e.scene](app, stage, e, pick => app.act({ do: 'answer', pick }), back => later(false, back)); const all = answers(s, aside || undefined), stuck = !all.some(a => a.ok);
     stage('event', e.title, (d, h, close) => {
-        const list = make('ul', 'answers'); for (const a of all) { const p = a.chance === undefined ? null : typeof a.chance === 'function' ? a.chance(s, e.data || {}) : a.chance, id = uid('no'), b = button('answer', [make('b', '', a.label), a.note && make('small', '', a.note), signs(a.tells, s.age), p !== null && make('small', 'odds', icon('dice'), make('span', '', `${odds(p)}: ${Math.round(p * 100)}%`)), p !== null && stakes('If it does', a.win, s.age), p !== null && stakes('If not', a.lose, s.age)].filter(Boolean), () => { if (!a.ok) { app.shell.say(a.why[0].text); return; } close(); app.act({ do: 'answer', pick: a.i }); }); if (!a.ok) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', id); } const no = a.ok ? null : make('ul', 'whys', ...a.why.map(w => make('li', '', icon('lock'), make('span', 'says', w.text), w.show ? button('link', 'Show me', () => app.go(w.show)) : null))); if (no) no.id = id; list.append(make('li', '', b, no)); }
+        const list = make('ul', 'answers'); for (const a of all) { const p = a.chance === undefined ? null : typeof a.chance === 'function' ? a.chance(s, e.data || {}) : a.chance, id = uid('no'), b = button('answer', [make('b', '', a.label), a.note && make('small', '', a.note), signs(a.tells, s.age), p !== null && make('small', 'odds', icon('dice'), make('span', '', `${odds(p)}: ${Math.round(p * 100)}%`)), p !== null && stakes('If it does', a.win, s.age), p !== null && stakes('If not', a.lose, s.age)].filter(Boolean), () => { if (!a.ok) { app.shell.say(a.why[0].text); return; } close(); app.act({ do: 'answer', pick: a.i, aside: !!aside }); }); if (!a.ok) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', id); } const no = a.ok ? null : make('ul', 'whys', ...a.why.map(w => make('li', '', icon('lock'), make('span', 'says', w.text), w.show ? button('link', 'Show me', () => app.go(w.show)) : null))); if (no) no.id = id; list.append(make('li', '', b, no)); }
         add(d, make('div', 'head', make('span', 'big-sign', icon(e.icon || 'talk')), h), make('p', 'says', e.text), list, stuck && make('p', 'muted', 'You cannot do any of this yet. Time goes on until you can.'), button('link', stuck ? 'Come back later' : 'Look round the town first', () => { close(); later(stuck); }));
     }, { aside: () => later(stuck, true), esc: close => { close(); later(stuck); } });
 }
@@ -59,6 +59,9 @@ export function chapterScene(app, was) {
         const row = make('div', 'keys'); if (opens.includes('steward') && !app.town.steward) row.append(button('btn', 'Let the steward help', () => { close(); app.act({ do: 'steward', on: true, all: true }); }), button('btn quiet', 'I will do it myself', close)); else row.append(button('btn', 'Go on', close)); d.append(row);
     }, { esc: close => close(), aside: null });
 }
+
+// What a note says in a few words, told in full.
+export function tellScene(app, { icon: sign, title, text: says, tells, cost = [] }) { stage('event', title, (d, h, close) => add(d, make('div', 'head', make('span', 'big-sign', icon(sign)), h), make('p', 'says', says), signs(tells, app.s.age), cost.length ? make('p', 'muted', 'What you had put by was needed:') : null, signs(cost, app.s.age), make('div', 'keys', button('btn', 'Go on', close))), { esc: close => close() }); }
 
 export const backScene = app => back(app, stage);
 

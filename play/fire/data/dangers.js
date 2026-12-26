@@ -119,10 +119,8 @@ export const DANGERS = {
     }
 };
 // Half of the goods that were wanted, and were there.
-const used = d => (d.kept || []).map(([good, n]) => ({ good, add: -Math.ceil(n / 2) }));
+export const used = d => (d.kept || []).map(([good, n]) => ({ good, add: -Math.ceil(n / 2) }));
 const D = d => DANGERS[d.id];
 export const events = {
-    danger_comes: { scene: 'danger', icon: (s, d) => D(d).icon, title: (s, d) => typeof D(d).title === 'function' ? D(d).title(s, d) : D(d).title, text: (s, d) => typeof D(d).text === 'function' ? D(d).text(s, d) : D(d).text, picks: [{ label: 'We will be ready' }] },
-    danger_held: { icon: (s, d) => D(d).icon, title: (s, d) => D(d).held.title, text: (s, d) => D(d).held.text, picks: [{ label: 'Good', note: (s, d) => used(d).length ? 'What you had put by was needed.' : '', does: (s, d) => [...D(d).held.does, ...used(d)] }] },
     danger_hurt: { icon: (s, d) => D(d).icon, title: (s, d) => D(d).hurt.title, text: (s, d) => D(d).hurt.text(d.k), picks: (s, d, q) => D(d).hurt.picks(s, q, d.k, d).map(p => p.does ? { ...p, does: p.does.filter(e => !e.good || e.add) } : p) }
 };

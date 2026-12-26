@@ -1,4 +1,4 @@
-// What is coming and who else is there: the line about the people across the river, the card of a danger on its way, their pages, and the scenes of the first night, the spring fire and a danger.
+// What is coming and who else is there: the line about the people across the river, the card of a danger on its way, their pages, and the scenes of the first night and the spring fire.
 import { TECHS } from '../data/index.js';
 import { DANGERS } from '../data/dangers.js';
 import { KINS, WAYS } from '../data/ways.js';
@@ -14,6 +14,8 @@ import { plain, signs } from './plain.js';
 import { add, attr, badge, block, button, clock, count, each, fact, facts, icon, lower, make, mark, meter, num, panel, reasons, refill, show, soon, span, style, text, toggle, upper } from './dom.js';
 
 const enough = n => n >= ENOUGH ? 'You are ready' : `${n} of ${ENOUGH} ready`;
+// What is told when one is seen for the first time.
+export const seenComing = s => { const d = s.danger, D = DANGERS[d.id]; return { icon: D.icon, title: typeof D.title === 'function' ? D.title(s, d) : D.title, text: `${D.name}: here in ${span(d.at - s.t)}. Any two of three things are enough.` }; };
 // What helps against a danger, each with a tick and the way to it, and how much time is left.
 function helps(app) {
     const run = meter('Time left'), list = make('ul', 'needs'), row = n => { const t = make('span', 'words'), m = make('small'), r = { t, m, show: n.show }; r.el = make('li', '', button('', [make('span', 'tick', icon('check')), t, m], () => app.go(r.show))); return r; };
@@ -74,9 +76,6 @@ export const SCENES = {
     },
     council(app, stage, e, act, later) {
         const s = app.s; stage('event fire', e.title, (d, h, close) => add(d, make('div', 'head', make('span', 'big-sign', icon('fire')), h), make('p', 'says', e.text), make('ul', 'answers cards', ...e.data.ways.map((id, i) => make('li', '', card(s, id, () => { close(); act(i); })))), button('link', 'Look round the town first', () => { close(); later(); })), { esc: close => { close(); later(); }, aside: () => later(true) });
-    },
-    danger(app, stage, e, act) {
-        const s = app.s, d = s.danger; if (!d) return act(0); stage('event', e.title, (box, h, close) => { const go = () => { close(); act(0); }, help = helps({ go: w => { go(); app.go(w); } }); help.set(s); add(box, make('div', 'head', make('span', 'big-sign', icon(e.icon)), h), make('p', 'says', e.text), make('p', '', make('b', '', `${upper(DANGERS[d.id].name)} will be here in ${span(d.at - s.t)}. `), 'Any two of these are enough:'), help.list, make('div', 'keys', button('btn', 'We will be ready', go))); });
     }
 };
 // The way back into a game that was put away: what happened last, what is nearly done, and what was being planned.

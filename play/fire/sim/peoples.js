@@ -311,7 +311,7 @@ function lens(s, p) {
 }
 const gapAsk = s => [330, 260, 240, 230, 220, 220, 220, 220][s.age - 1] * (.8 + roll(s) * .5);
 function askUs(s) {
-    const A = s.affairs; if (!A.ask) { A.ask = s.t + 120; return; } if (s.t < A.ask || s.story.event || s.story.next - s.t < 20 || s.story.later.some(l => l.at - s.t < 20)) return; const list = [];
+    const A = s.affairs; if (!A.ask) { A.ask = s.t + 120; return; } if (s.t < A.ask || s.story.event || s.story.aside || s.story.next - s.t < 20 || s.story.later.some(l => l.at - s.t < 20)) return; const list = [];
     for (const p of s.peoples) { if (!p.met || s.t - p.met < 45 || war.warWith(s, p.id)) continue; const L = lens(s, p); for (const id in events) { const E = events[id]; if (!E.fit || lately(s, `ev.${id}`, 2.2) || lately(s, `ev.${id}|${p.id}`, (E.again || 1900) / YEAR)) continue; const w = E.fit(s, p, L); if (w > 0) list.push([w * (close(s, p) ? 1.3 : .8), id, p, L]); } }
     if (A.fled) { const d = A.fled; A.fled = null; if (s.t - d.t < 400) { A.ask = s.t + gapAsk(s); s.story.next = Math.max(s.story.next, s.t + 60); return happen(s, 'pe_fled', { ...d, n: amount(s, 8) }); } }
     if (!list.length) { A.ask = s.t + 40; return; } const [, id, p, L] = weighted(s, list, x => x[0]), data = events[id].make(s, p, L); A.recent[`ev.${id}`] = A.recent[`ev.${id}|${p.id}`] = s.t; A.ask = s.t + gapAsk(s); s.story.next = Math.max(s.story.next, s.t + 60); happen(s, id, { id: p.id, name: p.name, ruler: p.ruler.name, title: p.ruler.title, ...data });

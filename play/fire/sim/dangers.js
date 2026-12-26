@@ -2,9 +2,9 @@
 //   s.danger   { id, from, at, wants: [[index of the need, how much], …], … } while one is on its way
 //   s.dangers  { next: the earliest time for another, seen: { id: when } }
 import { BUILDS } from '../data/index.js';
-import { DANGERS } from '../data/dangers.js';
+import { DANGERS, used } from '../data/dangers.js';
 import { SEASON, act, everySecond, kept, news, remember, touch } from './core.js';
-import { acts, fits, happen, inTrial, turning } from './story.js';
+import { acts, apply, fits, happen, inTrial, tell, turning } from './story.js';
 import { build, free, home, neighbours, sites, slots, working } from './town.js';
 import { choices, wait } from './research.js';
 import { bestOf, wayTo } from './advice.js';
@@ -31,14 +31,15 @@ const timely = (s, n, d) => !n.tech || s.tech.now === n.tech || choices(s).inclu
 const wants = (s, D, d) => { const q = ask(s), all = D.needs.map((n, i) => [n, i]).filter(([n]) => (!n.if || n.if(s, q)) && timely(s, n, d)).map(([n, i]) => { const want = n.want(s, q, d); return [i, want, has(n, s, q, d) >= want]; }); return [...all.filter(n => !n[2]), ...all.filter(n => n[2])].slice(0, 3).sort((a, b) => a[0] - b[0]).map(([i, want]) => [i, want]); };
 const canCome = (s, id) => { const D = DANGERS[id]; return D.age === s.age && !D.only && !(s.t - book(s).seen[id] < 1300) && fits(s, D) && strikes(s, D) !== null; };
 // Tells one. Whatever is ready already is fine, but at least one thing must be left to do, or there is nothing to see coming.
-export function threaten(s, id, data = {}) { const D = DANGERS[id], d = { id, from: s.t, at: strikes(s, D), ...data }; d.wants = wants(s, D, d); if (d.wants.length < 3) return false; if (!D.only && needs(s, d).filter(n => n.done).length >= ENOUGH) return false; s.danger = d; book(s).seen[id] = s.t; news(s, { type: 'danger' }); happen(s, 'danger_comes', { ...d }); touch(s); return true; }
+export function threaten(s, id, data = {}) { const D = DANGERS[id], d = { id, from: s.t, at: strikes(s, D), ...data }; d.wants = wants(s, D, d); if (d.wants.length < 3) return false; if (!D.only && needs(s, d).filter(n => n.done).length >= ENOUGH) return false; s.danger = d; book(s).seen[id] = s.t; news(s, { type: 'danger' }); touch(s); return true; }
 // A danger that ends in its own way: endings.army = (s, d, ready) => …, and what else happens when one is over: fn(s, D, held)
 export const endings = {}, aftermath = [];
 everySecond(46, s => {
     if (s.over) return; const d = s.danger, b = book(s);
     if (d) {
         if (s.t < d.at || s.story.event) return; const all = needs(s), n = readyFor(s, all), ready = n >= ENOUGH, how = ready ? 'held' : 'hurt'; d.kept = all.filter(x => x.done && x.good).map(x => [x.good, x.want]); s.danger = null; b.next = s.t + REST + Math.round(roll(s) * 90); touch(s); if (endings[d.id]) return endings[d.id](s, d, n);
-        const D = DANGERS[d.id]; remember(s, `${D[how].title}. We were ${ready ? '' : 'not '}ready.`, D.icon); for (const f of aftermath) f(s, D, ready); return happen(s, `danger_${how}`, { ...d, k: n ? 1 : 2 });
+        const D = DANGERS[d.id]; remember(s, `${D[how].title}. We were ${ready ? '' : 'not '}ready.`, D.icon); for (const f of aftermath) f(s, D, ready); if (!ready) return happen(s, 'danger_hurt', { ...d, k: n ? 1 : 2 });
+        const { title, text, does } = D.held; apply(s, [...does, ...used(d)]); return news(s, { type: 'held', icon: D.icon, title, text, tells: tell(s, does), cost: tell(s, used(d)) });
     }
     if (s.t % 5 || s.t < b.next || s.story.event || inTrial(s)) return; const first = s.age === 1 && !b.seen.wolves && s.t < SEASON * 4;
     const list = (first ? ['wolves'] : Object.keys(DANGERS)).filter(id => canCome(s, id)); if (!list.length) return; const id = weighted(s, list, id => b.seen[id] === undefined ? 1 : .12); if (!threaten(s, id)) b.next = s.t + 20;
