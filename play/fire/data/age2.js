@@ -54,13 +54,13 @@ export const techs = {
     chariots: { branch: 'might', name: 'Chariots', cost: 118, needs: ['wheel', 'bronzearms'], opens: ['u_chariot'], does: [['strength', .1]], says: 'Two horses, two people, and nobody wants to stand in front of it.' },
     sails: { branch: 'craft', name: 'Sails', cost: 86, needs: ['weaving'], opens: ['dock'], does: [['reach', 1]], says: 'The wind works for nothing.', insight: { text: 'Have a canoe landing', is: (s, q) => q.count('harbour') >= 1 } },
     whitefire: { branch: 'craft', name: 'Hotter fires', cost: 120, needs: ['bronze'], does: [['make.bronze', .2]], says: 'Two goatskin bellows, two strong children, and the fire goes from red to yellow to white.', insight: { text: 'Have 3 people at the bronze smith', is: (s, q) => q.at('bronzesmith') >= 3 }, big: 'The smiths made a fire that was white in the middle, and nobody could look at it.' },
-    masonry: { branch: 'craft', name: 'Building high', cost: 98, needs: ['bronze', 'measures'], opens: ['courtyard'], does: [['buildtime', -.15], ['crews', 1]], says: 'Ramps, rollers and a great many people pulling at the same time.', gives: 'One more building crew.' },
-    writtenlaw: { branch: 'people', name: 'Written law', cost: 108, needs: ['writing', 'priests'], does: [['laws', 1], ['spirits', 3]], says: 'Carved in black stone, where everyone can see it, even if few can read it.', gives: 'You can have one more law.' },
+    masonry: { branch: 'craft', name: 'Building high', cost: 98, needs: ['bronze', 'measures'], opens: ['courtyard'], does: [['buildtime', -.15], ['crews', 1]], says: 'Ramps, rollers and a great many people pulling at the same time.' },
+    writtenlaw: { branch: 'people', name: 'Written law', cost: 108, needs: ['writing', 'priests'], does: [['laws', 1], ['spirits', 3]], says: 'Carved in black stone, where everyone can see it, even if few can read it.' },
     // One of two: who speaks for the city.
     godking: { branch: 'people', name: 'The god-king', cost: 112, needs: ['priests', 'envoys'], not: 'assembly', opens: ['ziggurat'], does: [['crews', 1], ['cost@wonder', -.15], ['strength', .1]], lean: { might: 2, spirit: 1 }, says: 'One voice, and it comes from above.' },
     assembly: { branch: 'people', name: 'The city assembly', cost: 112, needs: ['markets', 'envoys'], not: 'godking', opens: ['hanginggardens'], does: [['make.coin', .2], ['spirits', 5]], lean: { trade: 2, reason: 1 }, says: 'Everyone may speak. This takes all day.' },
     archives: { branch: 'mind', name: 'Libraries of clay', cost: 120, needs: ['calendar', 'measures'], opens: ['greatarchive'], does: [['ideas', .1]], says: 'Shelves and shelves of tablets, and one person who knows where everything is.' },
-    taxes: { branch: 'people', name: 'Taxes', cost: 102, needs: ['measures'], does: [['make@hearth', 1.5], ['spirits', -3]], says: 'One sack in ten. Nobody has ever liked it.', gives: 'The assembly court brings in much more coin.' }
+    taxes: { branch: 'people', name: 'Taxes', cost: 102, needs: ['measures'], does: [['make@hearth', 1.5], ['spirits', -3]], says: 'One sack in ten. Nobody has ever liked it.' }
 };
 
 export const chapters = [

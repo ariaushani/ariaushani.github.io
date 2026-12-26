@@ -12,7 +12,8 @@ export const barred = (s, id) => { const x = TECHS[id].not; return x && known(s,
 export const spread = kept((s, id) => Math.min(.32, s.peoples.filter(p => p.met && p.techs?.[id] && p.opinion > -30).length * SPREAD * (1 + sum(s, 'spread'))));
 export const cost = kept((s, id) => { const T = TECHS[id]; return Math.max(1, T.cost * (AGES[T.age - 1].idea || 1) * s.pace * (1 - (s.tech.insight[id] ? INSIGHT : 0)) * (1 - spread(s, id)) * Math.max(.4, 1 + sum(s, `idea@${T.branch}`)) * (T.age < s.age ? .6 ** (s.age - T.age) : 1)); });
 export const left = (s, id) => Math.max(0, cost(s, id) - (s.tech.got[id] || 0));
-export const wait = (s, id) => { const r = ideas(s).net; return r > 0 ? left(s, id) / r * SEASON : Infinity; };
+// Seconds until it is known; what was thought while nobody had chosen anything counts.
+export const wait = (s, id) => { const r = ideas(s).net; return r > 0 ? Math.max(0, left(s, id) - (s.tech.spare || 0)) / r * SEASON : Infinity; };
 // The way to a far-off idea: everything still missing before it, nearest first.
 export function path(s, id) { const out = [], go = i => { if (known(s, i) || out.includes(i)) return; for (const n of TECHS[i].needs) go(n); out.push(i); }; go(id); return out; }
 export const canLearn = (s, id) => TECHS[id].age <= s.age && !known(s, id) && !barred(s, id);

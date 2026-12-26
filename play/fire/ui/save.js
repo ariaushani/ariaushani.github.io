@@ -10,10 +10,15 @@ const base = () => new Promise((yes, no) => { const r = indexedDB.open('first-fi
 const ask = async (how, use) => { const db = await base(); try { return await new Promise((yes, no) => { const t = db.transaction('games', how), r = use(t.objectStore('games')); t.oncomplete = () => yes(r?.result); t.onerror = t.onabort = () => no(t.error); }); } finally { db.close(); } };
 // What the title says about a game: { name, colour, age, year, people, at }.
 export const note = s => ({ name: s.name, colour: s.colour, age: s.age, year: year(s), people: headcount(s), at: Date.now() });
+// A page that is being closed has no time for the real store, so the last moment goes into the quick one. Whichever is newer counts.
+const QUICK = 'first-fire-leaving', left = slot => { try { const w = JSON.parse(localStorage.getItem(QUICK)); return w?.slot === slot && w.text && w.note ? w : null; } catch { return null; } };
+export function putQuick(slot, s) { try { localStorage.setItem(QUICK, JSON.stringify({ slot, v: VERSION, note: note(s), text: save(s) })); } catch { forget(slot); } }
+const forget = slot => { try { if (left(slot)) localStorage.removeItem(QUICK); } catch { /* a private window */ } };
+const find = async slot => { const w = await ask('readonly', g => g.get(slot)), l = left(slot); return l && !(w?.note?.at >= l.note.at) ? l : w; };
 export async function put(slot, s) { try { await ask('readwrite', g => g.put({ v: VERSION, note: note(s), text: save(s) }, slot)); remember(slot); return true; } catch (e) { console.warn('Not saved.', e); return false; } }
-export async function slots() { const out = []; for (const n of SLOTS) { try { const w = await ask('readonly', g => g.get(n)); out.push(w?.text ? { slot: n, ...w.note } : null); } catch { return null; } } return out; }
-export async function get(slot) { const w = await ask('readonly', g => g.get(slot)); return w?.text ? check(w.text) : { why: 'There is no game in this place.' }; }
-export async function drop(slot) { try { await ask('readwrite', g => g.delete(slot)); return true; } catch { return false; } }
+export async function slots() { const out = []; for (const n of SLOTS) { try { const w = await find(n); out.push(w?.text ? { slot: n, ...w.note } : null); } catch { return null; } } return out; }
+export async function get(slot) { const w = await find(slot); return w?.text ? check(w.text) : { why: 'There is no game in this place.' }; }
+export async function drop(slot) { forget(slot); try { await ask('readwrite', g => g.delete(slot)); return true; } catch { return false; } }
 const remember = slot => { try { localStorage.setItem('first-fire-slot', slot); } catch { /* a private window */ } };
 export const lastSlot = () => { try { return +localStorage.getItem('first-fire-slot') || 0; } catch { return 0; } };
 

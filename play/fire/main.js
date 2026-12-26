@@ -28,7 +28,7 @@ const app = {
     s: null, slot: 0, townId: 0, speed: 1, paused: false, playing: false, picture: 'town', drawn: 0, views: {}, settings, store, LANDS, canvas, sound: null,
     get town() { return app.s.towns[app.townId] || app.s.towns[0]; }, get still() { return settings.still || calm.matches; }, get wide() { return innerWidth >= 760; },
     can: c => can(app.s, app.townId && c.town === undefined ? { ...c, town: app.townId } : c),
-    act(c) { const r = act(app.s, app.townId && c.town === undefined ? { ...c, town: app.townId } : c); if (r.ok) hear(); else app.shell.refuse(r.why); app.shell.refresh(true); return r; },
+    act(c) { const r = act(app.s, app.townId && c.town === undefined ? { ...c, town: app.townId } : c); if (r.ok) { hear(); saved = Math.max(saved, 17); } else app.shell.refuse(r.why); app.shell.refresh(true); return r; },
     set(name, v) { settings[name] = v; try { localStorage.setItem('first-fire-settings', JSON.stringify(settings)); } catch { /* a private window */ } if (name === 'quality' && px) { px.auto = v === 'auto'; px.setQuality?.(LEVEL()); size(); } apply(); },
     // Which picture is in front.
     // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
@@ -64,7 +64,8 @@ function frame(now) {
 
 app.shell = createShell(app); app.title = createTitle(app); app.tell = app.shell.tell; app.refuse = app.shell.refuse; app.ask = app.shell.ask; app.go = app.shell.go; app.open = app.shell.open; app.close = app.shell.close; app.head = app.shell.head; app.play = app.shell.play; app.back = app.shell.back; attachInput(app); apply();
 calm.addEventListener('change', apply); addEventListener('resize', size); new ResizeObserver(size).observe(canvas);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.playing) app.keep(); app.sound?.rest?.(); } else before = performance.now(); }); addEventListener('pagehide', () => { if (app.playing) app.keep(); });
+const leaving = () => app.slot && store.putQuick(app.slot, app.s);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.playing) { leaving(); app.keep(); } app.sound?.rest?.(); } else before = performance.now(); }); addEventListener('pagehide', () => { if (app.playing) leaving(); });
 await app.title.open(); before = performance.now(); requestAnimationFrame(frame);
 await pixels(); const v = await loadView('town'); if (app.playing) { v?.show(app.s, 0); app.shell.measure(); v?.focus({ fire: true }); } else if (app.title.s) v?.show(app.title.s, 0);
 if (px) import('./view/thumbs.js').then(m => { m.useThumbs?.(px); setThumbs(m.thumb); }).catch(() => {}); import('./sound.js').then(m => { app.sound = m.createSound(); app.sound.set(settings.sound); app.shell.refresh(true); }).catch(() => {});

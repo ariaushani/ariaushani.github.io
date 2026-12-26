@@ -16,8 +16,10 @@ export function attachInput(app) {
         if (e.type === 'pointerup' && start && moved <= 7 && performance.now() - start.t < 700) { tap(start); start = null; return; } start = null; if (!had && !app.still && !app.view?.hold && performance.now() - tapAt < 60 && Math.hypot(...speed) > 2) { const run = () => { speed = [speed[0] * .92, speed[1] * .92]; if (Math.hypot(...speed) < .4) return; app.view?.pan?.(speed[0], speed[1]); glide = requestAnimationFrame(run); }; glide = requestAnimationFrame(run); }
     };
     scene.addEventListener('pointerup', up); scene.addEventListener('pointercancel', up);
+    // A finger's tap is followed by a click on whatever lies there by then. A page that has just opened or closed must not take it for its own.
+    let tapped = -1e9; addEventListener('click', e => { if (performance.now() - tapped < 400 && e.isTrusted && !scene.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } tapped = -1e9; }, true);
     function tap({ x, y, place }) {
-        const v = app.view, hit = place ? { place: +place } : v?.pick?.(x, y); if (placer()?.on) { if (hit?.cell) placer().centre(hit.cell); return; } if (!hit || Object.keys(hit).every(k => k === 'cell')) { if (app.shell.panel) app.close(); return; }
+        tapped = performance.now(); const v = app.view, hit = place ? { place: +place } : v?.pick?.(x, y); if (placer()?.on) { if (hit?.cell) placer().centre(hit.cell); return; } if (!hit || Object.keys(hit).every(k => k === 'cell')) { if (app.shell.panel) app.close(); return; }
         if (app.shell.tapped(hit)) return; app.shell.close(); app.go(hit.place !== undefined ? { place: hit.place } : hit);
     }
     scene.addEventListener('wheel', e => { if (!live()) return; e.preventDefault(); const [x, y] = local(e); app.view?.zoom?.(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * .0028), x, y); }, { passive: false });
