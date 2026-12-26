@@ -25,5 +25,6 @@ export function load(text) {
     if (s.tech) { for (const id in s.tech.done) if (!TECHS[id]) delete s.tech.done[id]; if (!TECHS[s.tech.now]) s.tech.now = null; s.tech.queue = s.tech.queue.filter(id => TECHS[id]); }
     for (const k in s.laws) if (!LAWS[s.laws[k]]) delete s.laws[k]; s.traditions = (s.traditions || []).filter(id => TRADITIONS.some(t => t.id === id)); for (const a of s.armies || []) a.units = a.units.filter(u => UNITS[u.kind]);
     const W = Object(s.ways); s.ways = {}; for (const id in W) if (WAYS[id] && W[id] > 0) s.ways[id] = Math.min(6, Math.floor(W[id])); const D = s.danger; if (!DANGERS[D?.id] || !Array.isArray(D.wants) || !D.wants.every(w => DANGERS[D.id].needs[w?.[0]] && Number.isFinite(w[1])) || !(D.at > D.from)) s.danger = null; if (typeof s.rival?.id !== 'string' || !(s.rival.people > 0)) s.rival = null; /* one that is gone stays gone: nobody takes its place */ else s.rival.won = Object(s.rival.won); if (!(s.dangers?.next >= 0)) s.dangers = null; else s.dangers.seen = Object(s.dangers.seen);
+    if (s.tally.dangers === undefined) { const n = end => (s.book || []).filter(b => b.text?.endsWith(end)).length, held = n(' We were ready.'); s.tally.held = held; s.tally.dangers = held + n(' We were not ready.'); } // a game from before these were counted
     s.rev = 1; s.news = []; touch(s); return s;
 }

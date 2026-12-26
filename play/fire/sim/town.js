@@ -39,9 +39,9 @@ export function siteFor(s, T, kind, any) {
 }
 // The corners where a building of this size would touch another, or with `path` 1 not leave a path's width to it.
 const crowded = (T, [w, d], path) => { const out = new Uint8Array(N * N); for (const p of T.places) { const [a, b] = build(p).size; if (!path && build(p).ring) continue; for (let z = Math.max(0, p.z - d + 1 - path); z <= Math.min(N - 1, p.z + b - 1 + path); z++) out.fill(1, z * N + Math.max(0, p.x - w + 1 - path), z * N + Math.min(N - 1, p.x + a - 1 + path) + 1); } return out; };
-// Whether there is room for it at all. Buildings of one size share the answer, but one that stands on something of its own (a camp in the woods) must never answer for the others. It is looked for again only when something was put up or taken down.
-const LIKE = new Map(), like = kind => { const B = BUILDS[kind], k = `${B.size}|${!!B.shore}|${B.on || ''}`; if (!LIKE.has(k)) LIKE.set(k, kind); return LIKE.get(k); }, grounds = new WeakMap();
-export function roomFor(s, T, kind) { const B = BUILDS[kind], one = like(kind), now = `${T.nextId}|${T.places.length}`; if (B.ring || B.on) return true; let m = grounds.get(T); if (m?.now !== now) grounds.set(T, m = { now, by: new Map() }); if (!m.by.has(one)) m.by.set(one, !!siteFor(s, T, one, true)); return m.by.get(one); }
+// Whether there is room for it at all. Buildings of one size share the answer. What stands on something of its own (a camp in the woods) is not asked. It is looked for again only when something was put up or taken down.
+const LIKE = new Map(), like = kind => { const B = BUILDS[kind], k = `${B.size}|${!!B.shore}`; if (!LIKE.has(k)) LIKE.set(k, kind); return LIKE.get(k); }, grounds = new WeakMap();
+export function roomFor(s, T, kind) { const B = BUILDS[kind]; if (B.ring || B.on) return true; const one = like(kind), now = `${T.nextId}|${T.places.length}`; let m = grounds.get(T); if (m?.now !== now) grounds.set(T, m = { now, by: new Map() }); if (!m.by.has(one)) m.by.set(one, !!siteFor(s, T, one, true)); return m.by.get(one); }
 // What could make room when no ground is left: the fewest buildings that the town can spare. Empty homes come first, then places where nobody works, then one of many. → [{ p, why }], the first to go first
 const clearing = kept((s, T, kind) => {
     const [w, d] = BUILDS[kind].size, extra = homes(s, T) - T.people - 4, many = {}, who = new Array(N * N), spare = new Map(); for (const p of T.places) many[p.kind] = (many[p.kind] || 0) + 1;

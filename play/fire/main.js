@@ -17,10 +17,13 @@ function read() { try { const o = JSON.parse(localStorage.getItem('first-fire-se
 
 /* ---------- pictures: each is loaded on its own, and the game goes on without it ---------- */
 
-const VIEWS = { town: ['town', 'createTownView'], world: ['globe', 'createWorldView'], battle: ['battle', 'createBattleView'], flight: ['flight', 'createFlightView'], star: ['stars', 'createStarView'] }, coming = {};
-let px = null; const LEVEL = () => settings.quality === 'light' ? 0 : 2; // `auto` begins with everything and lets go of some of it where the frames are slow
+// file, what makes it, and whether it is drawn with fine dots: on the maps letters and signs are so many dots high.
+const VIEWS = { town: ['town', 'createTownView', true], world: ['globe', 'createWorldView'], battle: ['battle', 'createBattleView', true], flight: ['flight', 'createFlightView'], star: ['stars', 'createStarView'] }, coming = {};
+let px = null; const LEVEL = () => settings.quality === 'light' ? 0 : settings.quality === 'auto' ? settings.level ?? 2 : 2; // `auto` begins with everything, lets go of some of it where the frames are slow, and next time begins there
 async function pixels() { try { const m = await import('./view/pixel.js'); px = m.createPixels(canvas, { quality: LEVEL() }); px.auto = settings.quality === 'auto'; size(); } catch (e) { console.warn('No fine picture on this device; a plain map instead.', e); px = null; } }
 export const loadView = name => coming[name] ||= (async () => { let v = null; if (px) try { v = await import(`./view/${VIEWS[name][0]}.js`).then(m => m[VIEWS[name][1]](px)); } catch (e) { console.warn(`The picture "${name}" is not there.`, e); } if (!v && name === 'town') v = createFlat(canvas, app); if (v) { const focus = v.focus?.bind(v); if (focus) v.focus = w => { v.wanted = { w, at: performance.now() }; return focus(w); }; app.views[name] = v; } return v; })();
+// Puts a picture in front of the others.
+function front(name) { app.picture = name; px?.sharpen(!!VIEWS[name][2]); app.views.town?.front?.(name === 'town'); }
 function size() { app.w = canvas.clientWidth; app.h = canvas.clientHeight; if (px) px.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio); for (const v of Object.values(app.views)) v?.resize?.(); app.shell?.measure(); }
 
 /* ---------- what the page and the panels may do ---------- */
@@ -33,7 +36,7 @@ const app = {
     set(name, v) { settings[name] = v; try { localStorage.setItem('first-fire-settings', JSON.stringify(settings)); } catch { /* a private window */ } if (name === 'quality' && px) { px.auto = v === 'auto'; px.setQuality?.(LEVEL()); size(); } apply(); },
     // Which picture is in front.
     // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
-    look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { app.picture = name; app.flight = options?.flight || null; app.drawn = 0; px?.sharpen(name === 'town' || name === 'battle'); app.views.town?.front?.(name === 'town'); v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
+    look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { front(name); app.flight = options?.flight || null; app.drawn = 0; v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
     // To another of our towns: the page, the picture and every command are about that one from now on. `build` opens the building page there; `stay` keeps the page that is open.
     visit(id, { build, stay } = {}) {
         const T = app.s.towns[id] || app.s.towns[0]; if (stay && app.townId === T.id) return; app.townId = T.id; if (!stay) app.shell.close(); if (stay && app.picture !== 'town') return app.shell.refresh(true);
@@ -45,9 +48,9 @@ const app = {
     // A copy in a file, which no browser can lose.
     copy() { store.toFile(app.s); app.s.ui.copied = app.s.t; app.shell.tell('A copy is with your downloads. Open it on any device from the title.', { icon: 'save' }); },
     // Begin, or go on with, a game.
-    start(s, slot, fresh) { app.s = s; app.slot = slot; app.wrote = ''; app.townId = 0; app.speed = 1; app.paused = false; app.picture = 'town'; app.drawn = 0; app.views.town?.front?.(true); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); store.spare(slot, s); },
+    start(s, slot, fresh) { app.s = s; app.slot = slot; app.wrote = ''; app.townId = 0; app.speed = 1; app.paused = false; app.drawn = 0; front('town'); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); },
     fresh: o => newGame(o),
-    async leave() { await app.keep(); app.playing = false; app.picture = 'town'; app.views.town?.front?.(true); app.shell.end(); await app.title.open(); }
+    async leave() { await app.keep(); app.playing = false; front('town'); app.shell.end(); await app.title.open(); }
 };
 // The maps of the globe take a moment. They are fetched quietly once a game has settled down; whoever is quicker is told what the wait is for.
 let early = 0; const fetchMaps = () => { if (!early++ && px) import('./view/globe-map.js').then(m => m.loadMap({ quality: px.quality, early: true })).catch(() => { early = 0; }); };
@@ -70,7 +73,7 @@ function frame(now) {
     if (app.sound && settings.sound) { if (app.flight && app.picture === 'flight') app.sound.engine?.(app.flight); if ((heard += dt) > 1) { heard = 0; app.sound.air?.({ s: app.playing ? s : app.title.s, town: app.playing ? app.townId : 0, view: app.playing ? app.picture : 'title', paused: app.playing && !runs, speed: app.speed, time: app.picture === 'battle' ? app.view?.time : 0 }); } }
     // The pictures share one camera, so a view hears what the page covers only once it has drawn a picture of its own.
     if (v && !app.drawn) { app.drawn = 1; app.shell.measure(); }
-    if (app.playing) { app.shell.frame(dt); tick += dt; if (tick > .25) { tick = 0; app.shell.refresh(); } saved += dt; if (saved > 20) { saved = 0; app.keep(); if (app.shell.tabs().some(t => t[0] === 'world')) fetchMaps(); } }
+    if (app.playing) { app.shell.frame(dt); tick += dt; if (tick > .25) { tick = 0; app.shell.refresh(); } saved += dt; if (saved > 20) { saved = 0; app.keep(); if (px && settings.quality === 'auto' && px.quality !== (settings.level ?? 2)) app.set('level', px.quality); if (app.shell.tabs().some(t => t[0] === 'world')) fetchMaps(); } }
 }
 
 /* ---------- the start ---------- */

@@ -9,6 +9,8 @@ import { roll, weighted } from './rng.js';
 const lit = s => !!AGES[s.age - 1].council;     // the ages in which the spring fire is lit
 export const held = s => s.ways ||= {}, most = id => WAYS[id].most || 3;
 const kinCount = (s, kin) => Object.keys(held(s)).reduce((n, id) => n + (WAYS[id]?.kin === kin ? held(s)[id] : 0), 0);
+// The kin this people has taken the most ways of.
+export const topKin = s => Object.keys(KINS).map(k => [k, kinCount(s, k)]).filter(k => k[1]).sort((a, b) => b[1] - a[1])[0]?.[0];
 export const partners = id => PAIRS.filter(p => p[0] === id || p[1] === id).map(([a, b, name, does]) => ({ with: a === id ? b : a, name, does }));
 // In later ages the shares fade: other things have become more important.
 const FADE = [1, 1, .6, .45, .35, .3, .25, .25]; export const fading = (s, by) => Math.abs(by) < 1 ? by * FADE[s.age - 1] : by;
@@ -28,7 +30,7 @@ acts.way = {
 // Three that make sense for this people now: one near to what they are already, and two that lead elsewhere.
 export function drawn(s) {
     const q = ask(s), pool = Object.keys(WAYS).filter(id => (held(s)[id] || 0) < most(id) && (!WAYS[id].when || WAYS[id].when(s, q))), out = [], weight = id => (partners(id).some(p => held(s)[p.with]) && !held(s)[id] ? 2.2 : 1) * (held(s)[id] ? .7 : 1), take = list => { if (list.length) { const id = weighted(s, list, weight); out.push(id); pool.splice(pool.indexOf(id), 1); } };
-    const top = Object.keys(KINS).map(k => [k, kinCount(s, k)]).filter(k => k[1]).sort((a, b) => b[1] - a[1])[0]?.[0]; if (top) take(pool.filter(id => WAYS[id].kin === top)); while (out.length < 3 && pool.length) { const fresh = pool.filter(id => !out.some(o => WAYS[o].kin === WAYS[id].kin)); take(fresh.length ? fresh : pool); } return out.map(id => [roll(s), id]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const top = topKin(s); if (top) take(pool.filter(id => WAYS[id].kin === top)); while (out.length < 3 && pool.length) { const fresh = pool.filter(id => !out.some(o => WAYS[o].kin === WAYS[id].kin)); take(fresh.length ? fresh : pool); } return out.map(id => [roll(s), id]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 }
 export const nextFire = s => lit(s) ? Math.ceil((s.t + 1) / YEAR) * YEAR : null;
 everySecond(45, s => { if (s.t % YEAR || !lit(s) || s.over || inTrial(s)) return; const ways = drawn(s); if (ways.length === 3) happen(s, 'springfire', { ways, first: !s.story.seen.springfire }); });

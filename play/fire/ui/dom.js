@@ -3,10 +3,10 @@
 //
 // A panel:   panel('trade', { title, icon, says, size, view, open(box, app, show) → { refresh(s), follow(show), tap(what), back(), close() } })
 // The setters remember what they wrote and touch the page only when something is different, so `refresh` may run four times a second.
-import { span } from '../sim/core.js';
+import { listed, lower, span, upper } from '../sim/core.js';
 import { BUILDS, GOODS } from '../data/index.js';
 import { goodIcon, icon } from './icons.js';
-export { goodIcon, icon, span };
+export { goodIcon, icon, listed, lower, span, upper };
 
 export const $ = id => document.getElementById(id);
 // add(box, a, b, …) skips what is not there (null, false, ''), which the browser's own append would write out as a word.
@@ -44,11 +44,8 @@ export const signed = n => { const s = sized(Math.abs(n)); return s === '0' ? '0
 export const per = n => `${signed(n)} a season`;
 export const share = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.round(Math.abs(v) * 100)}%`;        // a change: +20%
 export const count = (n, one, many = `${one}s`) => `${EN.format(n)} ${n === 1 ? one : many}`;
-export const lower = s => s && !/^[A-Z][A-Z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s || '';
-export const upper = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 // Time left or gone: 2:05, 3 h 20 min, 4 d 6 h.
 export const clock = s => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m}:${String(s % 60).padStart(2, '0')}`; };
-export { listed } from '../sim/core.js';
 export const soon = seconds => seconds === null || seconds === undefined || seconds === Infinity || seconds > 86400 ? '' : `in about ${span(seconds)}`;
 
 /* ---------- panels ---------- */

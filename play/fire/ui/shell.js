@@ -3,12 +3,11 @@ import { gives, told } from './plain.js';
 import { AGES, BUILDS, GOODS, OPENS, TECHS, goodsOf } from '../data/index.js';
 import { SEASONS, season, year } from '../sim/core.js';
 import { build, buildTime, cap, crews, fits, growth, homes, ideas, most, newest, place, rates, sites, slots, usable, working, older } from '../sim/town.js';
-import { chapter, goalsHere, opened, showing } from '../sim/story.js';
+import { ASIDE, chapter, goalsHere, onward, opened, showing } from '../sim/story.js';
 import { advice, bestOf, compass, howTo, until } from '../sim/advice.js';
 import { $, add, attr, button, each, fresh, goodIcon, icon, lower, make, mark, meter, num, panels, per, show, signed, soon, span, style, text, uid } from './dom.js';
 import { placing } from './build.js';
 import { ageScene, backScene, battleScene, chapterScene, closingScene, endingScene, eventScene, openScene, tellScene } from './story.js';
-import { onward } from './closing.js';
 import { keepStory } from './title.js';
 import { townRow } from './worlds.js';
 import { seenComing, watchRow } from './watch.js';
@@ -75,7 +74,7 @@ export function createShell(app) {
         // Stay with the goal on the card unless another has become much nearer, so that it does not jump about.
         if (goalNow && near && near.g.id !== goalNow) { const old = cards.find(g => g.id === goalNow && !g.done); if (old) { const how = shell.how(s, old); if (until(s, how) < until(s, near.how) + 60 && (until(s, near.how) || !until(s, how))) near = { g: old, how }; } }
         if (cheer) { if (performance.now() > cheer.until) cheer = null; else { mark(goalBox, 'done', true); text(aim, cheer.text); text(next, cheer.pay); show(way, false); bar.set(1); show(bar.el, true); } } if (!cheer) {
-            mark(goalBox, 'done', false); goalNow = near?.g.id || null; shell.goal = near?.g || null; const need = c.age.needs.find(n => !n.done), ready = !need && s.age < 8;
+            mark(goalBox, 'done', false); goalNow = near?.g.id || null; shell.goal = near?.g || null; const need = c.age.needs.find(n => !n.done), ready = !need && s.age < AGES.length;
             const just = !near && cards.find(g => g.done && !s.story.goals[g.id]); if (just) { mark(goalBox, 'done', true); text(aim, just.text); text(next, 'Done.'); show(way, false); show(bar.el, true); bar.set(1); target = null; }
             else if (near) { const { g, how } = near, says = how.act ? (g.show?.kind || g.text.toLowerCase().includes(how.text.split(': ').pop().toLowerCase()) ? 'You have enough for it now.' : `${how.text}. You have enough for it.`) : how.show?.growth && grow.rate ? `Someone new comes ${soon((1 - (T.grown || 0)) / grow.rate)}.` : how.busy && how.learn ? `Learning ${TECHS[how.learn] && s.tech.now ? TECHS[s.tech.now].name : 'it'}, ${soon(how.wait)}.` : g.text.toLowerCase().includes(String(how.text).toLowerCase().replace(/\.$/, '')) ? how.learn && how.wait > 0 && isFinite(how.wait) ? `About ${span(how.wait)} of thinking.` : '' : how.text, many = g.want > 1 ? `${num(Math.floor(g.have))} of ${num(g.want)}` : ''; text(aim, g.text); text(next, [many, says].filter(Boolean).join('. ').replace('..', '.')); target = g.show?.kind ? g.show : how.show || g.show; show(bar.el, g.want > 1); bar.set(g.have / g.want); }
             else if (ready) { text(aim, onward(s).ready); text(next, onward(s).says); target = { tab: 'turn' }; show(bar.el, false); } else if (need) { text(aim, `To finish this age: ${lower(need.text)}`); text(next, need.want > 1 ? `${need.have} of ${need.want}` : 'Still missing.'); target = need.show; show(bar.el, need.want > 1); bar.set(need.have / need.want); } if (!just) show(way, !!target); text(way, ready && !near ? 'Look' : 'Show me');
@@ -143,9 +142,9 @@ export function createShell(app) {
     const notes = make('div', 'notes'); notes.setAttribute('aria-live', 'polite'); let kept = [];
     shell.note = n => { kept.push({ id: uid('note'), left: 7 + n.text.length * .05, ...n }); logged(`${n.title}. ${n.text}`, n.icon); };
     const noteRow = n => { const run = n.run === undefined ? null : meter('Time left'), b = button('note', [icon(n.icon), make('span', 'words', make('b', '', n.title), make('small', '', n.text)), make('b', 'does', n.does), run?.el].filter(Boolean), () => { kept = kept.filter(x => x !== n); n.go(); shell.refresh(true); }); return { el: b, run }; };
-    const shown = s => { const a = s.story.aside, e = a && showing(s, a); return [e && { id: `${a.id}${a.t}`, icon: e.icon || 'talk', title: e.title, text: e.text, does: 'Decide', go: () => eventScene(app, () => {}, a), run: (a.until - s.t) / (a.until - a.t) }, ...kept].filter(Boolean).slice(0, app.wide ? 2 : 1); };
+    const ROOM = () => app.wide ? 2 : 1, shown = s => { const a = s.story.aside, e = a && showing(s, a); return [e && { id: `${a.id}${a.t}`, icon: e.icon || 'talk', title: e.title, text: e.text, does: 'Decide', go: () => eventScene(app, () => {}, a), run: 1 - (s.t - a.t) / ASIDE }, ...kept].filter(Boolean).slice(0, ROOM()); };
     const noting = s => { each(notes, shown(s), n => n.id, noteRow, (row, n) => row.run?.set(n.run)); show(notes, !shell.placing && (app.wide || !cur)); };
-    const fadeNotes = dt => { if (!kept.length || shell.busy || notes.hidden || notes.matches(':hover, :focus-within')) return; const seenNow = new Set(shown(app.s)); for (const n of kept) if (seenNow.has(n)) n.left -= dt; kept = kept.filter(n => n.left > 0); };
+    const fadeNotes = dt => { if (!kept.length || shell.busy || notes.hidden || notes.matches(':hover, :focus-within')) return; for (const n of kept.slice(0, ROOM() - !!app.s.story.aside)) n.left -= dt; kept = kept.filter(n => n.left > 0); };
     // The daily news of a town are told while it is on the screen. Hunger, cold and losses at home are told everywhere.
     const full = {}, DAILY = new Set(['person', 'built', 'start', 'gone', 'hunger', 'cold', 'full', 'lost']), GRAVE = new Set(['hunger', 'cold', 'lost']);
     shell.news = all => {
@@ -160,7 +159,7 @@ export function createShell(app) {
     // A game lives in this browser only, and a browser can lose it. Whoever has played for three quarters of an hour without a copy in a file is asked at the end of a chapter.
     const askCopy = s => { if (s.t - Math.max(s.ui.copied || 0, s.ui.asked || 0) < 2700) return; s.ui.asked = s.t; shell.note({ icon: 'save', title: 'Keep a copy of this game?', text: 'It is in this browser only, and a browser can lose it. A file is yours.', does: 'Save', left: 25, go: app.copy }); };
     // The end of a chapter is a note, but the first one is a page of its own: it offers the steward.
-    const chapterDone = (s, n) => { app.store.hold(); app.store.spare(app.slot, s); askCopy(s); const all = () => chapterScene(app, n), next = chapter(s); if (next?.opens?.includes('steward')) scenes.push(all); else shell.note({ icon: 'check', title: `Chapter done: ${n.name}`, text: [n.pay?.length && `${n.pay.map(t => told(t, s.age)).join(', ')}.`, next && `Next: ${next.name}. ${next.text}`].filter(Boolean).join(' '), does: 'Read', go: all }); };
+    const chapterDone = (s, n) => { app.store.hold(); askCopy(s); const all = () => chapterScene(app, n), next = chapter(s); if (next?.opens?.includes('steward')) scenes.push(all); else shell.note({ icon: 'check', title: `Chapter done: ${n.name}`, text: [n.pay?.length && `${n.pay.map(t => told(t, s.age)).join(', ')}.`, next && `Next: ${next.name}. ${next.text}`].filter(Boolean).join(' '), does: 'Read', go: all }); };
     // Only for a screen reader.
     const voice = make('p', 'vh'); voice.setAttribute('aria-live', 'polite'); shell.say = t => { voice.textContent = t; };
 

@@ -1,7 +1,8 @@
 // Laws, and what kind of people this is: what they lean towards, and what they are known for.
-import { AGES, LAWS, LEANINGS, TECHS, TRADITIONS } from '../data/index.js';
+import { AGES, LAWS, LEANINGS, TECHS } from '../data/index.js';
 import { known, learnTime, path } from '../sim/research.js';
 import { inForce, room } from '../sim/laws.js';
+import { knownFor } from '../sim/story.js';
 import { block, button, count, deed, each, icon, lower, make, mark, meter, panel, refill, show, switcher, text } from './dom.js';
 import { inYourTown, plain } from './plain.js';
 
@@ -27,7 +28,7 @@ panel('laws', {
             const by = new Map(); for (const id in LAWS) if (LAWS[id].age <= s.age) { if (!by.has(LAWS[id].topic)) by.set(LAWS[id].topic, []); by.get(LAWS[id].topic).push(id); } // With room for one more, what is still open comes first; the order stays as it was when the page was opened.
             order ||= [...by.keys()].sort((x, y) => have < n ? !!s.laws[x] - !!s.laws[y] : 0); each(topics, [...by].map(([name, ids]) => ({ name, ids })).sort((x, y) => (order.indexOf(x.name) + 1 || 99) - (order.indexOf(y.name) + 1 || 99)), t => t.name, topic, (row, t) => each(row.ul, t.ids, i => i, law));
             const most = Math.max(1, ...Object.values(s.lean)); for (const l of lean) { const v = s.lean[l.id] || 0; l.bar.set(v / most); text(l.end, v === most && v > 0 ? ', the strongest' : ''); }
-            refill(fame, [s.traditions, s.age], () => s.traditions.map(id => TRADITIONS.find(t => t.id === id)).filter(Boolean).map(t => make('li', 'la-law', make('div', 'la-head', make('b', '', t.name), make('span', 'tag', AGES[t.age - 1].name)), make('p', 'la-says', t.says), make('ul', 'la-does', effects(t.does, s.age))))); show(none, true); text(none, s.traditions.length ? '' : 'Nothing yet. When this age ends, you choose what your people are remembered for.');
+            refill(fame, [s.traditions, s.age], () => knownFor(s).map(t => make('li', 'la-law', make('div', 'la-head', make('b', '', t.name), make('span', 'tag', AGES[t.age - 1].name)), make('p', 'la-says', t.says), make('ul', 'la-does', effects(t.does, s.age))))); show(none, true); text(none, s.traditions.length ? '' : 'Nothing yet. When this age ends, you choose what your people are remembered for.');
         } };
     }
 });

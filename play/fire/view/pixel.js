@@ -6,7 +6,7 @@
 //   px.render(scene)   px.resize()   px.screen(x, y, z) → { x, y } in css pixels   px.ray(x, y) → { from, to }   px.dot: css pixels to one dot of the picture
 //   px.scale: how many dots now stand where the design has one; zooms and lengths in dots go up with it   px.sharpen(yes): fine dots, or those of the design
 //   px.setQuality(0 | 1 | 2)   px.auto = true: chooses the quality by itself from how long frames take; px.stats says what it found
-//   px.picture(scene, { w, h, x, y, z, turn, pitch, zoom }) → { w, h, data }: a small picture with nothing behind it, for menus
+//   px.picture(scene, { w, h, x, y, z, turn, pitch, zoom }) → ImageData: a small picture with nothing behind it, for menus
 //
 // For whoever sets the light: uCloud (x, y where the clouds are, z how dark their shadow, 0 none), uReach (x, z the middle, half the width, how many units the edge takes to sink into uFog; 0 none).
 // An instance's iTint.a: 0-1 the share of its windows that are lit, -2 something alive or moving that snow does not settle on.
@@ -21,15 +21,15 @@ uniform vec3 uSun, uSunColor, uSky, uGroundLight, uFog, uCloud; uniform vec4 uRe
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float hash3(vec3 p) { return hash(p.xy + p.z * 17.13); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
-float bayer(vec2 p) { ivec2 q = ivec2(mod(p, 4.)); int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(m[q.x + q.y * 4]) + .5) / 16. - .5; }
+float bayer(vec2 p) { ivec2 q = ivec2(mod(p, 4.)); const int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(m[q.x + q.y * 4]) + .5) / 16. - .5; }
 float shadeAt(vec3 p, vec3 n) { vec4 q = uShadeAt * vec4(p + n * .05, 1.); vec3 s = q.xyz * .5 + .5; if (s.x < 0. || s.y < 0. || s.x > 1. || s.y > 1. || s.z > 1.) return 1.; return texture(uShade, s.xy).r < s.z - .0012 ? 0. : 1.; }
 float cloudAt(vec3 p) { if (uCloud.z <= 0.) return 1.; vec2 q = p.xz * .05 + uCloud.xy; return 1. - uCloud.z * smoothstep(.53, .60, noise(q) * .62 + noise(q * 2.6 + 7.) * .38); }
 // Darker steps lean towards blue, brighter ones towards the sun.
 vec3 lit(vec3 c, vec3 p, vec3 n, float glow, float soft) {
-    float d = max(dot(n, uSun), 0.), s = d > 0. ? shadeAt(p, n) : 0., k = s > 0. ? d * s * cloudAt(p) : 0., steps = 7.; k = floor(k * steps + .5 + bayer(gl_FragCoord.xy) * soft) / steps;
+    float d = max(dot(n, uSun), 0.), s = d > 0. ? shadeAt(p, n) : 0., k = s > 0. ? d * s * cloudAt(p) : 0., steps = 7., between = bayer(gl_FragCoord.xy); k = floor(k * steps + .5 + between * soft) / steps;
     vec3 sky = mix(uGroundLight, uSky, n.y * .5 + .5), l = sky + uSunColor * k;
-    for (int i = 0; i < uLampCount; i++) { vec3 v = uLamps[i].xyz - p; float r = uLamps[i].w, f = 1. - length(v) / r; if (f > 0.) { f *= .45 + .55 * max(dot(normalize(v), n), 0.); f = floor(f * 11. + .5 + bayer(gl_FragCoord.xy) * .9) / 11.; l += uLampColor[i] * f; } }
-    vec3 o = mix(c * l, c * 1.25, glow); if (uReach.w > 0.) { float e = max(abs(p.x - uReach.x), abs(p.z - uReach.y)) - uReach.z; if (e > 0.) o = mix(o, uFog, floor(min(e / uReach.w, 1.) * 9. + .5 + bayer(gl_FragCoord.xy)) / 9.); }
+    for (int i = 0; i < uLampCount; i++) { vec3 v = uLamps[i].xyz - p; float r = uLamps[i].w, f = 1. - length(v) / r; if (f > 0.) { f *= .45 + .55 * max(dot(normalize(v), n), 0.); f = floor(f * 11. + .5 + between * .9) / 11.; l += uLampColor[i] * f; } }
+    vec3 o = mix(c * l, c * 1.25, glow); if (uReach.w > 0.) { float e = max(abs(p.x - uReach.x), abs(p.z - uReach.y)) - uReach.z; if (e > 0.) o = mix(o, uFog, floor(min(e / uReach.w, 1.) * 9. + .5 + between) / 9.); }
     return o;
 }`;
 const SOLID_V = /* glsl */`
@@ -66,7 +66,7 @@ const SOLID_F = /* glsl */`
 in vec3 vAt, vN, vColor, vOwn; in vec2 vUv; flat in vec4 vHow; flat in float vSeed, vLit; in float vBuilt; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge;
 uniform float uGhost; uniform vec3 uGhostColor;
 void main() {
-    vec3 c = vColor * vColor, n = normalize(vN); float bend = dot(fwidth(vN), vec3(1.)); if (!gl_FrontFacing) n = -n; vec3 face = n; float glow = vHow.w; int m = int(vHow.x + .5); float T = uDots > 19. ? 32. : 16.; vec2 cell = floor(vUv * T), u = cell / T; float k = 0., r = hash(cell + vSeed * 31.), part = vHow.y;
+    vec3 c = vColor * vColor, n = normalize(vN); float bend = dot(fwidth(vN), vec3(1.)); if (!gl_FrontFacing) n = -n; vec3 face = n; float glow = vHow.w; int m = int(vHow.x + .5); float T = FINE ? 32. : 16.; vec2 cell = floor(vUv * T), u = cell / T; float k = 0., r = hash(cell + vSeed * 31.), part = vHow.y;
     // The fine drawing: each pattern moves the colour a step lighter or darker.
     if (m == 1) { float b = floor(u.x * 5.), own = hash(vec2(b, 3. + vSeed)), f = fract(u.x * 5.); k = (own - .5) * .30 + (hash(vec2(cell.x, floor(vUv.y * 2.6 + own * 9.))) - .5) * .20; if (f < .19) k -= .30; else if (f > .82) k += .08; if (fract(u.y * .8 + own) < 1.6 / T) k -= .24; if (r > .97) k -= .16; }
     else if (m == 2) { float b = fract(u.y * 5.333); k = b < .32 ? -.30 : b > .7 ? .14 : 0.; k += (hash(vec2(floor(u.y * 5.333), floor(u.x * 2.))) - .5) * .12 + (hash(vec2(floor(vUv.x * 5. + b * 2.), cell.y)) - .5) * .18; }
@@ -94,7 +94,7 @@ void main() {
     else if (m == 21) { if (fract(u.x * 4.) < .26 || fract(u.y * 4.) < .26) k += .22; }
     else if (r > .965) k -= .07;
     if (part == 10.) { float f = hash(vec2(cell.x, cell.y - floor(uTime * 11.))); if (f < vUv.y * 1.5 - .42) discard; k = f > .78 ? .35 : f < .25 ? -.25 : 0.; c = mix(c, c * vec3(1.1, .55, .4), clamp(vUv.y * 1.3 - .25, 0., 1.)); } // flames tear apart as they rise
-    k = floor(k * 9. + .5) / 9.; c *= 1. + k; if (part == 0. && vLit > -1.5 && n.y < .5 && m != 11 && m != 12 && glow < .1) { float low = vOwn.y + (noise(vec2(vOwn.x + vOwn.z, vOwn.y) * 6. + vSeed) - .5) * .22; if (low < .16) c = mix(c, vec3(.20, .14, .08), low < .07 ? .42 : .24); } // earth splashes up on whatever stands on it
+    k = floor(k * 9. + .5) / 9.; c *= 1. + k; if (part == 0. && vLit > -1.5 && n.y < .5 && m != 11 && m != 12 && glow < .1 && vOwn.y < .27) { float low = vOwn.y + (noise(vec2(vOwn.x + vOwn.z, vOwn.y) * 6. + vSeed) - .5) * .22; if (low < .16) c = mix(c, vec3(.20, .14, .08), low < .07 ? .42 : .24); } // earth splashes up on whatever stands on it
     if (uSnow > 0. && part != 10. && face.y > .35 && glow < .1 && vLit > -1.5) { float s = smoothstep(.0, .5, uSnow + (noise(vAt.xz * 3.1) - .5) * .5 + (r - .5) * (m == 11 ? .05 : .12) - (1. - face.y) * (m == 11 ? .5 : 1.9)); c = mix(c, vec3(.80, .86, .95), step(.5, s)); }
     // A thing being built rises out of its scaffold, with a bright line where the work is.
     if (vBuilt != 1.) { float top = vBuilt < 0. ? -vBuilt : vBuilt < 1. ? vBuilt * 2.6 : vBuilt - 1., over = vOwn.y - top - (hash(floor(vOwn.xz * 6.)) - .5) * .25; if (vBuilt > 1. ? over < 0. : over > 0.) discard; if (abs(vOwn.y - top) < .12) c = mix(c, vec3(.9, .6, .25), .5); }
@@ -109,16 +109,16 @@ in vec2 vUv; out vec4 o; uniform sampler2D uColor, uEdge; uniform highp sampler2
 float dep(ivec2 p) { return texelFetch(uDepth, clamp(p, ivec2(0), ivec2(uSize) - 1), 0).r * uSpan; } vec4 edge(ivec2 p) { return texelFetch(uEdge, clamp(p, ivec2(0), ivec2(uSize) - 1), 0); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-    ivec2 p = ivec2(gl_FragCoord.xy), here = p; vec4 e = edge(p); vec2 at = gl_FragCoord.xy + uFrom;
+    ivec2 p = ivec2(gl_FragCoord.xy); vec4 e = edge(p); vec2 at = gl_FragCoord.xy + uFrom; float luck = hash(at);
     // Leaves have no smooth outline: every dot of a crown, and every dot beside one, looks a dot or two to the side.
-    { float far = uDots > 19. ? 2.4 : 1.4; ivec2 q = p + ivec2(floor((vec2(hash(at), hash(at + 57.)) - .5) * 2. * far + .5)); vec4 f = edge(q); if (abs(e.w - .35) < .05 || abs(f.w - .35) < .05) { p = q; e = f; } }
+    { float far = FINE ? 2.4 : 1.4; ivec2 q = p + ivec2(floor((vec2(luck, hash(at + 57.)) - .5) * 2. * far + .5)); vec4 f = edge(q); if (abs(e.w - .35) < .05 || abs(f.w - .35) < .05) { p = q; e = f; } }
     vec4 c = texelFetch(uColor, clamp(p, ivec2(0), ivec2(uSize) - 1), 0); float d = dep(p); vec3 n = e.xyz * 2. - 1.; float out1 = 0., in1 = 0.; ivec2 S[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
     for (int i = 0; i < 4; i++) { float q = dep(p + S[i]); vec4 f = edge(p + S[i]); out1 = max(out1, step(.34, q - d) * e.w); vec3 m = f.xyz * 2. - 1.; float bend = 1. - dot(n, m); if (abs(q - d) < .3 && bend > .25 && f.w > .5) in1 = max(in1, step(0., dot(n - m, vec3(.35, 1., .5))) * step(.5, e.w)); }
     vec3 col = c.rgb; float g = c.a; col = mix(col, col * vec3(.42, .40, .52), out1 * uInk * (1. - g)); col += col * in1 * (1. - out1) * .30 * (1. - g);
     // Where things stand close together less of the sky reaches them. What rises out of the plane of this dot, a third of a square and two thirds away, takes a part of it.
     if (uInk > .5 && c.a < .5 && uDots > 9.) {
-        float nf = min(dot(n, uFront), -.2), nr = dot(n, uRight), nu = dot(n, uUp), sum = 0.; float turn = hash(at) * 1.5708;
-        for (int i = 0; i < 8; i++) { float a = turn + float(i) * .7854, l = (i & 1) == 0 ? .28 : .62; vec2 v = vec2(cos(a), sin(a)) * l; ivec2 s = ivec2(floor(v * uDots + .5)); vec2 w = vec2(s) / uDots; float rise = d - (nr * w.x + nu * w.y) / nf - dep(p + s); sum += smoothstep(.05, .22, rise) * (1. - smoothstep(.9, 2.2, rise)); }
+        float nf = min(dot(n, uFront), -.2), nr = dot(n, uRight), nu = dot(n, uUp), sum = 0.; vec2 way = vec2(cos(luck * 1.5708), sin(luck * 1.5708));
+        for (int i = 0; i < 8; i++) { ivec2 s = ivec2(floor(way * ((i & 1) == 0 ? .28 : .62) * uDots + .5)); way = vec2(way.x - way.y, way.x + way.y) * .70710678; vec2 w = vec2(s) / uDots; float rise = d - (nr * w.x + nu * w.y) / nf - dep(p + s); sum += smoothstep(.05, .22, rise) * (1. - smoothstep(.9, 2.2, rise)); }
         col *= mix(vec3(1.), vec3(.46, .44, .60), floor(min(sum / 6., 1.) * 5. + .5) / 5.);
     }
     if (uRain > 0.) for (int i = 0; i < 2; i++) { // two curtains of rain: the near one in long bright streaks, the far one short and faint
@@ -139,7 +139,8 @@ export const screenful = () => new THREE.BufferGeometry().setAttribute('position
 export function createPixels(canvas, { quality = 2 } = {}) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false, depth: false }); renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
     const uniforms = { uView: { value: new THREE.Matrix4() }, uTime: { value: 0 }, uWind: { value: .4 }, uSun: { value: V(.5, .8, .3).normalize() }, uSunColor: { value: V(1.5, 1.35, 1.1) }, uSky: { value: V(.55, .65, .85) }, uGroundLight: { value: V(.32, .3, .3) }, uFog: { value: V(.6, .7, .8) }, uCloud: { value: V(0, 0, 0) }, uReach: { value: new THREE.Vector4(0, 0, 0, 0) }, uDots: { value: 16 }, uScreen: { value: new THREE.Vector2(4, 4) }, uNight: { value: 0 }, uSnow: { value: 0 }, uWet: { value: 0 }, uShade: { value: null }, uShadeAt: { value: new THREE.Matrix4() }, uLamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampColor: { value: Array.from({ length: LAMPS }, () => V()) }, uLampCount: { value: 0 } };
-    const raw = (vertexShader, fragmentShader, own = {}, more = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float; precision highp int;\n' + vertexShader, fragmentShader: 'precision highp float; precision highp int;\n' + fragmentShader, uniforms: own, ...more });
+    // FINE in a shader: near enough for the finest grain.
+    const raw = (vertexShader, fragmentShader, own = {}, more = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float; precision highp int;\n' + vertexShader, fragmentShader: 'precision highp float; precision highp int;\n#define FINE (uDots > 19.)\n' + fragmentShader, uniforms: own, ...more });
     const shared = own => ({ ...uniforms, ...own });
     const quad = new THREE.Mesh(screenful()); quad.frustumCulled = false; const stage = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000); stage.add(quad);
     const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }, soft = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, type: THREE.HalfFloatType, depthBuffer: false };
@@ -154,7 +155,7 @@ export function createPixels(canvas, { quality = 2 } = {}) {
     let shadeAge = 99, shadeKey = 0, last = 0, seen = 0, sum = 0, calm = 0, bad = 0, falls = 0, fell = 0; const coarse = !!globalThis.matchMedia?.('(pointer: coarse)').matches, sort = o => { if (!o.isMesh) return; const s = o.material.userData.shade; if (s) { casts.push(o); own.push(o.material); } else rest.push(o); };
     const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(stage, eye); }, along = v => cam.x * v.x + cam.y * v.y + cam.z * v.z;
     const px = {
-        renderer, uniforms, cam, basis, ink: ink.uniforms, show: show.uniforms, stats: { calls: 0, triangles: 0, ms: 0, cpu: 0 }, auto: false, get quality() { return quality; }, get width() { return on.W; }, get height() { return on.H; }, get big() { return screen.big; }, get dot() { return screen.big / ratio; }, get scale() { return scale; }, get cssWidth() { return cssW; }, get cssHeight() { return cssH; },
+        renderer, uniforms, cam, basis, ink: ink.uniforms, show: show.uniforms, stats: { calls: 0, triangles: 0, ms: 0, cpu: 0 }, auto: false, get quality() { return quality; }, get width() { return on.W; }, get height() { return on.H; }, get big() { return screen.big; }, get dot() { return screen.big / ratio; }, get scale() { return on === screen ? scale : 1; }, get cssWidth() { return cssW; }, get cssHeight() { return cssH; },
         // Anything else that is solid: give it a vertex and a fragment shader that write oColor (with the glow) and oEdge (normal, how strongly it is outlined).
         common: (vertex, fragment, own, more) => raw(vertex, LIGHT + fragment, shared(own), more),
         solid({ instanced = true, ghost = false } = {}) {
@@ -162,7 +163,7 @@ export function createPixels(canvas, { quality = 2 } = {}) {
             m.userData.shade = raw(def + SOLID_V, SHADE_F, { ...shared(own), uView: uniforms.uShadeAt }, { colorWrite: false, side: THREE.DoubleSide }); return m;
         },
         resize(w = canvas.clientWidth, h = canvas.clientHeight, dpr = globalThis.devicePixelRatio || 1, size = fine) {
-            cssW = Math.max(1, w); cssH = Math.max(1, h); ratio = Math.min(dpr, 3); fine = size; renderer.setPixelRatio(1); const cw = Math.round(cssW * ratio), ch = Math.round(cssH * ratio); renderer.setSize(cw, ch, false); let big = Math.max(2, Math.round(ratio * (sharp ? [1.6, 1.35, 1][quality] : quality ? 1.35 : 1.6) * fine)); while (cw * ch / big / big > 2.2e6) big++; scale = Math.max(2, Math.round(ratio * 1.35)) / big; fit(screen, Math.ceil(cw / big) + 1, Math.ceil(ch / big) + 1, big);
+            cssW = Math.max(1, w); cssH = Math.max(1, h); ratio = Math.min(dpr, 3); fine = size; renderer.setPixelRatio(1); const cw = Math.round(cssW * ratio), ch = Math.round(cssH * ratio); renderer.setSize(cw, ch, false); let big = Math.max(2, Math.round(ratio * [1.6, 1.35, sharp ? 1 : 1.35][quality] * fine)); while (cw * ch / big / big > 2.2e6) big++; scale = Math.max(2, Math.round(ratio * 1.35)) / big; fit(screen, Math.ceil(cw / big) + 1, Math.ceil(ch / big) + 1, big);
         },
         // The town and what happens in it are drawn with finer dots than the maps, whose letters and signs are so many dots high.
         sharpen(yes) { if (yes === sharp) return; sharp = yes; px.resize(cssW, cssH, ratio); },
@@ -191,10 +192,10 @@ export function createPixels(canvas, { quality = 2 } = {}) {
             if (on !== screen) return; const now = performance.now(), gap = now - last, st = px.stats; last = now; st.calls = info.render.calls; st.triangles = info.render.triangles; st.cpu += (now - t0 - st.cpu) * .1; if (gap < 250) { st.ms += (gap - st.ms) * .1; if (px.auto) judge(gap); }
         },
         picture: (scene, { w = 48, h = w, ...look }) => px.shoot(w, h, () => { Object.assign(cam, look); px.render(scene); }, { cut: 1, glowing: .3 }),
-        // What `draw` renders goes into a picture of its own, w × h dots from the bottom up, and the screen stays as it is.
+        // What `draw` renders goes into a picture of its own (ImageData, w × h dots), and the screen stays as it is.
         shoot(w, h, draw, { cut = 0, glowing = show.uniforms.uGlowing.value } = {}) {
             small ||= easel(true); if (small.W !== w || small.H !== h) fit(small, w, h, 1); const keep = { ...cam }, glow = show.uniforms.uGlowing.value, fade = show.uniforms.uFade.value; on = small; show.uniforms.uCut.value = cut; show.uniforms.uFade.value = 1; show.uniforms.uGlowing.value = glowing;
-            try { draw(); const data = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(small.out, 0, 0, w, h, data); return { w, h, data }; } finally { on = screen; Object.assign(cam, keep); show.uniforms.uCut.value = 0; show.uniforms.uFade.value = fade; show.uniforms.uGlowing.value = glow; shadeAge = 99; px.aim(); }
+            try { draw(); const data = new Uint8Array(w * h * 4), out = new ImageData(w, h); renderer.readRenderTargetPixels(small.out, 0, 0, w, h, data); /* it comes from the bottom up */ for (let j = 0; j < h; j++) out.data.set(data.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), j * w * 4); return out; } finally { on = screen; Object.assign(cam, keep); show.uniforms.uCut.value = 0; show.uniforms.uFade.value = fade; show.uniforms.uGlowing.value = glow; shadeAge = 99; px.aim(); }
         },
         screen(x, y, z) { const e = uniforms.uView.value.elements, X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], dx = (X * .5 + .5) * screen.W - fx, dy = (Y * .5 + .5) * screen.H - fy; return { x: dx * screen.big / ratio, y: cssH - dy * screen.big / ratio }; },
         ray(x, y, to = { from: V(), to: V() }) { const dx = x * ratio / screen.big + fx, dy = (cssH - y) * ratio / screen.big + fy, k = cam.zoom, X = (dx - screen.W / 2 + Math.floor(along(basis.r) * k)) / k, Y = (dy - screen.H / 2 + Math.floor(along(basis.u) * k)) / k; to.from.set(0, 0, 0).addScaledVector(basis.r, X).addScaledVector(basis.u, Y).addScaledVector(basis.f, along(basis.f) - depth / 2); to.to.copy(basis.f); return to; },
