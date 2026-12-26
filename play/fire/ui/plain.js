@@ -1,6 +1,7 @@
 // What an idea, a law or a tradition does, in words a person would use: plain('make@berries', .25) → { text: '+25% from berry bushes', good: true }.
 // And what an idea would change in the player's own town today, worked out on a copy of the game.
 import { BUILDS, GOODS, LEANINGS, TECHS, goodsOf } from '../data/index.js';
+import { KINS } from '../data/ways.js';
 import { sum, touch } from '../sim/core.js';
 import { KEYNAMES, keyName } from '../sim/story.js';
 import { cap, crews, homes, ideas, rates, spirits } from '../sim/town.js';
@@ -23,6 +24,7 @@ export const gives = (T, age) => T.gives || (T.does || []).slice(0, 2).map(([k, 
 export function plain(key, by, age = 8) {
     const own = SAYS[key]; if (own) return { text: own[0](by), good: by > 0 === !own[1] }; const [a, b] = key.split(/[.@]/), dot = key.includes('.'), g = dot && GOODS[b] && lower(GOODS[b].name);
     if (a === 'make') return { text: `${share(by)} ${g || `from ${called(b, age)}`}`, good: by > 0 }; if (a === 'store') return { text: `${share(by)} room for ${g || b}`, good: by > 0 }; if (a === 'idea') return { text: `${share(by)} cost of ${b} ideas`, good: by < 0 }; if (a === 'cost') return { text: `${share(by)} cost of ${called(b, age)}`, good: by < 0 };
+    if (a === 'talk') return { text: `${signed(by)} ideas from everyone who ${KINS[b].learns.who}`, good: by > 0 };
     if (a === 'slots') return { text: `Room for ${count(Math.abs(by), 'more person', 'more people')} at ${called(b, age)}`, good: by > 0 }; if (a === 'homes') return { text: `Room for ${Math.abs(by)} more in ${called(b, age)}`, good: by > 0 }; if (a === 'limit') return { text: `You can have ${Math.abs(by)} more ${called(b, age)}`, good: by > 0 }; if (a === 'use') return { text: `${share(by)} used up by ${called(b, age)}`, good: by < 0 };
     return { text: `${Math.abs(by) < 1.01 ? share(by) : signed(by)} ${KEYNAMES[key] || keyName(key)}`, good: by > 0 };
 }

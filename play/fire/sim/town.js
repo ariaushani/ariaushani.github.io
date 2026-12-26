@@ -3,6 +3,7 @@ import { AGES, BUILDS, GOODS, goodsOf, inAge, nowGoods, PEOPLE } from '../data/i
 import { SEASON, SEASONS, clamp, command, everySecond, kept, list, news, remember, season, span, sum, touch, winter } from './core.js';
 import { KIND, MID, N, land } from './land.js';
 import { BESIDE } from '../data/beside.js';
+import { TALKS } from '../data/ways.js';
 
 export const town = (s, c) => s.towns[c?.town || 0], home = s => s.towns[0];
 export const place = (T, id) => T.places.find(p => p.id === id);
@@ -117,7 +118,7 @@ export function output(s, T, p, n = p.work) {
     const lit = B.power < 0 ? .3 + .7 * powerShare(s, T) : 1; if (lit < .99) out.why.push({ by: lit - 1, why: 'Not enough power' }); const fed = p.fed ?? 1, base = Math.max(.1, k) * time * spirit * fed * lit, made = {}, given = {};
     for (const g in B.makes) made[g] = B.makes[g] * n * base; for (const g in B.gives) given[g] = B.gives[g] * Math.max(.1, k) * time * lit; for (const add of [nowGoods(made, s.age), nowGoods(given, s.age)]) for (const g in add) out.makes[g] = (out.makes[g] || 0) + add[g] * Math.max(.1, 1 + sum(s, `make.${g}`));
     const used = nowGoods(B.uses, s.age); for (const g in used) out.uses[g] = used[g] * n * Math.max(.4, 1 + sum(s, `use@${p.kind}`));
-    if (B.ideas) out.ideas = B.ideas * n * base; if (B.ideasGiven) out.ideas += B.ideasGiven; return out;
+    if (B.ideas) out.ideas = B.ideas * n * base; if (B.ideasGiven) out.ideas += B.ideasGiven; if (n && TALKS[B.line]) out.ideas += n * sum(s, `talk@${TALKS[B.line]}`); return out;
 }
 // Power is not stored: what the stations give now against what everything asks for. A building asks with power: -2, a station gives with power: 12 when it is fully staffed and fed.
 export const power = kept((s, T) => { let give = 0, ask = 0; for (const p of T.places) { const n = build(p).power; if (!n || !usable(s, p)) continue; if (n > 0) give += n * staffed(s, p); else if (!build(p).slots || p.work) ask -= n; } return { give: give * (1 + sum(s, 'power')), ask: ask * Math.max(.3, 1 + sum(s, 'use.power')) }; });

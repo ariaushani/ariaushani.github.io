@@ -5,7 +5,7 @@ import { KINS, WAYS } from '../data/ways.js';
 import { answers, inTrial } from '../sim/story.js';
 import { ENOUGH, needs, readyFor } from '../sim/dangers.js';
 import { standings } from '../sim/rival.js';
-import { brings, fading, held, nextFire, partners } from '../sim/ways.js';
+import { brings, fading, gives, held, nextFire, partners } from '../sim/ways.js';
 import { mood, reasons as remembered } from '../sim/peoples.js';
 import { build, buildTime, sites } from '../sim/town.js';
 import { compass, saveFor } from '../sim/advice.js';
@@ -55,10 +55,10 @@ panel('rival', {
 
 const pips = (n, at) => make('span', 'pips', ...Array.from({ length: at }, (_, i) => make('i', i < n ? 'on' : ''))), effects = (does, age) => signs(does.map(([k, by]) => plain(k, by, age)), age);
 // All that they have agreed on, for the page of goals.
-export function waysBlock(app) { const when = make('p', 'muted'), ul = make('ul', 'opens ways'), el = block('What you are', when, ul); return { el, refresh(s) { const all = Object.entries(held(s)).filter(([id]) => WAYS[id]), next = nextFire(s); show(el, all.length); text(when, next ? `${inTrial(s) ? 'No spring fire is lit until this trial is over.' : `The next spring fire is ${soon(next - s.t)}.`} Three ways of one kind make each other stronger, and so do six.` : 'What was agreed round the first fires still holds.'); refill(ul, JSON.stringify([all, s.age]), () => all.sort((a, b) => WAYS[a[0]].kin < WAYS[b[0]].kin ? -1 : 1).map(([id, n]) => make('li', '', icon(KINS[WAYS[id].kin].icon), make('span', 'words', make('b', '', WAYS[id].name, n > 1 ? ` ×${n}` : ''), effects(WAYS[id].does.map(([k, by]) => [k, fading(s, by) * n]), s.age))))); } }; }
+export function waysBlock(app) { const when = make('p', 'muted'), ul = make('ul', 'opens ways'), el = block('What you are', when, ul); return { el, refresh(s) { const all = Object.entries(held(s)).filter(([id]) => WAYS[id]), next = nextFire(s); show(el, all.length); text(when, next ? `${inTrial(s) ? 'No spring fire is lit until this trial is over.' : `The next spring fire is ${soon(next - s.t)}.`} Three ways of one kind make each other stronger, and so do six.` : 'What was agreed round the first fires still holds.'); refill(ul, JSON.stringify([all, s.age]), () => all.sort((a, b) => WAYS[a[0]].kin < WAYS[b[0]].kin ? -1 : 1).map(([id, n]) => make('li', '', icon(KINS[WAYS[id].kin].icon), make('span', 'words', make('b', '', WAYS[id].name, n > 1 ? ` ×${n}` : ''), effects(gives(id).map(([k, by]) => [k, fading(s, by) * n]), s.age))))); } }; }
 function card(s, id, press) {
     const W = WAYS[id], K = KINS[W.kin], b = brings(s, id), n = held(s)[id] || 0, now = b.pairs.filter(p => p.now), later = partners(id).filter(p => !held(s)[p.with]).slice(0, 1), at = b.next || (b.set ? b.n : 6);
-    return button('answer way', [make('span', 'kin', icon(K.icon), make('small', '', K.name), pips(b.n, at)), make('b', '', W.name, n ? make('span', 'again', ' again') : null), make('small', '', W.says), effects(W.does, s.age),
+    return button('answer way', [make('span', 'kin', icon(K.icon), make('small', '', K.name), pips(b.n, at)), make('b', '', W.name, n ? make('span', 'again', ' again') : null), make('small', '', W.says), effects(gives(id), s.age),
         ...now.map(p => make('span', 'pair', make('small', '', `With ${lower(WAYS[p.with].name)}: ${lower(p.name)}`), effects(p.does, s.age))), b.set ? make('span', 'pair', make('small', '', `${b.n} of ${K.name}`), effects(b.set, s.age)) : null, !now.length && !b.set ? make('small', 'hint', later.length ? `Goes well with ${lower(WAYS[later[0].with].name)}` : `${K.name}: ${b.n} of ${at}`) : null].filter(Boolean), press);
 }
 

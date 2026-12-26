@@ -1,15 +1,17 @@
 // The ways of a people: what they agree on round the fire every spring, one of three. A way stays for good, and can be taken up again, up to three times.
-//   KINS   what ways belong together, and what three and six of one kind bring
+//   KINS   what ways belong together, what three and six of one kind bring, and learns: every way of the kind lets those who do its work think while they do it, by ideas a person a season
+//   TALKS  which line of work belongs to which kind
 //   WAYS   { kin, name, says, does: [[key, by]] each time, most, when(s, q) }
 //   PAIRS  two ways that make each other stronger
 const trade = s => !!s.flags.trade, boats = (s, q) => q.count('harbour') > 0 || s.age > 1 || !!s.tech.done.hooks;
 export const KINS = {
-    river: { name: 'River', icon: 'water', lean: 'trade', at: { 3: [['carriers', 1], ['load', .15]], 6: [['trust', .3], ['load', .3]] } },
-    fire: { name: 'Fire', icon: 'fire', lean: 'reason', at: { 3: [['crews', 1]], 6: [['cost', -.15], ['buildtime', -.15]] } },
-    field: { name: 'Field', icon: 'food', lean: 'trade', at: { 3: [['grow', .35], ['spirits', 3]], 6: [['homes', 1], ['make.food', .1]] } },
-    spear: { name: 'Spear', icon: 'sword', lean: 'might', at: { 3: [['guard', 10], ['make@hunt', .2]], 6: [['guard', 25], ['strength', .25]] } },
-    star: { name: 'Star', icon: 'star', lean: 'spirit', at: { 3: [['ideas', .12]], 6: [['laws', 1], ['ideas', .12]] } }
+    river: { name: 'River', icon: 'water', lean: 'trade', learns: { by: .2, at: ['fish', 'harbour', 'market', 'trade'], who: 'fishes, sails or trades' }, at: { 3: [['carriers', 1], ['load', .15]], 6: [['trust', .3], ['load', .3]] } },
+    fire: { name: 'Fire', icon: 'fire', lean: 'reason', learns: { by: .05, at: ['wood', 'stone', 'tools', 'kiln', 'metal', 'weave'], who: 'works with wood, stone or fire' }, at: { 3: [['crews', 1]], 6: [['cost', -.15], ['buildtime', -.15]] } },
+    field: { name: 'Field', icon: 'food', lean: 'trade', learns: { by: .12, at: ['forage', 'farm'], who: 'gathers or farms' }, at: { 3: [['grow', .35], ['spirits', 3]], 6: [['homes', 1], ['make.food', .1]] } },
+    spear: { name: 'Spear', icon: 'sword', lean: 'might', learns: { by: .2, at: ['hunt', 'herds'], who: 'hunts or herds' }, at: { 3: [['guard', 10], ['make@hunt', .2]], 6: [['guard', 25], ['strength', .25]] } },
+    star: { name: 'Star', icon: 'star', lean: 'spirit', at: { 3: [['ideas', .05]], 6: [['laws', 1], ['ideas', .05]] } }
 };
+export const TALKS = Object.fromEntries(Object.entries(KINS).flatMap(([kin, K]) => (K.learns?.at || []).map(line => [line, kin])));
 export const WAYS = {
     riverpeople: { kin: 'river', name: 'River people', says: 'They swim before they walk.', does: [['make@fish', .3], ['make@harbour', .3]], when: (s, q) => boats(s, q) || q.at('fish') > 0 },
     saltroads: { kin: 'river', name: 'Salt roads', says: 'A path that is walked every year becomes a road.', does: [['load', .2]], when: trade },
@@ -36,16 +38,16 @@ export const WAYS = {
     herdfollowers: { kin: 'spear', name: 'Herd followers', says: 'Where the herd goes, supper goes.', does: [['make.hides', .25], ['make@herds', .25]], when: (s, q) => q.count('herds') > 0 || q.at('hunt') > 0 },
 
     nightsingers: { kin: 'star', name: 'Night singers', says: 'The dark is shorter with a song in it.', does: [['spirits', 5]] },
-    askers: { kin: 'star', name: 'Always asking', says: 'Why? And why that?', does: [['ideas', .1]] },
+    askers: { kin: 'star', name: 'Always asking', says: 'Why? And why that?', does: [['ideas', .07]] },
     oldvoices: { kin: 'star', name: 'Old voices', says: 'The oldest speaks first, and nobody coughs.', does: [['ideas', .05], ['health', 8]] },
-    dreamers: { kin: 'star', name: 'Dreamers', says: 'In the morning they tell what they saw.', does: [['make@learn', .15], ['spirits', 2]], when: (s, q) => q.count('learn') > 0 },
-    marks: { kin: 'star', name: 'Marks on bone', says: 'One line for each moon, and a deep one for the winter.', does: [['idea@mind', -.12], ['idea@craft', -.06]] }
+    dreamers: { kin: 'star', name: 'Dreamers', says: 'In the morning they tell what they saw.', does: [['make@learn', .1], ['spirits', 2]], when: (s, q) => q.count('learn') > 0 },
+    marks: { kin: 'star', name: 'Marks on bone', says: 'One line for each moon, and a deep one for the winter.', does: [['idea@mind', -.08], ['idea@craft', -.05]] }
 };
 export const PAIRS = [
     ['riverpeople', 'saltroads', 'Salt fish', [['load', .3]]], ['openhands', 'farwalkers', 'Friends everywhere', [['trust', .25], ['carriers', 1]]], ['marketdays', 'saltroads', 'The great fair', [['make.coin', .2]]],
     ['firekeepers', 'nightsingers', 'Songs by the fire', [['spirits', 5], ['ideas', .06]]], ['quickhands', 'sharptools', 'Master builders', [['buildtime', -.15], ['cost', -.05]]], ['hotkilns', 'nothingwasted', 'The clever kiln', [['use@kiln', -.4], ['make@kiln', .15]]],
     ['deeppits', 'onepot', 'Nobody goes hungry', [['winterfood', .2], ['eat', -.05]]], ['cradles', 'crowdedhouse', 'A child in every corner', [['grow', .3]]], ['berrysongs', 'seedkeepers', 'The wild garden', [['make.food', .1]]],
-    ['wolfrunners', 'herdfollowers', 'The hunt never ends', [['make@hunt', .25]]], ['longwatch', 'neveralone', 'Nobody gets in', [['guard', 12], ['strength', .1]]], ['askers', 'marks', 'The first school', [['ideas', .12]]], ['dreamers', 'oldvoices', 'What grandmother dreamed', [['ideas', .08], ['spirits', 3]]]
+    ['wolfrunners', 'herdfollowers', 'The hunt never ends', [['make@hunt', .25]]], ['longwatch', 'neveralone', 'Nobody gets in', [['guard', 12], ['strength', .1]]], ['askers', 'marks', 'The first school', [['ideas', .08]]], ['dreamers', 'oldvoices', 'What grandmother dreamed', [['ideas', .05], ['spirits', 3]]]
 ];
 // Every spring the people sit down together. The three ways are drawn when it begins, and kept in the event.
 export const events = {
