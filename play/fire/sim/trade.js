@@ -107,7 +107,8 @@ command('route', {
 });
 command('endroute', { can: (s, c) => (s.routes || []).some(r => r.id === c.id) ? [] : [{ text: 'This route has ended already.' }], act: (s, c) => { end(s, c.id); } });
 command('merchants', { can: s => s.age < 4 ? [{ text: 'Merchants of their own belong to a later age.' }] : [], act: (s, c) => { s.world.merchants = !!c.on; } });
-function end(s, id) { const r = s.routes.find(r => r.id === id); if (!r) return; s.routes = s.routes.filter(x => x !== r); news(s, { type: 'routeend', id }); // heard, not read: whoever ended it says why touch(s); run(s); }
+// The news of it is heard, not read: whoever ended it says why.
+function end(s, id) { const r = s.routes.find(r => r.id === id); if (!r) return; s.routes = s.routes.filter(x => x !== r); news(s, { type: 'routeend', id }); touch(s); run(s); }
 // Works out every route anew: what it moves, whether anything stands in its way, and what that means for the stores.
 function run(s) {
     const T = home(s), list = s.routes ||= [], left = Object.fromEntries(Object.keys(KINDS).map(k => [k, count(s, k)])); let changed = false; const saving = list.length ? saveFor(s) : null, set = (r, k, v) => { if (r[k] !== v) { r[k] = v; changed = true; } };
