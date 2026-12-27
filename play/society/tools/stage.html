@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The stage, alone</title>
+<style>html,body{margin:0;height:100%;background:#0a0b0d;overflow:hidden}canvas{width:100%;height:100%;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// For looking at the stage without a game: `set({ d: { people: 10 }, era: 2, … })` puts any state on it, `go(seconds)` lets time pass quickly.
+import { createStage } from '../core/stage.js';
+const base = { v: 'test', seed: 1, t: 0, y: 0, era: 0, d: { economy: 55, military: 55, people: 55, belief: 55 }, m: { trust: 55, fairness: 55, freedom: 55, nature: 60 }, pop: 40, crisis: null, warn: [], marks: [], looks: {}, falls: 0, ruin: null, memory: null, over: null, other: null, x: {} };
+const stage = window.stage = await createStage(document.getElementById('c'), { auto: false }); window.s = structuredClone(base);
+const lay = o => { for (const k in o) s[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && base[k] ? { ...s[k], ...o[k] } : o[k]; };
+window.set = (o = {}, fresh = true) => { if (fresh) { window.s = structuredClone(base); s.seed = Math.random(); } lay(o); if (fresh) stage.show(s); }; window.lay = lay;
+window.go = (sec, dt = .1) => { const r = stage.K.px.render; stage.K.px.render = () => {}; for (let i = 0; i < sec / dt; i++) stage.frame(dt, s, {}); stage.K.px.render = r; stage.frame(.016, s, {}); };
+set(); let last = performance.now(); window.run = true; const loop = n => { requestAnimationFrame(loop); if (window.run) stage.frame(Math.min(.1, (n - last) / 1000), s, {}); last = n; }; requestAnimationFrame(loop); addEventListener('resize', () => stage.resize()); window.ready = true;
+</script>

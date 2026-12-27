@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Nine ways to steer a society</title>
+    <meta name="description" content="One town, nine ways to steer it. Prototypes.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#07090c">
+    <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+    <link rel="stylesheet" href="core/kit.css">
+    <link rel="modulepreload" href="core/app.js">
+    <link rel="modulepreload" href="core/kit.js">
+    <link rel="modulepreload" href="../fire/lib/three.js">
+</head>
+<body>
+    <!-- core/app.js fills this. Every address here is relative: the folder society/ only needs fire/ and font/ beside it. -->
+    <main id="game">
+        <canvas id="picture" role="img" aria-label="The town" tabindex="-1"></canvas>
+        <div id="layer"></div>
+        <div id="signs"></div>
+        <p id="wait">Lighting the fire</p>
+        <noscript><p id="wait">This page needs JavaScript to run.</p></noscript>
+    </main>
+    <p id="say" class="vh" role="status" aria-live="polite"></p>
+    <script type="module">
+        // If a part cannot be loaded, say so instead of waiting for ever.
+        import('./core/app.js').catch(e => { console.error(e); const p = document.getElementById('wait'); if (p) { p.hidden = false; p.textContent = 'This page could not be loaded. Check the connection, and open it again.'; } });
+    </script>
+</body>
+</html>
