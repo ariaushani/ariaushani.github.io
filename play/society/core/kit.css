@@ -38,7 +38,7 @@ button { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; c
 .storm { flex: none; max-width: 100%; margin-right: 100%; } .storm em { color: var(--muted); } .storm .ic, .storm[data-here] em { color: var(--fire); } .rest { color: var(--muted); }
 /* While something is asked, the town needs the room: the words go, the signs stay. */
 @media (max-width: 759px) { .under:has(~ .foot.asks) { .storm { margin-right: 0; } .warn[data-level] > span, .warn[data-level='1'] { display: none; } } }
-.levels { display: flex; gap: 2px; align-items: flex-end; } .levels i { width: 3px; height: 10px; background: var(--edge); } [data-level] .levels i:first-child, [data-level='2'] .levels i:nth-child(2), [data-level='3'] .levels i { background: var(--fire); } .warn[data-level='3'] { box-shadow: inset 0 -2px var(--fire); }
+.how { color: var(--fire); } .warn[data-level='3'] { box-shadow: inset 0 -2px var(--fire); }
 
 /* ---------- the foot: one note, and under it the card or what a version has there itself ---------- */
 
@@ -110,4 +110,4 @@ button { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; c
 /* A laptop window, or a phone on its side, that is not high. */
 @media (min-width: 760px) and (max-height: 560px) { .left, .right { top: 0; } .left, .foot, .under { left: 0; } .under { top: 48px; } .foot { bottom: 0; } .right { right: 0; } .card { max-height: calc(100dvh - 48px); } .title { padding-top: 16px; } .plate:not(.title, .end) { inset: auto auto 0 0; } .menu { inset: 48px 0 0 auto !important; max-height: none; } }
 /* Whoever asks for more contrast gets lines that can be seen from further away. */
-@media (prefers-contrast: more) { :root { --muted: #d5dbe1; --line: #7a8794; --edge: #a3adb8; } } @media (forced-colors: active) { .n, .effect i, .eras i, .levels i { forced-color-adjust: none; } }
+@media (prefers-contrast: more) { :root { --muted: #d5dbe1; --line: #7a8794; --edge: #a3adb8; } } @media (forced-colors: active) { .n, .effect i, .eras i { forced-color-adjust: none; } }

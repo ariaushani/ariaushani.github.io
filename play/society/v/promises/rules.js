@@ -109,7 +109,7 @@ function comes(s) {
 /* ---------- the version ---------- */
 
 const V = {
-    id: 'promises', name: 'Promises', line: 'You decide seven times. You live with it for two hundred years.',
+    id: 'promises', name: 'Promises', line: 'Seven laws in stone, and two hundred years with them.',
     how: ['Cut a law in stone, and it works by itself for ever.', 'Then life tests it. Every exception leaves a crack.'],
     pace: .43, wear: .78,
     start(s) { s.x = { stones: [], had: [], q: null, n: 0, wait: 1, due: 0, used: [], why: [], later: [], doubt: -1, swore: -9, swears: 0, mends: 0, broke: -1, kept: 0, bent: 0, fell: 0, second: 0, quiet: 0, y: 0, last: null, cut: null, era: 0 }; dress(s); },
