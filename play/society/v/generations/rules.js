@@ -119,9 +119,9 @@ function table(s, q) {
     }
     c.sub = sub; const nat = NATURES[x.you.nat]; let open = picks.length;
     const out = picks.map((p, i) => {
-        const cc = p.as ? { ...c, as: { ma: p.as } } : c, by = parse(s, p.by, c), up = p.way && (nat.light.includes(p.way) || x.held === p.way), low = p.way && nat.dear.includes(p.way) && !p.sure; let off = null; if (p.way && nat.shut === p.way && !p.sure && open > 2) { off = nat.why; open--; }
+        const kin = [T.HELP.post, T.HELP.sour, T.HELP.ship].includes(p) ? x.kin : null, cc = p.as ? { ...c, as: { ma: p.as } } : kin ? { ...c, sub: kin } : c, by = parse(s, p.by, c), up = p.way && (nat.light.includes(p.way) || x.held === p.way), low = p.way && nat.dear.includes(p.way) && !p.sure; let off = null; if (p.way && nat.shut === p.way && !p.sure && open > 2) { off = nat.why; open--; }
         for (const k in by) by[k] = Math.round(by[k] * (by[k] > 0 ? GAIN * (up ? 1.2 : low ? .8 : 1) : COST * (up ? .7 : low ? 1.4 : 1))) || 0;
-        return { ...p, id: 'abc'[i], label: cap(fill(s, p.label, cc)), hint: fill(s, p.hint, cc), as: p.as, by, off, feel: off ? null : up ? nat.light.includes(p.way) ? 'easy for you' : `as ${x.past.at(-1)?.n} did` : low ? 'hard for you' : null };
+        return { ...p, id: 'abc'[i], label: cap(fill(s, p.label, cc)), hint: fill(s, p.hint, cc), as: p.as, sub: kin, by, off, feel: off ? null : up ? nat.light.includes(p.way) ? 'easy for you' : `as ${x.past.at(-1)?.n} did` : low ? 'hard for you' : null };
     });
     return { id: q.id, kind: q.kind, key: q.key, topic: D?.t, who, title: null, text: fill(s, text, c), picks: out, c };
 }
@@ -140,7 +140,7 @@ function answer(s, id) {
     if (p.way) { x.ways[p.way] = (x.ways[p.way] || 0) + 1; x.said++; } if (p.ease) { ease(s, p.sure ? p.ease + BASE * .6 : p.as ? p.ease : p.ease * EASE); if (s.crisis) x.met = { id: s.crisis.id, n: me.n, l: p.label, ease: p.ease }; }
     const f = { ...c, y, why: whyTold(s) }; if (p.wed) { x.mate = soul(s, { sex: me.sex === 'f' ? 'm' : 'f', born: me.born + 2 - Math.floor(roll(s) * 5), role: p.wed.d }); x.mate.craft = p.wed.d; x.mate.seed = p.wed.seed; if (p.face.like) x.mate.like = p.face.like; x.tie = p.wed.d; x.births = [{ y: s.y + 1.4 }, { y: s.y + 4.1 }]; x.fest = s.y + 2.5; const o = t.picks.filter(o => o !== p && !o.wed.old); x.passed = o[Math.floor(roll(s) * o.length)]?.wed.label || null; if (p.wed.old) x.joined = true; }
     if (p.found) { const k = soul(s, { born: s.y - 1, role: 'worker', can: [] }); k.found = true; x.kids.push(k); x.found = k.n; }
-    let after = (p.wed ? `You marry ${x.mate.n}, who is ${NATURES[x.mate.nat].name}. ` : '') + fill(s, p.after, { ...f, ...(p.wed ? { sub: x.mate } : {}), ...(p.as ? { as: { ma: p.as } } : {}) }); s.book.push({ y, text: `“${p.label}” ${after}` });
+    let after = (p.wed ? `You marry ${x.mate.n}, who is ${NATURES[x.mate.nat].name}. ` : '') + fill(s, p.after, { ...f, ...(p.sub ? { sub: p.sub } : {}), ...(p.wed ? { sub: x.mate } : {}), ...(p.as ? { as: { ma: p.as } } : {}) }); s.book.push({ y, text: `“${p.label}” ${after}` });
     if (p.can) for (const m of p.can.matchAll(/([ab]):(\w+)/g)) learn(find(s, c[m[1]]?.id), m[2]); if (p.love) for (let i = 0; i < p.love.length; i += 2) { const o = p.love[i] === 'kin' ? x.kin : find(s, c[p.love[i]]?.id); if (o) o.love += p.love[i + 1]; }
     if (p.lore && x.kin) learn(me, x.kin.can.find(k => !me.can.includes(k)) || 'river'); if (p.life) x.end -= p.life * 1.5; if (p.grow) x.grow = true;
     if (p.kin && x.kin) { const [r, d] = p.kin.split(':'); if (r === 'dead') { note(s, `${x.kin.n} is buried in the harbour, at night. You carry the lamp.`, 'sad'); x.kin = null; } else { x.kin.role = r; x.kin.post = r === 'post' ? d || c.post : null; x.kin.y = y; if (r === 'gone' && x.kin.love < 0) x.foes++; } }
