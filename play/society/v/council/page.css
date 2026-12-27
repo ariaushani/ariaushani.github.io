@@ -1,0 +1,39 @@
+/* The Council: the table, two people against each other, one person alone. Uses the colours and sizes of kit.css. */
+.council { position: relative; } .dock.council { padding: 0; }
+.council .inside { padding: 8px var(--side) calc(7px + var(--safe-b)); }
+.fuse { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--fire); transform: scaleX(0); transform-origin: 0 0; transition: transform .3s linear; }
+.council section:focus { outline: none; }
+.council canvas { display: block; image-rendering: pixelated; }
+.council .in { animation: in .18s ease-out; }
+.council .state { display: flex; gap: 2px; height: 4px; margin-top: 2px; } .state b { flex: 1; background: var(--edge); } .state b.on { background: var(--ink, #fff); }
+
+/* the table */
+.row4 { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; min-height: 100px; }
+.seat { flex: 0 1 auto; display: grid; justify-items: center; min-width: 58px; min-height: 64px; align-content: end; } .seat .state { width: 40px; } .seat canvas { outline: 1px solid transparent; outline-offset: 1px; }
+.nm { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 15px; line-height: 18px; white-space: nowrap; } .nm .ic { width: 13px; height: 13px; color: var(--muted); }
+.seat.heard canvas { outline: 2px solid var(--fire); } .seat.unheard { opacity: .62; } .mineof canvas { outline: 2px solid var(--fire); } .verdict.bad p { color: #ffd9d0; }
+@media (hover: hover) { .seat:hover .nm, .seat:hover .nm .ic { color: var(--go); } .head1:is(button):hover canvas, .mini:hover canvas { outline: 2px solid var(--go); } } .seat:active .nm { color: var(--go); }
+.mine, .exit { flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding-bottom: 24px; color: var(--muted); } .mine .ic:first-child { opacity: .4; } .mine.lit .ic:first-child { opacity: 1; color: var(--fire); } .mine .ic:last-child { width: 24px; height: 24px; margin-left: -4px; color: var(--ink); } .exit .ic { width: 16px; height: 16px; opacity: .7; }
+
+/* two against each other */
+.council h2 { font-size: 16px; line-height: 20px; letter-spacing: -.01em; }
+.title1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; margin: -4px 0 0; } .others { display: flex; } .mini { width: 44px; height: 44px; margin: -4px 0; display: grid; place-items: center; opacity: .75; } .mini:last-child { margin-right: -6px; }
+.two2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .matter .two2 { grid-template-rows: auto 1fr auto auto; row-gap: 0; } .side { display: grid; grid-row: span 4; grid-template-rows: subgrid; } .side .top { grid-row: 1; } .side .say { grid-row: 2; } .side .alone { grid-row: 3; } .side .pick { grid-row: 4; } .side .top { display: flex; align-items: center; gap: 8px; } .side.b .top { flex-direction: row-reverse; text-align: right; } .side.b .whose { align-items: flex-end; }
+.whose { display: flex; flex-direction: column; } .whose b { font-weight: 600; line-height: 20px; } .whose small, .person h2 small { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font: 400 15px/19px 'Geist', system-ui, sans-serif; letter-spacing: 0; } .whose small .ic, .person small .ic { width: 13px; height: 13px; }
+.head1 { flex: none; display: block; position: relative; } .say { flex: 1; margin: 5px 0 7px; font-size: 16px; line-height: 20px; text-wrap: pretty; } .does { color: var(--fire); font-style: italic; } .mute, .plain { color: var(--muted); font-style: italic; } .side.b .say, .side.b .alone { text-align: right; }
+.alone { margin: -4px 0 7px; color: var(--fire); font-size: 15px; line-height: 19px; } .alone .ic { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; } @media (max-width: 759px) { .twice .title1 { display: none; } }
+.council .pick { min-height: 56px; padding: 5px 10px; } .council .hint { line-height: 18px; } .believe .label { line-height: 20px; } .council .n { display: none; } .council .pick:not([aria-disabled]) { box-shadow: inset 3px 0 var(--go); }
+
+/* somebody wants something, or you turned to somebody */
+.single .top, .person .top { display: flex; gap: 12px; align-items: flex-start; } .single .words, .person .words { flex: 1; } .single .say { margin: 3px 0 8px; } .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; } .pair.three:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); } .pair.three:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
+.person h2 { display: flex; align-items: baseline; gap: 10px; } .fear { margin-top: 2px; font-size: 15px; line-height: 19px; } .told { display: flex; gap: 6px; margin-top: 2px; color: var(--fire); font-size: 15px; line-height: 19px; } .dim { color: var(--muted); } .person .top { position: relative; } .person h2 { padding-right: 36px; } .shut { position: absolute; right: calc(var(--side) * -1); top: -8px; color: var(--muted); }
+.record { margin-top: 8px; } .cap { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 15px; line-height: 20px; } .cap em { margin-left: auto; } .ok .cap .ic, .ok .seal { color: var(--good); } .no .cap .ic, .no .seal { color: var(--bad); }
+.record li { overflow: hidden; font-size: 15px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; } .record ul { min-height: 40px; }
+
+/* who was right */
+.verdict { display: flex; align-items: center; gap: 12px; min-height: 100px; } .verdict p { flex: 1; font-size: 16px; line-height: 21px; text-wrap: pretty; } .verdict .head1 .nm { justify-content: center; } .seal { position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; display: grid; place-items: center; background: var(--bg); } .verdict .no:not(.mineof) canvas { opacity: .6; }
+
+@media (min-width: 760px) {
+    .council .believe .n, .pair:not(.three) .n { display: grid; }     .foot:has(.council) { width: 460px; } .council .inside { padding: 14px 18px 16px; } .dock.council { border: 1px solid var(--edge); } .council h2 { font-size: 18px; line-height: 23px; } .two2 { gap: 18px; }  .row4 { gap: 12px; }
+}
+@media (max-width: 359px) { .seat { min-width: 50px; } .row4 { gap: 2px; } .exit { display: none; } }

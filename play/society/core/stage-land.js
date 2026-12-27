@@ -44,14 +44,14 @@ const S = [
 // Where the wall runs, round the village and later round the town: from the river to the river.
 const WALLS = [[[-9, -12.6], [-2.6, -14.8], [3.6, -13], [8.5, -8.6], [11.5, -3], [14.5, .5], [14.8, 5], [12.2, 9.4], [6, 12.6], [0, 15], [-8.6, 15.4]], [[-9, -14.2], [-3, -14.8], [3.5, -14.4], [9, -12.4], [12, -7.8], [14.6, -3.4], [15.4, 1], [15.4, 7], [14.6, 13], [11.8, 16.6], [5, 18.2], [-2, 17.4], [-9.4, 15.2]]], GATE = [15, 4];
 const SPOTS = { fields: [-4.5, -4.5, .6], stores: [-4, -1, 1.2], market: [-1.5, 4.5, 1], wells: [4, 0, 1.2], houses: [7, 7, 1.7], healers: [1, 8, 1.6], gate: [15, 4, 2.4], watch: [13, 2, 3.1], court: [0, 0, 1.6], temple: [2.5, -6.5, 2.6], school: [6.5, -6.5, 1.8], boats: [-7, 2.5, 1.4], economy: [-2.6, 2.6, 1.2], military: [10.6, 1.4, 2.4], people: [6, 6, 1.8], belief: [2.5, -6.5, 2.6], fire: [0, 0, 1.2] };
-// What stays for good finds its place here, the first that is free; and the law stones stand round the fire.
-const SITES = [[2.8, 1.6], [-2.9, 1.9], [2.7, -2.9], [-2.6, -3.4], [.4, 5.9], [5.3, 2.2], [.3, -9.4], [8.4, 8.4], [5.2, -5.2], [-2.4, 6.4], [1.4, 10.8], [11.6, 4.2], [8.2, 5.4], [-2.6, 14.4]];
+// What stays for good finds its place here, the first that is free (the ruins: the last); a statue somebody wished for has its own; and the law stones stand round the fire.
+const SITES = [[2.8, 1.6], [-2.9, 1.9], [2.7, -2.9], [-2.6, -3.4], [.4, 5.9], [5.3, 2.2], [.3, -9.4], [8.4, 8.4], [5.2, -5.2], [-2.4, 6.4], [1.4, 10.8], [11.6, 4.2], [-1.2, -7], [10, -6.8], [3.2, -9.2], [8.2, 5.4], [-2.6, 14.4]], HERO = [-4.6, 2.8];
 const STONES = [[0, 2.55], [-1, 2.55], [1, 2.55], [-2, 2.55], [2, 2.55], [2.75, 1.6], [-2.9, 1.7], [2.8, -2.3]];
 
 export function planOf(side, era) {
     const m = side ? (x, w = 0) => flip(HUB[0] + x) - w : x => HUB[0] + x, hub = [m(0), HUB[1]], slots = S.map(([dom, x, z, w, d, a, b, c, need, turn], id) => { const X = m(x, w), Z = HUB[1] + z, dx = hub[0] - X - w / 2, dz = hub[1] - Z - d / 2, wide = w !== d; return { id, dom, need, kinds: [a, b, c], w, d, x: X + w / 2, z: Z + d / 2, turn: turn !== undefined ? side ? 4 - turn : turn : wide ? 0 : dx > 0 && dz > 0 ? dx > dz ? 1 : 0 : dx > 0 ? 1 : dz > 0 ? 0 : hash(x, z, 5) < .5 ? 1 : 0, seed: hash(id, 7, side), v: Math.floor(hash(id, 3, side) * 3) }; });
     const spot = o => ({ x: m(o[0]), z: HUB[1] + o[1], h: o[2] || 0 }), spots = {}; for (const k in SPOTS) spots[k] = spot(SPOTS[k]); if (era === 0) { spots.school = spot([-.5, -4.5, 1]); spots.temple = spots.belief = spot([2.5, -6.5, 1.2]); }
-    return { side, era, hub, slots, spots, gate: [m(GATE[0]), HUB[1] + GATE[1]], wall: ring(WALLS[era ? 1 : 0].map(([x, z]) => [m(x), HUB[1] + z]), [m(era ? 15.4 : 14.8), HUB[1] + GATE[1]]), sites: SITES.map(spot), stones: STONES.map(spot) };
+    return { side, era, hub, slots, spots, gate: [m(GATE[0]), HUB[1] + GATE[1]], wall: ring(WALLS[era ? 1 : 0].map(([x, z]) => [m(x), HUB[1] + z]), [m(era ? 15.4 : 14.8), HUB[1] + GATE[1]]), sites: SITES.map(spot), hero: spot(HERO), stones: STONES.map(spot) };
 }
 // A soft line through the points, cut into pieces one square long, with a gate where the road goes through. what: 0 wall, 1 tower, 2 gate, -1 nothing, -2 beside the gate
 function ring(P, gate) {

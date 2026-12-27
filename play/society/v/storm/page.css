@@ -1,0 +1,40 @@
+/* The Storm: rings over the town, three crews and one call at the bottom, and the light at the edge of the picture. */
+.sv { position: absolute; inset: 0; overflow: hidden; }
+.sv-air { position: absolute; inset: 0; opacity: 0; transition: opacity .9s linear; background: radial-gradient(ellipse 72% 60% at 50% 46%, transparent 52%, rgb(96 26 4 / .62) 100%); }
+.sv-hit { position: absolute; inset: 0; box-shadow: inset 0 0 0 5px var(--bad); opacity: 0; } .sv-hit.on { animation: sv-hit .7s ease-out; } @keyframes sv-hit { from { opacity: 1; } }
+
+/* a trouble: a disc of 56 px with a ring that runs down, and a thread to its place */
+.sv-t { position: absolute; left: 0; top: 0; width: 56px; height: 56px; margin: -28px 0 0 -28px; display: grid; place-items: center; color: var(--ink); will-change: transform; }
+.sv-t::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgb(7 9 12 / .92); }
+.sv-t::after { content: ''; position: absolute; inset: -3px; }
+.sv-t svg.ring { position: absolute; inset: 0; width: 56px; height: 56px; transform: rotate(-90deg); } .ring circle { fill: none; stroke-width: 5; } .ring .bed { stroke: #2d3640; } .ring .run { stroke: var(--ink); stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--k, 1) * 100); transition: stroke-dashoffset .26s linear; } .ring .job { stroke: var(--go); stroke-width: 4; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--w, 0) * 100); transition: stroke-dashoffset .26s linear; opacity: 0; }
+.sv-t .ic { position: relative; width: 24px; height: 24px; margin-top: -8px; } .sv-t .pips { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 2px; } .pips i { width: 5px; height: 5px; background: #55606c; } [data-size='1'] .pips i:nth-child(1), [data-size='2'] .pips i:nth-child(-n+2), [data-size='3'] .pips i { background: currentColor; }
+.sv-t[data-size='2'] .run { stroke: var(--fire); } .sv-t[data-size='3'] .run { stroke: var(--bad); stroke-width: 7; }
+.sv-t.first::before { background: var(--fire); } .sv-t.first { color: var(--bg); z-index: 3; } .sv-t.first .bed { stroke: rgb(7 9 12 / .28); } .sv-t.first .run { stroke: var(--bg); } .sv-t.first .pips i { background: rgb(7 9 12 / .3); } .sv-t.first[data-size='1'] .pips i:nth-child(1), .sv-t.first[data-size='2'] .pips i:nth-child(-n+2), .sv-t.first[data-size='3'] .pips i { background: var(--bg); }
+.sv-t.late:not(.work) { animation: sv-beat .5s steps(2, jump-none) infinite alternate; } @keyframes sv-beat { to { scale: 1.12; } }
+.sv-t.work { color: var(--go); } .sv-t.work .job { opacity: 1; } .sv-t.work:not(.runs) .run { opacity: 0; } .sv-t.work.runs .run { stroke: var(--fire); stroke-width: 3; }
+.sv-t.open { outline: 2px solid var(--go); outline-offset: 4px; border-radius: 50%; }
+.sv-t .tag { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); padding: 0 6px; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 20px; white-space: nowrap; } .sv-t .tag:empty { display: none; } .sv-t .no { position: absolute; left: -4px; top: -4px; width: 20px; height: 20px; display: none; place-items: center; background: var(--bg); border: 1px solid var(--edge); color: var(--ink); font-size: 15px; line-height: 1; }
+.sv-t.in { animation: sv-in .28s cubic-bezier(.2, 1.6, .4, 1); } @keyframes sv-in { from { scale: .3; opacity: 0; } } .sv-t.out { pointer-events: none !important; opacity: 0; scale: 1.25; transition: opacity .3s, scale .3s; } .sv-t.out.bad { scale: .5; }
+.sv-stem { position: absolute; left: 0; top: 0; width: 2px; height: 1px; margin-left: -1px; transform-origin: 0 0; background: var(--ink); opacity: .75; } .sv-stem::after { content: ''; position: absolute; left: -2px; bottom: -3px; width: 6px; height: 6px; background: var(--ink); }
+
+.sv-t.first .ic { filter: grayscale(1) brightness(.3); }
+
+/* what came of it, at the place itself */
+.sv-word { position: absolute; left: 0; top: 0; width: max-content; max-width: 212px; padding: 5px 9px 6px; background: rgb(7 9 12 / .9); font-size: 15px; line-height: 19px; text-wrap: balance; border-left: 3px solid var(--good); animation: sv-word .2s ease-out; } .sv-word[data-tone='hard'] { border-color: var(--ink); } .sv-word[data-tone='bad'] { border-color: var(--bad); } @keyframes sv-word { from { opacity: 0; } } .sv-word.out { opacity: 0; transition: opacity .4s; }
+.sv-name { position: absolute; left: 0; right: 0; top: calc(var(--free-top, 80px) + 10px); text-align: center; font: 600 17px/24px var(--title); letter-spacing: -.01em; pointer-events: none; opacity: 0; transition: opacity .5s; } .sv-name.on { opacity: 1; } .sv-name span { padding: 4px 12px 5px; background: rgb(7 9 12 / .85); }
+
+/* the crews and the call */
+.sv-dock { display: flex; gap: 6px; align-items: stretch; padding: 8px 8px calc(8px + var(--safe-b)); }
+.sv-crew { position: relative; flex: 1 1 0; min-height: 56px; padding: 7px 5px 9px 7px; border: 1px solid var(--edge); overflow: hidden; line-height: 20px; } .sv-crew b { display: block; font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sv-crew span { display: block; color: var(--muted); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-crew::after { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--k, 0) * 100%); background: var(--go); transition: width .26s linear; } .sv-crew.free span { color: var(--go); } .sv-crew.busy b { color: var(--muted); } .sv-crew.hard::after { background: var(--ink); } .sv-crew.on { background: var(--go); color: var(--bg); } .sv-crew.on span { color: inherit; }
+.sv-call { flex: 1.1 1 0; min-height: 56px; padding: 7px 5px 9px 7px; border: 1px solid var(--fire); line-height: 20px; font-size: 15px; } .sv-call b { display: block; font-weight: 600; white-space: nowrap; } .sv-call span { display: block; color: var(--muted); white-space: nowrap; } .sv-call[aria-disabled] { border-color: var(--line); border-style: dashed; } .sv-call[aria-disabled] b { color: var(--muted); }
+.sv-bar { position: absolute; left: 0; top: -1px; height: 4px; width: calc(var(--k, 1) * 100%); background: var(--fire); transition: width .26s linear; } .card { position: relative; }
+@media (hover: hover) { .sv-crew:hover, .sv-call:not([aria-disabled]):hover { border-color: var(--go); } .sv-t:not(.first):hover { color: var(--go); } }
+.sv-t:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; border-radius: 50%; }
+@media (max-width: 759px) { .sv-dock:has(.sv-crew:nth-child(4)) { gap: 4px; padding-inline: 6px; } } @media (min-width: 760px) { .sv-t .no { display: grid; } .sv-dock { padding: 12px; gap: 8px; } .sv-crew, .sv-call { min-height: 60px; } }
+.still .sv-t.late { outline: 3px solid var(--fire); outline-offset: 2px; border-radius: 50%; }
+
+.sv-card .label { display: flex; align-items: center; gap: 7px; } .sv-card .label .ic { color: var(--go); } .sv-card .pick:is(:active, .taken) .ic { color: inherit; }
+@media (max-width: 759px) { .sv-card .n { display: none; } .sv-card .pick { padding: 7px 9px 8px; } .sv-card .head, .sv-card .picks { margin: 0 -6px; } .sv-card .head { padding-left: 6px; } }
+@media (min-width: 760px) { .sv-card.two .picks { grid-template-columns: 1fr; } }

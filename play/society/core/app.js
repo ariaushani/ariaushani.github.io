@@ -31,7 +31,7 @@ const app = {
     get wide() { return innerWidth >= 760; }, get still() { return settings.still ?? calm.matches; }, get runs() { return !!app.V && !app.paused && !held.size && !document.hidden && !app.s.over && !app.s.ruin && !asks()?.still; },
     set(k, v) { settings[k] = v; store.set(SET, settings); apply(); app.kit.strip.refresh(app.s || display); },
     pause(on = !app.paused) { app.paused = on; if (on) app.save(); app.kit.rested(on); app.kit.strip.refresh(app.s); }, hold(name, on = true) { on ? held.add(name) : held.delete(name); },
-    act(id) { let said; try { said = app.V.act(app.s, id); } catch (e) { return app.wrong(e); } if (typeof said === 'string' && said) app.kit.note(said, { icon: 'check', first: true }); hear(); refresh(); app.save(); return said; },
+    act(id) { if (!app.V || app.s.over || app.s.ruin) return; let said; try { said = app.V.act(app.s, id); } catch (e) { return app.wrong(e); } if (typeof said === 'string' && said) app.kit.note(said, { icon: 'check', first: true }); hear(); refresh(); app.save(); return said; },
     ask(q, more = {}) { if (!q) { if (app.kit.open && !app.kit.open.gone && app.kit.open.o.asked) app.kit.card(null); return null; } return app.kit.card({ ...q, ...more, asked: true }); },
     scene(name) { return app.stage?.scene(name); },
     css(url) { const l = make('link'); l.rel = 'stylesheet'; l.href = url; sheets.push(l); return new Promise(f => { l.onload = l.onerror = () => { f(); app.measure(); }; document.head.append(l); }); },
@@ -80,13 +80,13 @@ function refresh() {
     if (s.over) return ending(s); if (s.ruin) { if (!fell) { fell = true; app.save(); app.stage?.look(null, {}); } app.kit.ruin(s, id => { fell = false; if (!remember(app.V, s, id)) return; s.warn = warnings(s); hear(); refresh(); app.save(); }); return; }
     try { app.page?.refresh?.(s); } catch (e) { app.wrong(e); } app.measure();
 }
-let fell = false;
+let fell = false, renew = null;
 
 /* ---------- opening and closing a version ---------- */
 
 const marks = () => { const played = store.get(PLAYED) || {}; return VERSIONS.map(v => { const s = saveOf(v.id); return { ...v, saved: s && Math.min(YEARS, Math.floor(s.y) + 1), played: !!played[v.id] }; }); };
 const address = id => { try { history.replaceState(null, '', id ? `#${id}` : location.pathname + location.search); } catch { /* inside a frame that does not allow it */ } };
-function leave() { turn++; if (app.V && !app.s.over && !held.has('start')) app.save(); try { app.page?.close?.(); } catch (e) { console.error(e); } app.kit.clear(); for (const l of sheets) l.remove(); sheets = []; app.page = app.V = app.s = null; app.paused = false; held.clear(); fell = ended = false; owed = 0; broken = 0; app.kit.away(false); app.stage?.look?.(null, {}); }
+function leave() { turn++; if (app.V && !app.s.over && !held.has('start')) app.save(); try { app.page?.close?.(); } catch (e) { console.error(e); } app.kit.clear(); for (const l of sheets) l.remove(); sheets = []; app.page = app.V = app.s = null; app.paused = false; held.clear(); fell = ended = false; renew = null; owed = 0; broken = 0; app.kit.away(false); app.stage?.look?.(null, {}); }
 function home() { leave(); address(''); display ||= example(); app.kit.title(marks(), id => open(id)); present(display); document.title = 'Nine ways to steer a society'; app.measure(); }
 // The town behind the list: a good year of a city that nobody has to look after.
 function example() { const s = fresh({ id: 'title' }, 7); Object.assign(s.d, { economy: 76, military: 58, people: 74, belief: 68 }); Object.assign(s.m, { trust: 66, fairness: 62, freedom: 64, nature: 70 }); Object.assign(s, { y: 128, era: 1, pop: 900, news: [] }); return s; }
@@ -98,8 +98,12 @@ async function open(id, { s: given, now } = {}) {
     try { page = (await import(`../v/${id}/page.js`)).default; } catch (e) { console.error(e); } if (mine !== turn) return;
     const V2 = Object.create(V, { how: { value: [].concat(V.how || []).join(' ') } }), kept = given || !now && saveOf(id); app.V = V2; app.s = kept || fresh(V, 1 + Math.floor(Math.random() * 9999)); app.s.news ||= []; address(id); document.title = V.name; present(app.s); app.stage?.look?.(null, {});
     const begin = async anew => {
-        app.kit.shut(); if (anew) { app.s = fresh(V, 1 + Math.floor(Math.random() * 9999)); present(app.s); } held.delete('start'); app.sound.play('begin'); app.kit.strip.refresh(app.s); app.kit.strip.show(true);
-        try { app.page = (page || plain)(app, app.s) || {}; } catch (e) { app.wrong(e); app.page = plain(app); } hear(); refresh(); app.save();
+        app.kit.shut(); app.hold('start'); if (anew) { app.s = fresh(V, 1 + Math.floor(Math.random() * 9999)); present(app.s); } app.sound.play('begin');
+        // First the picture, then the page: a page takes hold of the stage when it opens, and the first showing of a town wipes away what was lit there before.
+        while (!app.stage || next) { await new Promise(requestAnimationFrame); if (mine !== turn) return; } held.delete('start'); app.kit.strip.refresh(app.s); app.kit.strip.show(true);
+        const dress = () => { try { app.page = (page || plain)(app, app.s) || {}; } catch (e) { app.wrong(e); app.page = plain(app); } }; dress(); hear(); refresh(); app.save();
+        // Another picture has taken the place of the first: the page is opened anew, because it still holds the old one.
+        renew = () => { const rests = app.paused; try { app.page?.close?.(); } catch (e) { console.error(e); } app.kit.clear(); for (const l of sheets) l.remove(); sheets = []; held.clear(); app.kit.away(false); app.kit.strip.show(true); dress(); app.kit.rested(rests); refresh(); };
     };
     if (now || given) return begin(false); app.hold('start'); app.kit.start(V2, { saved: kept, go: () => begin(false), again: () => begin(true), back: home }); app.measure();
 }
@@ -146,7 +150,7 @@ function mount(stage) {
     const look = stage.look.bind(stage); let seen = 0; stage.look = (...a) => { seen++; return look(...a); }; app.homeward = (sec = 3) => { const at = seen, mine = turn; setTimeout(() => { if (mine === turn && at === seen && !app.kit.open?.o.at) stage.look(null, {}); }, sec * 1000); };
     stage.still = app.still; covered = ''; app.measure(); if (app.s || display) stage.show(app.s || display);
 }
-function lesser() { console.warn('The picture of the town does not work here; a plain one instead.'); mount(createFlat(canvas, app)); }
+function lesser() { console.warn('The picture of the town does not work here; a plain one instead.'); mount(createFlat(canvas, app)); if (renew && app.page && !app.s.over) renew(); }
 async function picture() { try { const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('no WebGL2'); probe.getExtension('WEBGL_lose_context')?.loseContext(); mount(await (await import('./stage.js')).createStage(canvas)); let gone = 0; canvas.addEventListener('webglcontextlost', () => { gone = setTimeout(lesser, 4000); }); canvas.addEventListener('webglcontextrestored', () => clearTimeout(gone)); } catch (e) { console.warn(e); lesser(); } }
 
 app.kit = createKit(app); globalThis.society = app; apply(); const first = location.hash.slice(1) || document.body.dataset.open; if (first) { display = null; open(first); } else home(); before = performance.now(); requestAnimationFrame(frame);

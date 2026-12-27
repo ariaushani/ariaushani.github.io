@@ -89,8 +89,8 @@ export function createKit(app) {
         const el = make('section', `card${o.small ? ' small' : ''}${o.cls ? ` ${o.cls}` : ''}`, make('div', 'head', who, make('div', 'words', called && make('p', 'name', called), title, words, aside)), list); el.k = k; el.o = o; el.tabIndex = -1; el.setAttribute('role', 'group'); if (title) { title.id = id; el.setAttribute('aria-labelledby', id); } else el.setAttribute('aria-label', called || 'A question'); if (words) { words.id = `${id}t`; el.setAttribute('aria-describedby', words.id); }
         el.choose = answers(list, o.picks, (p, b) => { if (!o.keep) el.gone = true; o.pick ? o.pick(p, b) : app.act(p); if (!o.keep) el.close(); }, o.small ? 120 : 280); if (o.small && o.picks.length === 2) el.classList.add('two');
         el.close = () => { if (card !== el) return; const inside = el.contains(document.activeElement); card = null; hold.replaceChildren(...(dock ? [dock] : [])); foot.classList.remove('asks'); if (inside) picture.focus({ preventScroll: true }); if (o.at) app.homeward?.(); app.measure(); };
-        if (!card) el.classList.add('in'); card = el; hold.replaceChildren(el); tighten(el); foot.classList.add('asks'); foot.dataset.side = o.side || ''; app.measure();
-        if (o.at) app.stage?.look?.(o.at, {}); app.sound.play(o.small ? 'tap' : 'page'); if (o.small) tell([o.title, o.text].filter(Boolean).join('. ')); else el.focus({ preventScroll: true }); return el;
+        if (!card) el.classList.add('in'); const was = card?.o.at; card = el; hold.replaceChildren(el); tighten(el); foot.classList.add('asks'); foot.dataset.side = o.side || ''; app.measure();
+        if (o.at) app.stage?.look?.(o.at, {}); else if (was) app.homeward?.(); app.sound.play(o.small ? 'tap' : 'page'); if (o.small) tell([o.title, o.text].filter(Boolean).join('. ')); else el.focus({ preventScroll: true }); return el;
     };
     Object.defineProperty(kit, 'open', { get: () => card });
     kit.dock = el => { if (el === dock) return el; dock = el; if (el) el.classList.add('dock'); if (!card) { hold.replaceChildren(...(el ? [el] : [])); app.measure(); } return el; };

@@ -1,0 +1,50 @@
+/* Promises: stones. What is cut in stone looks like stone, everything else stays as thin and dark as in the other versions. */
+:root { --rock: #1d160e; --rim: 0 1px 0 rgb(255 246 222 / .6); --cut: sepia(.5) brightness(.34) drop-shadow(0 1px 0 rgb(255 246 222 / .6)); }
+.under { top: calc(70px + var(--safe-t)); }
+.domains { position: absolute; left: 0; right: 0; top: calc(44px + var(--safe-t)); height: 26px; padding: 0 var(--side); display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: center; background: var(--bg); }
+.dom { display: flex; align-items: center; gap: 7px; color: var(--c); } .pips { flex: 1; display: flex; gap: 3px; } .pips i { flex: 1; height: 5px; background: var(--edge); }
+.dom[data-l='1'] .pips i:nth-child(-n+1), .dom[data-l='2'] .pips i:nth-child(-n+2), .dom[data-l='3'] .pips i:nth-child(-n+3), .dom[data-l='4'] .pips i { background: var(--c); } .dom:is([data-l='0'], [data-l='1']) .ic { color: var(--bad); }
+.dom.up { animation: rise .9s; } .dom.down { animation: sink .9s; } @keyframes rise { 30% { transform: translateY(-3px); filter: brightness(1.6); } } @keyframes sink { 30% { transform: translateY(3px); filter: brightness(.6); } }
+
+/* the row */
+.dock.stonedock { padding: 6px 8px calc(8px + var(--safe-b)); } .hintline { padding: 0 8px 4px; font-size: 15px; line-height: 20px; color: var(--muted); } .stones { display: flex; justify-content: center; gap: 2px; min-height: 58px; }
+.stone { position: relative; flex: 1 1 50px; max-width: 50px; height: 58px; display: grid; place-items: center; } .stone canvas { width: 38px; height: 46px; image-rendering: pixelated; margin-bottom: 8px; } .stone > .ic { position: absolute; left: calc(50% - 8px); top: 18px; filter: var(--cut); }
+.firm { position: absolute; left: 7px; right: 7px; bottom: 5px; display: flex; gap: 2px; height: 3px; } .firm i { flex: 0 0 7px; height: 3px; background: var(--fire); } .stone.empty { opacity: .75; } .doubt .stone:not(.empty) { opacity: .5; }
+.stone.talks { box-shadow: inset 0 2px var(--fire); } .stone.talks canvas { filter: sepia(.6) saturate(2.4) brightness(1.18); } .stone.lit { animation: lit 2.2s; } @keyframes lit { 15%, 60% { background: rgb(255 179 71 / .28); } } .stone.fresh canvas { animation: rise 1.2s; } .stone:active { background: var(--raise); } @media (hover: hover) { button.stone:hover { background: var(--raise); } }
+.hearth { position: absolute; left: 0; top: 0; } .catch { position: absolute; inset: 0; pointer-events: auto; }
+
+/* Nothing of a question is ever cut off: the card grows instead. */
+.card:is(.promise, .read) { max-height: 66dvh; } .cut:has(.chosen) .text { display: none; } :is(.promise, .read) .head { flex: none; overflow: visible; }
+.label .kick { flex: none; font-weight: 400; line-height: 21px; }
+
+/* a sentence in stone */
+.slab { position: relative; display: grid; align-items: center; min-height: 40px; padding: 8px 14px 9px; } .slab canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; } .slab span { position: relative; font: 600 16px/20px var(--title); letter-spacing: -.01em; color: var(--rock); text-shadow: var(--rim); text-wrap: balance; }
+.slabs { flex: none; display: grid; gap: 4px; } .slabs.n2 .slab { min-height: 30px; padding-block: 5px 6px; } .slabs.n2 .slab span { font-size: 15px; line-height: 18px; }
+.top { display: flex; gap: 6px; flex: none; } .top .slab { flex: 1; } .shut { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.since { color: var(--fire); font-size: 15px; line-height: 19px; } .promise .who { align-self: center; }
+
+/* the answers */
+.promise .pick, .read .pick { gap: 10px; padding: 6px 10px; } .promise .n, .read .n { display: none; } .mini { flex: none; position: relative; width: 28px; height: 34px; display: grid; place-items: center; } .mini canvas { width: 28px; height: 34px; image-rendering: pixelated; } .mini .ic { position: absolute; left: 8px; top: 11px; width: 12px; height: 12px; filter: var(--cut); } .mini.keep { box-shadow: 0 3px 0 -1px var(--fire); } .mini.none i { width: 10px; height: 2px; background: var(--muted); }
+.kick, .word { display: block; font-size: 15px; line-height: 18px; color: var(--muted); } .kick.keep, .word.keep { color: var(--fire); } .kick.bend, .word.bend { color: var(--bad); } .label { display: flex; justify-content: space-between; gap: 8px; } .helps { flex: none; font-weight: 400; font-size: 15px; color: var(--muted); } .helps.h3 { color: var(--good); }
+.signs { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; } .signs .line { display: flex; gap: 8px; } .promise:not(.duo) .signs .line:only-child { flex-direction: column; align-items: flex-end; gap: 1px; } .line > span { display: flex; align-items: center; gap: 4px; color: var(--c); } .signs i { position: relative; width: 9px; height: 9px; background: linear-gradient(currentColor, currentColor) center / 9px 2px no-repeat; } .signs i.up { background: linear-gradient(currentColor, currentColor) center / 9px 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 9px no-repeat; } .signs .cost { opacity: .82; }
+.duo .picks { grid-template-columns: 1fr 1fr; } .duo .pick { display: grid; grid-template: 'mini signs' auto 'says says' 1fr / auto 1fr; gap: 6px 10px; align-content: start; padding: 8px 10px 9px; } .duo .mini { grid-area: mini; } .duo .signs { grid-area: signs; flex-direction: row; justify-self: end; align-self: center; gap: 10px; } .duo .says { grid-area: says; }
+.pick:is(:active, .taken) :is(.kick, .word, .helps, .line > span, .ask) { color: inherit; }
+.cut .pick .label { font-family: var(--title); font-size: 16px; letter-spacing: -.01em; } .ask { display: none; margin-top: 4px; font-size: 15px; line-height: 19px; } .ask b { display: block; margin-top: 6px; padding: 9px 12px; background: var(--go); color: var(--bg); text-align: center; font-weight: 600; } .chosen { border-color: var(--go); align-items: flex-start; } .chosen .ask { display: block; } .chosen .hint { display: none; } .cut .picks:has(.chosen) .pick:not(.chosen) .hint { display: none; } .cut .picks:has(.chosen) .pick:not(.chosen) { min-height: 48px; }
+.cut .chosen.taken { background: var(--bg); color: var(--ink); } .cut .chosen.taken :is(.kick, .line > span, .ask) { color: inherit; }
+
+/* one stone, read */
+.now { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 4px; font-size: 15px; line-height: 20px; color: var(--muted); } .now .effects { color: var(--ink); } .lately { margin-top: 4px; font-size: 15px; line-height: 19px; color: var(--muted); } .lately li { padding-left: 12px; position: relative; } .lately li::before { content: ''; position: absolute; left: 0; top: 8px; width: 4px; height: 4px; background: var(--fire); } .read .text { font-size: 15px; } .read .pick { min-height: 52px; } .read .hint { display: block; }
+
+/* what happens to a stone */
+.rite { position: absolute; left: 50%; top: calc(max(var(--free-top), 70px + var(--safe-t)) + 12px); width: min(330px, calc(100vw - 32px)); transform: translateX(-50%); display: grid; justify-items: center; transition: opacity .3s, transform .4s; } .rite .face { position: absolute; left: 0; top: 0; width: 100%; image-rendering: pixelated; } .rite .words { position: relative; display: block; padding: 11px 16px; font: 600 17px/22px var(--title); letter-spacing: -.01em; color: var(--rock); text-align: center; text-shadow: var(--rim); }
+.rite .words span { opacity: 0; } .rite .words .on { opacity: 1; } .rite.cut { top: calc(var(--free-top) + (100dvh - var(--free-top) - var(--free-bottom)) * .16); } .rite.cut .words { padding: 22px 20px; font-size: 22px; line-height: 28px; text-wrap: balance; } .under2 { margin-top: 8px; padding: 4px 12px; background: var(--bg); color: var(--muted); font-size: 15px; } .rite.going { opacity: 0; } .rite.cut.going { transform: translate(-50%, 90px) scale(.5); } .rite.apart { transform: translate(-50%, 14px) rotate(-2.5deg); filter: brightness(.7); }
+
+/* somebody comes back */
+.echo { position: absolute; left: 8px; right: 8px; top: calc(max(var(--free-top), 70px + var(--safe-t)) + 8px); max-width: 420px; display: flex; gap: 12px; align-items: center; padding: 8px 12px 8px 8px; background: var(--bg); box-shadow: inset 3px 0 var(--good); animation: in .25s ease-out; } .echo.bad { box-shadow: inset 3px 0 var(--fire); } .echo canvas { flex: none; width: 52px; height: 52px; image-rendering: pixelated; } .echo p { font-size: 15px; line-height: 19px; } .echo b { display: block; font-weight: 400; color: var(--muted); } .echo span { display: block; margin-top: 1px; }
+
+/* A short phone: the words come first, then the picture of who says them. */
+@media (max-width: 759px) and (max-height: 760px) { .promise .who { width: 40px; height: 40px; } .promise.card { gap: 6px; } .promise .picks { gap: 6px; } .promise .word { line-height: 17px; } }
+
+@media (min-width: 760px) {
+    .domains { left: 24px; right: auto; width: 380px; top: 64px; height: 30px; padding: 0 18px 4px; } .under { top: 98px; } .dock.stonedock { padding: 12px 6px; } .stones { gap: 1px; } .promise .n { display: none; } .echo { left: 420px; right: auto; top: 16px; width: 400px; } .rite { left: calc(50% + 200px); } .rite.cut { width: 420px; top: 18dvh; } .rite.cut .words { font-size: 26px; line-height: 32px; } .duo .pick { padding: 12px; }
+}
