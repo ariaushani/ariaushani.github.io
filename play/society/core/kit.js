@@ -51,7 +51,7 @@ export function createKit(app) {
     const swap = (b, i, name) => { if (!fresh(b, 'icon', i)) return; b.replaceChildren(icon(i)); b.setAttribute('aria-label', name); };
     // In words: marks that fill up were read as a full store by half of those who saw them.
     const HOW = ['', 'weak', 'failing', 'nearly gone'], warned = new Map(), storm = button('warn storm', '', () => { const c = app.s?.crisis; if (c) kit.note(CRISES[c.id][c.phase === 'here' ? 'here' : 'told'], { icon: CRISES[c.id].icon, tone: 'warn', now: true }); }), rest = make('span', 'warn rest'); storm.hidden = rest.hidden = true; under.append(storm, rest);
-    const warning = w => button('warn', [icon((domain(w.id) || mood(w.id)).icon), make('span', '', (domain(w.id) || mood(w.id)).name), make('em', 'how')], () => { const now = app.s?.warn.find(x => x.id === w.id); if (now) kit.note(warnText(now), { icon: (domain(w.id) || mood(w.id)).icon, tone: 'warn', now: true }); });
+    const warning = w => button('warn', [icon((domain(w.id) || mood(w.id)).icon), make('span', '', (domain(w.id) || mood(w.id)).name), make('em', 'badly')], () => { const now = app.s?.warn.find(x => x.id === w.id); if (now) kit.note(warnText(now), { icon: (domain(w.id) || mood(w.id)).icon, tone: 'warn', now: true }); });
     kit.strip = {
         el: strip, show(on) { show(strip, on); show(under, on); app.measure(); },
         refresh(s) {
