@@ -1,0 +1,57 @@
+// Where the other people of the first two ages live: ground across the river that none of ours needs, or, where there is no river, further along the coast. It is chosen once, when their smoke is first seen, and kept in the game: s.rival.at = [x, z], their fire.
+//
+//   s.rival also keeps    peak: the most they ever were      done: { age: how far their great work of that age has come }      cold: since when there is no smoke, 0 while there is
+//   beside(s)             all of that, once a second      settle(s)   chooses the place, if somebody is there and has none yet      theirs(s, T, x, z, w, d) → why no building of ours can stand there, or null
+//   camp(T, at) → { fire, landing, across, work, stones, huts, fields, tents, bank }   what stands where, always the same: { x, z, w, d } each, the first that is built first
+import { BUILDS } from '../data/index.js';
+import { clamp, everySecond } from './core.js';
+import { KIND, MID, N, land } from './land.js';
+import { hash } from './rng.js';
+
+const WIDE = 8.6, HOUSES = 12, wet = k => k === KIND.water || k === KIND.deep, touches = (x0, z0, w, d, x, z, r) => { const u = Math.max(x0 - x, 0, x - x0 - w), v = Math.max(z0 - z, 0, z - z0 - d); return u * u + v * v < r * r; };
+const water = (L, x, z) => x < 0 || z < 0 || x >= N || z >= N || wet(L.kind[Math.floor(z) * N + Math.floor(x)]);
+export const theirs = (s, T, x, z, w, d) => !(s.age < 3 && T.id === 0 && s.rival?.at && touches(x, z, w, d, s.rival.at[0], s.rival.at[1], WIDE)) ? null : s.rival.cold || !who(s) ? 'Their empty houses stand there.' : `The ${who(s).name} live there.`;
+const who = s => s.peoples.find(p => p.id === s.rival.id);
+
+const made = new Map();
+export function camp(T, at) { // whatever of ours was there before them stays, and they build round it; nothing new comes inside their circle, so all this never changes
+    const L = land(T), old = T.places.filter(p => !BUILDS[p.kind].ring && touches(p.x, p.z, ...BUILDS[p.kind].size, at[0], at[1], WIDE)), key = `${T.seed}|${T.site?.climate}${T.site?.land}${T.site?.river}${T.site?.coast}|${at}|${old.map(p => p.id)}`; if (made.has(key)) return made.get(key);
+    // What the ground is like at every half step round the fire: 0 not to be built on, else how steep, from 1 to 12.
+    const [cx, cz] = at, put = [], HALF = 18, ROW = HALF * 2 + 1, soil = new Uint8Array(ROW * ROW); for (let j = -HALF; j <= HALF; j++) for (let i = -HALF; i <= HALF; i++) { const u = cx + i / 2, v = cz + j / 2; if (u < 1 || v < 1 || u >= N - 1 || v >= N - 1) continue; const a = Math.floor(u), b = Math.floor(v); if (wet(L.kind[b * N + a]) || L.mean(a, b) < 0 || old.some(p => touches(p.x, p.z, ...BUILDS[p.kind].size, u, v, .4))) continue; soil[(j + HALF) * ROW + i + HALF] = Math.min(12, 1 + Math.floor(L.steep(a, b) * 10)); }
+    const firm = (i, j, w, d, steep) => { for (let v = j - d; v <= j + d; v++) for (let u = i - w; u <= i + w; u++) { const k = Math.abs(u) > HALF || Math.abs(v) > HALF ? 0 : soil[(v + HALF) * ROW + u + HALF]; if (!k || k > steep) return false; } return true; };
+    // The nearest water, rather on our side: there they land, and there they stand and look over.
+    let landing = null, least = 1e9; for (let i = 0; i < 64; i++) { const a = i / 64 * 6.2832, u = Math.cos(a), v = Math.sin(a), home = (u * (MID - cx) + v * (MID - cz)) / Math.hypot(MID - cx, MID - cz); for (let r = 1.5; r < 9; r += .25) if (water(L, cx + u * r, cz + v * r)) { if (r - home * 2.5 < least && cx + u * r > 1 && cz + v * r > 1 && cx + u * r < N - 1 && cz + v * r < N - 1) { least = r - home * 2.5; landing = { x: cx + u * r, z: cz + v * r, u, v, r }; } break; } }
+    const away = landing ? [landing.u, landing.v] : [(MID - cx) / Math.hypot(MID - cx, MID - cz), (MID - cz) / Math.hypot(MID - cx, MID - cz)], gap = (x, z, w, d, more) => put.every(q => Math.abs(q.x - x) > (q.w + w) / 2 + more || Math.abs(q.z - z) > (q.d + d) / 2 + more);
+    // A straight way from the door to the fire stays free for the first five and the great work.
+    const near = (q, x, z) => { const u = x - cx, v = z - cz, m = u * u + v * v, k = Math.max(0, Math.min(1, ((q.x - cx) * u + (q.z - cz) * v) / m)); return Math.hypot(q.x - cx - u * k, q.z - cz - v * k) < Math.min(q.w, q.d) / 2 + .35; }, free = (x, z, w, d) => put.every(q => q.flat || !near(q, x, z) && !near({ x, z, w, d }, q.x, q.z));
+    const find = (w, d, from, more, cost, steep, flat, any) => { let best = null, low = 1e9; for (let j = -15; j <= 15; j++) for (let i = -15; i <= 15; i++) { const x = cx + i / 2, z = cz + j / 2, u = i / 2, v = j / 2, r = Math.hypot(u, v); if (r < from || Math.hypot(Math.abs(u) + w / 2, Math.abs(v) + d / 2) > WIDE || Math.hypot(Math.max(0, Math.abs(u) - w / 2), Math.max(0, Math.abs(v) - d / 2)) < 1.9) continue; const c = r + hash(i, j, T.seed + 17) * .9 + cost(u, v, r); if (c >= low || !gap(x, z, w, d, more) || !flat && !any && !free(x, z, w, d) || !firm(i, j, w, d, steep || 7)) continue; low = c; best = { x, z, w, d, flat }; } if (best) put.push(best); return best; };
+    const front = (u, v, r) => Math.max(0, (u * away[0] + v * away[1]) / r - .45) * 14, out = { fire: { x: cx, z: cz }, landing, away, work: null, stones: null, huts: [], fields: [], tents: [], bank: [], across: null };
+    // The great work stands behind the houses as we see them, so that it hides nobody.
+    out.work = find(4, 4, 4.6, .3, (u, v, r) => front(u, v, r) + (u + v) * .5, 9); { const side = away[0] * away[0] > away[1] * away[1], row = (u, v, r) => Math.abs((u * away[0] + v * away[1]) / r - .35) * 6; out.stones = find(side ? 1 : 6, side ? 6 : 1, 2.9, .2, row, 8, 1) || find(side ? 6 : 1, side ? 1 : 6, 2.9, .2, row, 8, 1); } const hut = (steep = 7, more = .45) => { const q = find(2, 2, 2.9, more, front, steep, 0, out.huts.length > 4); if (q) out.huts.push(q); return q; };
+    for (let i = 0; i < 5; i++) hut(); for (let i = 0; i < 2; i++) { const q = find(3, 3, 4.2, .2, (u, v, r) => front(u, v, r) * .2 - r * .5, 6, 1); if (q) out.fields.push(q); } for (let i = 0; i < 3; i++) { const q = find(2, 2, 3, .1, (u, v, r) => -(u * away[0] + v * away[1]) * .8, 7, 1); if (q) out.tents.push(q); } for (let i = 5; i < HOUSES; i++) if (!hut()) break; while (out.huts.length < 9 && hut(10, .15)) ;
+    // Along the water, where they stand and look, and the shortest way over it to our side.
+    if (landing) { for (let i = -4; i <= 4; i++) { const u = -landing.v * i * .85, v = landing.u * i * .85; for (let r = landing.r + 3; r > 1.5; r -= .2) { const x = cx + away[0] * r + u, z = cz + away[1] * r + v; if (water(L, x, z) || water(L, x + away[0] * .5, z + away[1] * .5) || L.mean(Math.floor(x), Math.floor(z)) < -.1) continue; if (Math.abs(r - landing.r) < 2.6 && !put.some(q => Math.abs(q.x - x) < q.w / 2 + .2 && Math.abs(q.z - z) < q.d / 2 + .2)) out.bank.push([x, z, Math.abs(i)]); break; } } out.bank.sort((a, b) => a[2] - b[2]);
+        for (let i = 0; i < 40; i++) { const a = Math.atan2(MID - landing.z, MID - landing.x) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .05, u = Math.cos(a), v = Math.sin(a); let r = .8; while (r < 14 && water(L, landing.x + u * r, landing.z + v * r)) r += .25; const x = landing.x + u * r, z = landing.z + v * r; if (r > 2 && r < 14 && (!out.across || r < out.across.r - .3) && !T.places.some(p => p.built >= 1 && !p.hidden && !BUILDS[p.kind].ring && touches(p.x, p.z, ...BUILDS[p.kind].size, x + u, z + v, .8))) out.across = { x, z, u, v, r }; } }
+    made.set(key, out); if (made.size > 6) made.delete(made.keys().next().value); return out;
+}
+
+// Good ground: dry and level, close to the water, over the river from our fire, and nothing of ours on it. What is nearer to the middle of the picture comes first.
+export function settle(s) {
+    const r = s.rival, T = s.towns[0], p = r && s.peoples.find(p => p.id === r.id); if (!r || r.at || !(s.age < 3) || !p || !p.met && !s.story.seen.r_smoke || T.body !== 'earth') return; const L = land(T), list = [], over = (x, z) => { for (let k = 0; k < 1; k += .02) if (wet(L.kind[Math.floor(MID + (z - MID) * k) * N + Math.floor(MID + (x - MID) * k)])) return true; return false; };
+    // How far every cell is from the water, and how much level ground lies round it (sums over all that is above and to the left of a cell).
+    const bank = new Float32Array(N * N).fill(99), sum = new Int16Array((N + 1) * (N + 1)), M = N + 1; for (let q = 0; q < N * N; q++) if (wet(L.kind[q])) bank[q] = 0; for (let z = 1; z < N; z++) for (let x = 1; x < N - 1; x++) { const q = z * N + x; bank[q] = Math.min(bank[q], bank[q - 1] + 1, bank[q - N] + 1, bank[q - N - 1] + 1.4, bank[q - N + 1] + 1.4); } for (let z = N - 2; z >= 0; z--) for (let x = N - 2; x > 0; x--) { const q = z * N + x; bank[q] = Math.min(bank[q], bank[q + 1] + 1, bank[q + N] + 1, bank[q + N + 1] + 1.4, bank[q + N - 1] + 1.4); }
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) sum[(z + 1) * M + x + 1] = sum[z * M + x + 1] + sum[(z + 1) * M + x] - sum[z * M + x] + (bank[z * N + x] > 0 && x && z && x < N - 1 && z < N - 1 && L.steep(x, z) < .6 ? 1 : 0);
+    for (let z = 6; z < N - 6; z++) for (let x = 6; x < N - 6; x++) {
+        const far = Math.hypot(x - MID, z - MID), q = z * N + x, near = bank[q]; if (far < 15 || far > 29 || near < 3.6 || L.mean(x, z) < .02 || L.steep(x, z) > .5) continue; const x0 = Math.max(0, x - 6), z0 = Math.max(0, z - 6), x1 = Math.min(N, x + 7), z1 = Math.min(N, z + 7), good = (sum[z1 * M + x1] - sum[z0 * M + x1] - sum[z1 * M + x0] + sum[z0 * M + x0]) / 169;
+        const mine = T.places.reduce((n, p) => n + (!BUILDS[p.kind].ring && touches(p.x, p.z, ...BUILDS[p.kind].size, x, z, WIDE) ? 1 : 0), 0), right = Math.abs(x - z) * .7071, down = Math.abs(x + z - MID * 2) * .3536; list.push([mine * 40 + (near > 8 ? 30 : Math.abs(near - 4.8) * 3) + (1 - good) * 30 + right * .5 + down * .6 + Math.max(0, 18 - far) * 2 + Math.max(0, far - 23) * 3, x, z]);
+    }
+    list.sort((a, b) => a[0] - b[0]); let best = null, least = 1e9; const some = []; for (const q of list) { if (some.length > 5) break; if (!some.some(o => Math.abs(o[1] - q[1]) + Math.abs(o[2] - q[2]) < 3) && (!L.river || over(q[1], q[2]))) some.push(q); } for (const [c, x, z] of some) { const o = camp(T, [x, z]), v = c + (HOUSES - o.huts.length) * 5 + (o.stones ? 0 : 12) + (o.work ? 0 : 25) + (2 - o.fields.length) * 10 + (o.landing ? 0 : 30) + (o.across ? 0 : L.river ? 18 : 3) + (o.bank.length < 5 ? 8 : 0); if (v < least) { least = v; best = [x, z]; } } if (best) r.at = best;
+}
+
+// Once a second, and when a game is opened: how many they were at most, how far their great work is, and whether there is still smoke. What was said to them at the end stays in their memory, so older games know it too.
+const LIT = ['You let us help you', 'You sent our carts back', 'You lit our fire again'];
+export function beside(s) {
+    const r = s.rival; if (!r || !(s.age < 3)) return; if (!r.at) settle(s); r.peak = Math.max(r.peak || 0, r.people); if (r.race) (r.done ||= {})[s.age] = Math.round(clamp((s.t - r.race.from) / r.race.need, 0, .97) * 50) / 50;
+    if (s.story.seen.r2_end === undefined) return; const p = who(s); if (s.story.event?.id === 'r2_end') r.cold = r.people - s.towns[0].people > 5 ? 0 : r.cold || s.t; else if (r.cold === undefined || r.cold && !r.over) { const m = p?.memory?.find(m => LIT.includes(m.why)); r.over = 1; r.cold = !m ? r.cold || s.t : m.why === LIT[2] ? -s.t : 0; } if (r.cold < 0 && s.t + r.cold > 100) r.cold = 0;
+}
+everySecond(49, beside);

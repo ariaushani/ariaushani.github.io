@@ -1,4 +1,5 @@
 // The hand on the picture: finger, mouse, wheel and keys. A tap opens what is under it, a drag moves the picture, and while something is being placed the ghost follows.
+import { keepSays } from '../sim/keeps.js';
 export function attachInput(app) {
     const scene = document.getElementById('scene'), canvas = app.canvas, on = new Map(); let moved = 0, start = null, gap = 0, ghost = null, byKey = false, speed = [0, 0], glide = 0, tapAt = 0;
     const local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, live = () => app.playing && !document.querySelector('dialog[open]'), placer = () => app.shell.placer, cellAt = (x, y) => app.view?.pick?.(x, y)?.cell;
@@ -19,8 +20,8 @@ export function attachInput(app) {
     // A finger's tap is followed by a click on whatever lies there by then. A page that has just opened or closed must not take it for its own.
     let tapped = -1e9; addEventListener('click', e => { if (performance.now() - tapped < 400 && e.isTrusted && !scene.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } tapped = -1e9; }, true);
     function tap({ x, y, place }) {
-        tapped = performance.now(); const v = app.view, hit = place ? { place: +place } : v?.pick?.(x, y); if (placer()?.on) { if (hit?.cell) placer().centre(hit.cell); return; } if (!hit || Object.keys(hit).every(k => k === 'cell')) { if (app.shell.panel) app.close(); return; }
-        if (app.shell.tapped(hit)) return; app.shell.close(); app.go(hit.place !== undefined ? { place: hit.place } : hit);
+        tapped = performance.now(); const v = app.view, hit = place ? { place: +place } : v?.pick?.(x, y); if (placer()?.on) { if (hit?.cell) placer().centre(hit.cell); return; } if (hit?.rival) return app.shell.across.tap(); if (!hit || Object.keys(hit).every(k => k === 'cell')) { if (app.shell.panel) app.close(); return; }
+        if (hit.keep) { app.tell(keepSays(app.s, hit.keep), { icon: 'tree', long: true }); return; } if (app.shell.tapped(hit)) return; app.shell.close(); app.go(hit.place !== undefined ? { place: hit.place } : hit);
     }
     scene.addEventListener('wheel', e => { if (!live()) return; e.preventDefault(); const [x, y] = local(e); app.view?.zoom?.(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * .0028), x, y); }, { passive: false });
     addEventListener('pointerdown', () => { byKey = false; }, true);

@@ -9,6 +9,8 @@
 // loadMap() → { w, h, land }: which land every dot of the globe belongs to: 0 nothing (lakes), n = LANDS[n - 1], 1000 + n = SEAS[n]. Row 0 is the north edge, column 0 is 180° west. landAt(map, lat, lon) → id or null.
 import { LANDS, SEAS, STARTS, STREAMS } from './earth/lands.js';
 export { LANDS, SEAS, STARTS, STREAMS };
+// Some plants know which side of the ocean they are on.
+export const inAmericas = id => { const l = LAND[id]; return !!l && l.lon > -170 && l.lon < -34; };
 export const LAND = Object.fromEntries(LANDS.map(l => [l.id, l])), SEA = Object.fromEntries(SEAS.map(s => [s.id, s]));
 
 // What one unit of a good is worth against the others: about how much work is in it. The finds, the lands and all trade count with these.

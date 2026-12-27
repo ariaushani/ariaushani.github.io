@@ -4,11 +4,11 @@
 //   battle: the record of sim/war.js: { id, kind, name, land, ground, season, night, walls, home, seconds, win, sides: [{ name, colour, age, tactic, units: [{ kind, n, left }] }, …], beats: [{ at, side, role, does, text }] }
 //   done(result) is called once, when it is over or skipped: result = { win, skipped }
 import * as THREE from '../lib/three.js';
-import { LAND } from '../data/earth.js';
+import { LAND, inAmericas } from '../data/earth.js';
 import { TACTICS, UNITS, troops } from '../data/units.js';
 import { kit } from './kit.js';
 import { Lot, has, model } from './stock.js';
-import { TREES, UNDER } from './models/nature.js';
+import { treesOf, underOf } from './models/nature.js';
 import { createKeep } from './globe-keep.js';
 import { lookOf, troop } from './globe-troops.js';
 import { clamp, mix, smooth, still } from './maths.js';
@@ -67,9 +67,9 @@ export function createBattleView(px) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('edge', new THREE.BufferAttribute(new Float32Array(edge), 1)); g.setIndex(idx); land.geometry.dispose(); land.geometry = g;
         const c = GRASS[kind === 'desert' ? 'desert' : kind === 'tundra' ? 'tundra' : kind === 'steppe' ? 'steppe' : climate] || GRASS.mild; own.uA.value.set(c[0], c[1], c[2]); own.uB.value.set(c[3], c[4], c[5]); own.uKind.value.set(kind === 'desert' || climate === 'desert' ? 1 : 0, kind === 'mountains' ? 1 : kind === 'hills' ? .6 : .15, 0, sea ? 1 : 0);
         // Trees at the back and at the ends, small things everywhere.
-        const set = TREES[climate] || TREES.mild, trees = kind === 'forest' || kind === 'jungle' ? 26 : kind === 'mountains' || kind === 'tundra' ? 12 : kind === 'plains' || kind === 'hills' ? 13 : 7, pick = kind === 'mountains' || kind === 'tundra' || climate === 'cold' ? [2, 2, 1] : kind === 'desert' ? [3, 4, 2] : [1, 1, 1, 4], season = B.season ?? 1; props = [];
+        const west = inAmericas(B.land), set = treesOf(climate, west), trees = kind === 'forest' || kind === 'jungle' ? 26 : kind === 'mountains' || kind === 'tundra' ? 12 : kind === 'plains' || kind === 'hills' ? 13 : 7, pick = kind === 'mountains' || kind === 'tundra' || climate === 'cold' ? [2, 2, 1] : kind === 'desert' ? [3, 4, 2] : [1, 1, 1, 4], season = B.season ?? 1; props = [];
         const there = (x, z) => rim(x / HX, z / HZ) < .93 && !(sea && z < -4.8); for (let n = 0, tries = 0; n < trees && tries < 200; tries++) { const back = roll() < .74, x = (roll() * 2 - 1) * 11, z = back ? -5.6 - roll() * 2 : 6.6 + roll() * 1.2; if (!there(x, z) || props.some(p => p.big && hypot(p.x - x, p.z - z) < .95)) continue; const names = set[pick[floor(roll() * pick.length)]] || set[1], name = names[floor(roll() * names.length)], big = has(name); if (!big) continue; props.push({ big: true, x, z, turn: roll() * 6.3, size: back ? .85 + roll() * .35 : .55 + roll() * .2, key: name, args: { v: floor(roll() * 2), season } }); n++; }
-        const under = UNDER[climate] || UNDER.mild; for (let n = 0; n < 30; n++) { const x = (roll() * 2 - 1) * 11, z = (roll() * 2 - 1) * 7.4; if (!there(x, z) || abs(x) < 6 && abs(z) < 4.2) continue; const name = under[floor(roll() * under.length)]; if (has(name)) props.push({ x, z, turn: roll() * 6.3, size: .7 + roll() * .4, key: name, args: { v: floor(roll() * 2), season } }); }
+        const under = underOf(climate, west); for (let n = 0; n < 30; n++) { const x = (roll() * 2 - 1) * 11, z = (roll() * 2 - 1) * 7.4; if (!there(x, z) || abs(x) < 6 && abs(z) < 4.2) continue; const name = under[floor(roll() * under.length)]; if (has(name)) props.push({ x, z, turn: roll() * 6.3, size: .7 + roll() * .4, key: name, args: { v: floor(roll() * 2), season } }); }
     }
 
     /* ---------- who is there ---------- */

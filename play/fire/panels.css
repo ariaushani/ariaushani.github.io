@@ -115,8 +115,8 @@
 .tr-gives b { font-weight: 500; display: block; }
 .tr-gives small { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
 .tr-gives .dot { flex: none; width: 6px; height: 6px; margin: 7px 4px 0; background: var(--muted); }
-.tr-gives .good .dot { background: var(--good); }
-.tr-gives .bad .dot { background: var(--bad); }
+.tr-gives :is(.good, .bad) .dot { width: 11px; height: 11px; margin: 5px 2px 0; } .tr-gives .good .dot { background: var(--good); clip-path: polygon(0 52%, 16% 36%, 38% 58%, 84% 10%, 100% 26%, 38% 90%); }
+.tr-gives .bad .dot { background: var(--bad); clip-path: polygon(0 18%, 100% 18%, 50% 92%); }
 .tr-today { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 15px; font-weight: 500; }
 .tr-today .good, .tr-less .good { color: var(--good); }
 .tr-today .bad { color: var(--bad); }

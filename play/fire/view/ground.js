@@ -12,7 +12,7 @@ import { KIND, N } from '../sim/land.js';
 export const OUT = 36, WATER = -.2;                       // how far the land goes on beyond the map; the height of the water
 const S = N + OUT * 2, FINE = N * 2, W = 288, PER = W / N; // cells drawn; half cells of the map; dots of the wear, and how many to a cell
 const GROUND = /* glsl */`
-in vec3 vAt, vN; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; uniform sampler2D uMap, uWorn, uCells; uniform vec4 uKind, uMark, uGrid; uniform vec3 uGrassA, uGrassB; uniform float uBloom;
+in vec3 vAt, vN; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; uniform sampler2D uMap, uWorn, uCells; uniform vec4 uKind, uMark, uGrid, uRing; uniform vec3 uGrassA, uGrassB; uniform float uBloom;
 float crack(vec2 q, float k) { vec2 u = q * k; float a = noise(u), x = noise(u + vec2(.05, 0.)) - a, y = noise(u + vec2(0., .05)) - a; return abs(a - .5) / max(length(vec2(x, y)) * 20., .16) / k; } // how far it is to the next of a few long winding lines
 vec2 pit(vec2 q, float s, float many) { // a crater in some squares of s: how the ground leans there, for the light alone; one random number a square is enough
     vec2 i = floor(q / s); float h = hash(i + s); if (h > many) return vec2(0.); h /= many; float k = fract(h * 13.7), r = .10 + .30 * k * k; vec2 d = fract(q / s) - .5 - (vec2(fract(h * 57.3), fract(h * 91.9)) - .5) * (.94 - 2.3 * r); float l = length(d) / r;
@@ -51,15 +51,16 @@ void main() {
         float t = texelFetch(uCells, ivec2(floor(p.xz)), 0).r * 255., near = 1. - smoothstep(uGrid.z * .55, uGrid.z, distance(floor(p.xz) + .5, uGrid.xy)); vec2 f = fract(p.xz), e = min(f, 1. - f); float corner = step(min(e.x, e.y), .07) * step(max(e.x, e.y), .26);
         if (near > .02) { if (t > 1.5) o = mix(o, vec3(.72, .13, .09), near * (fract((g16.x + g16.y) / 6.) < .34 ? .62 : .16)); else if (t > .5) o = mix(o, vec3(.60, .98, .14), near * max(corner * .95, uGrid.z > 99. ? .42 : .20)); }
     }
+    if (uRing.z > 0.) { vec2 d = p.xz - uRing.xy; float r = length(d), run = atan(d.y, d.x) * uRing.z; if (r < uRing.z) o = mix(o, vec3(.96, .70, .34), .13); if (abs(r - uRing.z) < .075 || abs(r - uRing.z) < .19 && fract(run * .8) < .22) o = vec3(1.0, .74, .34); } // how far a building reaches
     if (uMark.z > uMark.x) { vec2 h = (uMark.zw - uMark.xy) * .5, d = abs(p.xz - uMark.xy - h) - h; float s = max(d.x, d.y), run = d.x > d.y ? p.z : p.x; if (s > .10 && s < .235) { bool near = min(abs(d.x), abs(d.y)) < .24 + .55 && d.x > -.55 && d.y > -.55; if (near || fract(run * 1.25 + uTime * uKind.w) < .5) o = vec3(.60, 1.02, .10); } else if (s <= .10) o = mix(o, vec3(.60, 1.02, .10), .10); }
     oColor = vec4(o, 0.); oEdge = vec4(n * .5 + .5, .0);
 }`;
 const WAVES = /* glsl */`
-in vec3 vAt; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; uniform sampler2D uDeep; uniform vec4 uKind;
+in vec3 vAt; layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; uniform sampler2D uDeep; uniform vec4 uKind; uniform float uLow, uCalm;
 void main() {
-    vec3 p = vAt; float t = floor(uTime * 6.) / 6.; vec2 q = floor(p.xz * 14.) / 14.; float w = noise(vec2(q.x * 1.5 + q.y * .3, q.y * 4.2 - t * .5)) + .5 * noise(vec2(q.x * 3., q.y * 9. + t * .9)), d = ${WATER.toFixed(2)} - (texture(uDeep, (q + ${OUT}.) / ${S}.).r * 1.2 - 1.), wob = noise(q * 1.7 + vec2(t * .22, -t * .16));
+    vec3 p = vAt; float t = floor(uTime * 6.) / 6.; vec2 q = floor(p.xz * 14.) / 14.; float w = noise(vec2(q.x * 1.5 + q.y * .3, q.y * 4.2 - t * .5)) + .5 * noise(vec2(q.x * 3., q.y * 9. + t * .9)) - uCalm * .5, d = ${WATER.toFixed(2)} - uLow - (texture(uDeep, (q + ${OUT}.) / ${S}.).r * 1.2 - 1.), wob = noise(q * 1.7 + vec2(t * .22, -t * .16));
     vec3 c = mix(vec3(.07, .20, .29), vec3(.12, .31, .40), step(.72, w)); c = mix(c, vec3(.19, .40, .43), step(d, .26 + (w - .7) * .16) * .55); c = mix(c, vec3(.45, .66, .74), step(1.12, w)); c = mix(c, vec3(.9), step(1.30, w));
-    float beat = .15 + .07 * sin(t * .8 + wob * 9.); if (d < .035 + wob * .06) c = vec3(.74, .84, .86); else if (abs(d - beat) < .014 && noise(q * 3.1) > .42) c = vec3(.55, .72, .77);
+    float beat = .15 + .07 * sin(t * .8 + wob * 9.); if (d < (.035 + wob * .06) * (1. - uLow * 1.7)) c = vec3(.74, .84, .86); else if (abs(d - beat) < .014 && noise(q * 3.1) > .42) c = vec3(.55, .72, .77);
     if (uKind.z > 0. && uSnow > .3) { float ice = d - (uSnow - .3) * uKind.z * (.30 + .5 * noise(q * .7)); if (ice < 0.) { c = mix(vec3(.58, .71, .82), vec3(.70, .82, .92), step(.55, noise(q * 2.3))); if (abs(noise(q * 1.4 + 5.) - .5) < .02 || ice > -.02) c = vec3(.88, .94, 1.); } }
     oColor = vec4(lit(c, p, vec3(0, 1, 0), 0., .6), 0.); oEdge = vec4(.5, 1., .5, 0.);
 }`;
@@ -67,14 +68,14 @@ const data = (w, h, format, soft) => { const t = new THREE.DataTexture(new Uint8
 
 export function createGround(px) {
     const wide = new Float32Array((S + 1) ** 2), smooth = new Float32Array((FINE + 1) ** 2), fine = new Float32Array((FINE + 1) ** 2), aim = new Float32Array(W * W), floor = new Float32Array(W * W), aim2 = new Float32Array(W * W), floor2 = new Float32Array(W * W), now = new Float32Array(W * W), under = new Float32Array(W * W);
-    const map = data(S, S, THREE.RGBAFormat, true), worn = data(W, W, THREE.RGFormat, true), cells = data(N, N, THREE.RedFormat, false), deep = data(S * 2 + 1, S * 2 + 1, THREE.RedFormat, true); let L = null, moving = false, slow = 0;
-    const own = { uMap: { value: map }, uWorn: { value: worn }, uCells: { value: cells }, uDeep: { value: deep }, uKind: { value: new THREE.Vector4(0, 0, 0, .6) }, uMark: { value: new THREE.Vector4(0, 0, -1, -1) }, uGrid: { value: new THREE.Vector4(0, 0, 0, 0) }, uGrassA: { value: new THREE.Vector3() }, uGrassB: { value: new THREE.Vector3() }, uBloom: { value: 0 } };
+    const map = data(S, S, THREE.RGBAFormat, true), worn = data(W, W, THREE.RGFormat, true), cells = data(N, N, THREE.RedFormat, false), deep = data(S * 2 + 1, S * 2 + 1, THREE.RedFormat, true); let L = null, moving = false, slow = 0, frost = 0;
+    const own = { uMap: { value: map }, uWorn: { value: worn }, uCells: { value: cells }, uDeep: { value: deep }, uKind: { value: new THREE.Vector4(0, 0, 0, .6) }, uMark: { value: new THREE.Vector4(0, 0, -1, -1) }, uRing: { value: new THREE.Vector4(0, 0, 0, 0) }, uGrid: { value: new THREE.Vector4(0, 0, 0, 0) }, uGrassA: { value: new THREE.Vector3() }, uGrassB: { value: new THREE.Vector3() }, uBloom: { value: 0 }, uLow: { value: 0 }, uCalm: { value: 0 } };
     // The map itself in half cells, everything beyond in whole ones.
     const a1 = FINE + 1, inner = a1 * a1, a2 = S + 1, at = new Float32Array((inner + a2 * a2) * 3), no = new Int8Array((inner + a2 * a2) * 4), idx = []; for (let j = 0; j < FINE; j++) for (let i = 0; i < FINE; i++) { const a = j * a1 + i, b = a + 1, c = a + a1, d = c + 1; if (i + j & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b); }
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { if (i >= OUT && i < OUT + N && j >= OUT && j < OUT + N) continue; const a = inner + j * a2 + i, b = a + 1, c = a + a2, d = c + 1; idx.push(a, c, b, b, c, d); }
     const shape = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(at, 3), nor = new THREE.BufferAttribute(no, 4, true); shape.setAttribute('position', pos); shape.setAttribute('normal', nor); shape.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
     const mesh = new THREE.Mesh(shape, px.common('in vec3 position; in vec4 normal; uniform mat4 uView; out vec3 vAt, vN; void main() { vAt = position; vN = normal.xyz; gl_Position = uView * vec4(position, 1.); }', GROUND, own)), sea = new THREE.PlaneGeometry(S, S); sea.rotateX(-Math.PI / 2); sea.translate(N / 2, WATER, N / 2);
-    const water = new THREE.Mesh(sea, px.common('in vec3 position; uniform mat4 uView; out vec3 vAt; void main() { vAt = position; gl_Position = uView * vec4(position, 1.); }', WAVES, own)); const mist = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2).translate(N / 2, -3, N / 2), px.common('in vec3 position; uniform mat4 uView; void main() { gl_Position = uView * vec4(position, 1.); }', 'layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; void main() { oColor = vec4(uFog, 0.); oEdge = vec4(.5, 1., .5, 0.); }')); mesh.add(mist); // the last of the land sinks into this
+    const water = new THREE.Mesh(sea, px.common('in vec3 position; uniform mat4 uView; uniform float uLow; out vec3 vAt; void main() { vAt = position - vec3(0., uLow, 0.); gl_Position = uView * vec4(vAt, 1.); }', WAVES, own)); const mist = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2).translate(N / 2, -3, N / 2), px.common('in vec3 position; uniform mat4 uView; void main() { gl_Position = uView * vec4(position, 1.); }', 'layout(location = 0) out vec4 oColor; layout(location = 1) out vec4 oEdge; void main() { oColor = vec4(uFog, 0.); oEdge = vec4(.5, 1., .5, 0.); }')); mesh.add(mist); // the last of the land sinks into this
     for (const o of [mesh, water, mist]) { o.frustumCulled = false; o.matrixAutoUpdate = false; }
 
     // Beyond the edge the map is seen as in a mirror; only the line of the coast goes on the way it was going.
@@ -84,7 +85,7 @@ export function createGround(px) {
     const high = (i, j) => { const y = L.y[back(j) * (N + 1) + back(i)]; if (!L.coast || i >= 0 && j >= 0 && i <= N && j <= N) return y; const k = Math.max(0, Math.min(1, (inland(i, j) + 3.2) / 4.6)); return Math.max(y, back(j) < 26 ? .12 : -9) * k - (1 - k) * 1.5; };
     const kindAt = (i, j) => { const k = L.kind[cell(j) * N + cell(i)]; if (!L.coast || i >= 0 && j >= 0 && i < N && j < N) return k; const d = inland(i, j); return d < 0 ? KIND.deep : d < 1.6 ? KIND.shore : k === KIND.deep || k === KIND.water && back(j) < 26 ? KIND.grass : k; };
     function set(land, T) {
-        L = land; if (L.coast) shoreline(); const v = map.image.data, k = own.uKind.value; k.x = { earth: 0, mars: 1, belt: 3, europa: 4 }[T.body] ?? 2; k.z = T.site?.climate === 'cold' ? 1 : T.site?.climate === 'mild' ? .35 : 0; water.visible = T.body === 'earth' && (L.river || L.coast);
+        L = land; if (L.coast) shoreline(); const v = map.image.data, k = own.uKind.value; k.x = { earth: 0, mars: 1, belt: 3, europa: 4 }[T.body] ?? 2; k.z = frost = T.site?.climate === 'cold' ? 1 : T.site?.climate === 'mild' ? .35 : 0; water.visible = T.body === 'earth' && (L.river || L.coast);
         for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) wide[j * a2 + i] = high(i - OUT, j - OUT);
         for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const q = (j * S + i) * 4, K = kindAt(i - OUT, j - OUT); v[q] = K === KIND.dry ? 255 : 0; v[q + 1] = K === KIND.sand ? 255 : K === KIND.shore ? 90 : 0; v[q + 2] = K === KIND.rock ? 255 : 0; } map.needsUpdate = true;
         // Half cells, rounded so that hills and banks have no corners.
@@ -110,12 +111,12 @@ export function createGround(px) {
     function paint() { const v = worn.image.data; for (let i = 0; i < W * W; i++) { v[i * 2] = now[i] * 255; v[i * 2 + 1] = under[i] * 255; } worn.needsUpdate = true; }
     // New paths take half a minute to show, old ones go more slowly.
     function step(dt, light) {
-        const g = light.grass; own.uGrassA.value.set(g[0], g[1], g[2]); own.uGrassB.value.set(g[3], g[4], g[5]); own.uBloom.value = light.season === 0 ? Math.sin(Math.min(1, light.part * 1.4) * Math.PI) : light.season === 1 ? .12 : 0; own.uKind.value.w = light.still ? 0 : .6; if (!moving) return; slow += dt; if (slow < .4) return;
+        const g = light.grass, thirst = (light.low || 0) * .75, dry = (a, b) => a + (b - a) * thirst; own.uGrassA.value.set(dry(g[0], .31), dry(g[1], .25), dry(g[2], .11)); own.uGrassB.value.set(dry(g[3], .43), dry(g[4], .36), dry(g[5], .17)); own.uLow.value = (light.low || 0) * .48; own.uKind.value.z = Math.max(frost, (light.ice || 0) * 2.1); own.uBloom.value = light.season === 0 ? Math.sin(Math.min(1, light.part * 1.4) * Math.PI) : light.season === 1 ? .12 : 0; own.uKind.value.w = light.still ? 0 : .6; if (!moving) return; slow += dt; if (slow < .4) return;
         let still = true; const up = slow * .06, down = slow * .022; slow = 0; for (let i = 0; i < W * W; i++) { const a = aim[i] - now[i], b = floor[i] - under[i]; if (a > .004 || a < -.004) { now[i] += a > up ? up : a < -down ? -down : a; still = false; } if (b > .004 || b < -.004) { under[i] += b > up ? up : b < -up ? -up : b; still = false; } } paint(); if (still) moving = false;
     }
     return {
         mesh, water, uniforms: own, set, level, y, lay, before, wear, step, wet: (x, z) => (x < 0 || z < 0 || x > N || z > N ? far(x, z) : before(x, z)) < WATER - .02, pave(k) { own.uKind.value.y = k; },
-        cells(a) { if (!a) { own.uGrid.value.z = 0; return; } cells.image.data.set(a); cells.needsUpdate = true; own.uGrid.value.z = 11; }, at(x, z) { own.uGrid.value.x = x; own.uGrid.value.y = z; }, mark(b) { if (b) own.uMark.value.set(b.x0, b.z0, b.x1, b.z1); else own.uMark.value.set(0, 0, -1, -1); },
+        cells(a) { if (!a) { own.uGrid.value.z = 0; return; } cells.image.data.set(a); cells.needsUpdate = true; own.uGrid.value.z = 11; }, at(x, z) { own.uGrid.value.x = x; own.uGrid.value.y = z; }, mark(b) { if (b) own.uMark.value.set(b.x0, b.z0, b.x1, b.z1); else own.uMark.value.set(0, 0, -1, -1); }, ring(x, z, r) { own.uRing.value.set(x, z, r, 0); },
         dispose() { for (const o of [mesh, water, mist]) { o.geometry.dispose(); o.material.dispose(); } for (const t of [map, worn, cells, deep]) t.dispose(); }
     };
 }

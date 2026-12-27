@@ -4,9 +4,11 @@ import { answers, chapter, chapters, closes, finished, lastAge, onward, showing,
 import { compass, howTo, stepsOf } from '../sim/advice.js';
 import { troops } from '../data/units.js';
 import { plain, signs } from './plain.js';
+import { here } from '../sim/words.js';
 import { SCENES, backScene as back } from './watch.js';
 import { waysBlock } from './callings.js';
 import { closingScene as closing } from './closing.js';
+import { answerList } from './answers.js';
 import { add, block, button, deed, each, goodIcon, icon, lower, make, mark, meter, num, panel, refill, show, soon, text, uid } from './dom.js';
 
 /* ---------- all goals on one page ---------- */
@@ -32,15 +34,12 @@ panel('story', {
 function stage(cls, title, fill, { aside = null, esc = null } = {}) {
     const d = make('dialog', cls), h = make('h2', '', title), close = () => { if (d.open) d.close(); d.remove(); const at = document.activeElement; if (!at || at === document.body) ['.goal .btn', '#picture'].map(q => document.querySelector(q)).find(e => e?.offsetWidth)?.focus({ preventScroll: true }); }; h.id = uid('scene'); h.tabIndex = -1; d.setAttribute('aria-labelledby', h.id); fill(d, h, close); const born = performance.now(); d.addEventListener('click', e => { if (e.detail && performance.now() - born < 400) { e.preventDefault(); e.stopPropagation(); } }, true); /* a tap that was meant for what lay here before */ d.addEventListener('cancel', e => { e.preventDefault(); esc?.(close); }); d.addEventListener('aside', () => { close(); aside?.(); }); document.body.append(d); d.showModal(); h.focus({ preventScroll: true }); d.scrollTop = 0; d.style.setProperty('--from', `${Math.round(d.firstElementChild.getBoundingClientRect().top)}px`); return { d, close };
 }
-const stakes = (when, all, age) => all.length ? make('span', 'stakes', make('small', '', when), signs(all, age)) : null;
-const odds = p => p >= .85 ? 'Almost certain to go well' : p >= .65 ? 'Will probably go well' : p >= .45 ? 'Could go either way' : p >= .25 ? 'Will probably go wrong' : 'Will almost certainly go wrong';
-
 // Something happens, and wants an answer. Time stands still. One can look round the town first: later(stuck) is called then, and `stuck` lets time run on when no answer is possible yet.
 export function eventScene(app, later, aside) {
     const s = app.s, e = showing(s, aside); if (!e?.picks) return; if (SCENES[e.scene]) return SCENES[e.scene](app, stage, e, pick => app.act({ do: 'answer', pick }), back => later(false, back)); const all = answers(s, aside), stuck = !all.some(a => a.ok);
     stage('event', e.title, (d, h, close) => {
-        const list = make('ul', 'answers'); for (const a of all) { const p = a.chance === undefined ? null : typeof a.chance === 'function' ? a.chance(s, e.data || {}) : a.chance, id = uid('no'), b = button('answer', [make('b', '', a.label), a.note && make('small', '', a.note), signs(a.tells, s.age), p !== null && make('small', 'odds', icon('dice'), make('span', '', `${odds(p)}: ${Math.round(p * 100)}%`)), p !== null && stakes('If it does', a.win, s.age), p !== null && stakes('If not', a.lose, s.age)].filter(Boolean), () => { if (!a.ok) { app.shell.say(a.why[0].text); return; } close(); app.act({ do: 'answer', pick: a.i, aside: !!aside }); }); if (!a.ok) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', id); } const no = a.ok ? null : make('ul', 'whys', ...a.why.map(w => make('li', '', icon('lock'), make('span', 'says', w.text), w.show ? button('link', 'Show me', () => app.go(w.show)) : null))); if (no) no.id = id; list.append(make('li', '', b, no)); }
-        add(d, make('div', 'head', make('span', 'big-sign', icon(e.icon || 'talk')), h), make('p', 'says', e.text), e.over && make('p', 'over', e.over), list, stuck && make('p', 'muted', 'You cannot do any of this yet. Time goes on until you can.'), button('link', stuck ? 'Come back later' : 'Look round the town first', () => { close(); later(stuck); }));
+        const list = answerList(app, all, { data: e.data, pick: a => { close(); app.act({ do: 'answer', pick: a.i, aside: !!aside }); } }); list.keys(d);
+        add(d, make('div', 'head', make('span', 'big-sign', icon(e.icon || 'talk')), h), make('p', 'says', e.text), e.over && make('p', 'over', e.over), list.el, stuck && make('p', 'muted', 'You cannot do any of this yet. Time goes on until you can.'), make('div', 'asks', button('link', stuck ? 'Come back later' : 'Look round the town first', () => { close(); later(stuck); }), list.more));
     }, { aside: () => later(stuck, true), esc: close => { close(); later(stuck); } });
 }
 
@@ -53,11 +52,12 @@ const NEW = {
     chain: ['steel', 'Chains', 'One place makes what the next one needs. When work slows down somewhere, look at what it is waiting for.'], trains: ['train', 'Trains', 'They carry far more than carts, to every land with a railway.'], power: ['power', 'Power', 'A power station gives it, and the big works want it. What is made now is used now.'], strikes: ['people', 'Working people', 'They ask for things now. It is cheaper to listen early.'], alliances: ['sword', 'Alliances', 'A promise to come if somebody is attacked. Theirs, and yours.'],
     oil: ['oil', 'Oil', 'It moves everything, and it lies in few places.'], media: ['eye', 'Pictures for everyone', 'What you do is seen everywhere, on the same evening.'], blocs: ['world', 'Two blocs', 'Friends of friends, and the others. Many peoples stand between them.'], council: ['people', 'The world council', 'A place to talk before it is too late.'], chips: ['electronics', 'Electronics', 'Small, dear, and in everything.'], atom: ['atom', 'The atom', 'Light for a city from a spoonful, and something else as well.'], worlds: ['rocket', 'Towns on other worlds', 'Each has its own stores, air and power. Ships from home bring what it cannot make.']
 };
-const opening = x => make('li', '', icon(NEW[x][0]), make('span', 'words', make('b', '', NEW[x][1]), make('small', '', NEW[x][2])));
+export const whatsNew = opens => (opens || []).filter(x => NEW[x]).map(x => NEW[x][1]);
+const opening = (x, s) => make('li', '', icon(s ? here(s, { icon: NEW[x][0] }).icon : NEW[x][0]), make('span', 'words', make('b', '', NEW[x][1]), make('small', '', NEW[x][2])));
 export function chapterScene(app, was) {
     const s = app.s, i = chapters(s).findIndex(c => c.id === was.chapter), old = chapters(s)[i], next = chapter(s), opens = (next?.opens || []).filter(x => NEW[x]), done = typeof old?.done === 'function' ? old.done(s) : old?.done;
     stage('chapter', was.name, (d, h, close) => {
-        add(d, make('p', 'over', icon('check'), `Chapter ${i + 1} of ${chapters(s).length} is done`), h, done && make('p', 'says', done), signs(was.pay || [], app.s.age)); if (next) { d.append(make('div', 'next', make('p', 'over', 'Next chapter'), make('h3', '', next.name), make('p', '', next.text), opens.length ? make('ul', 'opens', ...opens.map(opening)) : null)); } else d.append(make('p', '', `That was the last chapter of this age. ${onward(s).left}`));
+        add(d, make('p', 'over', icon('check'), `Chapter ${i + 1} of ${chapters(s).length} is done`), h, done && make('p', 'says', done), signs(was.pay || [], app.s.age)); if (next) { d.append(make('div', 'next', make('p', 'over', 'Next chapter'), make('h3', '', next.name), make('p', '', next.text), opens.length ? make('ul', 'opens', ...opens.map(x => opening(x, s))) : null)); } else d.append(make('p', '', `That was the last chapter of this age. ${onward(s).left}`));
         const row = make('div', 'keys'); if (opens.includes('steward') && !app.town.steward) row.append(button('btn', 'Let the steward help', () => { close(); app.act({ do: 'steward', on: true, all: true }); }), button('btn quiet', 'I will do it myself', close)); else row.append(button('btn', 'Go on', close)); d.append(row);
     }, { esc: close => close(), aside: null });
 }
@@ -65,7 +65,7 @@ export function chapterScene(app, was) {
 // What a note says in a few words, told in full.
 export function tellScene(app, { icon: sign, title, text: says, tells, cost = [] }) { stage('event', title, (d, h, close) => add(d, make('div', 'head', make('span', 'big-sign', icon(sign)), h), make('p', 'says', says), signs(tells, app.s.age), cost.length ? make('p', 'muted', 'What you had put by was needed:') : null, signs(cost, app.s.age), make('div', 'keys', button('btn', 'Go on', close))), { esc: close => close() }); }
 
-export const backScene = app => back(app, stage);
+export const backScene = (app, then) => back(app, stage, then);
 
 // The first look at a new age.
 export function ageScene(app, n) {
@@ -91,10 +91,11 @@ export function endingScene(app, n) {
 }
 
 // A battle that has already been decided: watch it, or go straight to how it ended.
-export function battleScene(app, b) {
+export function battleScene(app, b, now) {
     const [us, them] = b.sides || [], side = x => x && make('li', '', make('span', 'words', make('b', '', x.name), make('small', '', troops(x.units))));
     const end = () => stage('battle', b.win === 0 ? 'You won' : 'You lost', (d, h, close) => { add(d, make('p', 'over', b.name), h, b.after?.length ? make('ul', 'plain', ...b.after.map(x => make('li', '', typeof x === 'string' ? x : x.text))) : null, make('div', 'keys', button('btn', 'Go on', close))); }, { esc: close => close() });
+    const watch = async () => { await app.play('battle', { battle: b }); end(); }; if (now) return watch();
     stage('battle', b.name || 'A battle', (d, h, close) => {
-        add(d, make('p', 'over', { raid: 'Raiders are here', siege: 'A siege', field: 'A battle' }[b.kind] || 'A battle'), h, make('ul', 'list', side(us), side(them)), make('div', 'keys', button('btn', 'Watch it', async () => { close(); await app.play('battle', { battle: b }); end(); }), button('btn quiet', 'See how it ended', () => { close(); end(); })));
+        add(d, make('p', 'over', { raid: 'Raiders are here', siege: 'A siege', field: 'A battle' }[b.kind] || 'A battle'), h, make('ul', 'list', side(us), side(them)), make('div', 'keys', button('btn', 'Watch it', () => { close(); watch(); }), button('btn quiet', 'See how it ended', () => { close(); end(); })));
     }, { esc: close => { close(); end(); } });
 }

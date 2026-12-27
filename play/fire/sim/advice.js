@@ -61,7 +61,7 @@ const aimOf = (s, S) => S.build || S.upgrade || (S.line === 'wonder' ? Object.va
 // How long it is until a goal: nothing at all when it begins with an idea and nobody is thinking about one, for that can be begun now.
 export const until = (s, how) => how.learn && !s.tech.now ? 0 : how.wait ?? 1e9;
 export function compass(s) {
-    const all = goals(s), left = all.filter(g => !g.done), now = left.map(g => ({ g, how: howTo(s, g) })).sort((a, b) => until(s, a.how) - until(s, b.how)); const needs = turnNeeds(s);
+    const all = goals(s), left = all.filter(g => !g.done), soon = x => +(!!x.g.first && until(s, x.how) < 60), now = left.map(g => ({ g, how: howTo(s, g) })).sort((a, b) => soon(b) - soon(a) || until(s, a.how) - until(s, b.how)); const needs = turnNeeds(s);
     return { near: now[0] || null, chapter: all, age: { needs, done: needs.reduce((n, x) => n + x.have / x.want, 0) / needs.length } };
 }
 // Other parts of the rules know the next step of goals of their own: (s, goal) → the same as howTo, or nothing.

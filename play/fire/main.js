@@ -2,6 +2,7 @@
 import { WORLDS } from './data/bodies.js';
 import { act, can, take, touch } from './sim/core.js';
 import { newGame, step } from './sim/game.js';
+import { dress } from './sim/homelands.js';
 import { LANDS } from './ui/starts.js';
 import { setThumbs } from './ui/dom.js';
 import * as store from './ui/save.js';
@@ -50,7 +51,7 @@ const app = {
     // A copy in a file, which no browser can lose.
     copy() { store.toFile(app.s); app.s.ui.copied = app.s.t; app.shell.tell('A copy is with your downloads. Open it on any device from the title.', { icon: 'save' }); },
     // Begin, or go on with, a game.
-    start(s, slot, fresh) { app.s = s; app.slot = slot; app.wrote = ''; app.townId = 0; app.speed = 1; app.paused = false; app.drawn = 0; front('town'); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); },
+    start(s, slot, fresh) { app.s = s; dress(s); app.slot = slot; app.wrote = ''; app.townId = 0; app.speed = 1; app.paused = false; app.drawn = 0; front('town'); s.ui ||= {}; touch(s); app.shell.begin(fresh); app.playing = true; app.title.close(); app.views.town?.show(s, 0); app.shell.measure(); app.views.town?.focus({ fire: true }); app.keep(); },
     fresh: o => newGame(o),
     async leave() { await app.keep(); app.playing = false; front('town'); app.shell.end(); await app.title.open(); }
 };
@@ -63,7 +64,7 @@ function apply() { document.body.dataset.words = settings.words; document.body.c
 
 let before = 0, owed = 0, tick = 0, saved = 0, broken = 0, heard = 0;
 // Everything the rules have told since the last time goes to the picture, the sound and the page.
-function hear() { const all = take(app.s); if (!all.length) return; try { app.view?.news?.(all); } catch (e) { console.error(e); } try { app.sound?.news(all); } catch (e) { console.error(e); } app.shell.news(all); }
+function hear() { const all = take(app.s); if (!all.length) return; try { app.view?.news?.(all); } catch (e) { console.error(e); } try { app.sound?.news(all.some(n => n.type === 'show') ? all.filter(n => n.type !== 'event') : all); /* what is shown first asks in silence */ } catch (e) { console.error(e); } app.shell.news(all); }
 // A part of the rules that throws is named once; every other part goes on.
 const wrong = e => { if (!broken++) { console.error(e); app.shell.tell('A rule of the game went wrong. The game goes on, and your last save is safe.', { icon: 'warn' }); } };
 function frame(now) {
@@ -82,9 +83,10 @@ function frame(now) {
 
 app.shell = createShell(app); app.title = createTitle(app); app.tell = app.shell.tell; app.refuse = app.shell.refuse; app.ask = app.shell.ask; app.go = app.shell.go; app.open = app.shell.open; app.close = app.shell.close; app.head = app.shell.head; app.play = app.shell.play; app.back = app.shell.back; attachInput(app); apply();
 calm.addEventListener('change', apply); addEventListener('resize', size); new ResizeObserver(size).observe(canvas);
+let away = 0; const AWAY = 30000; // out of sight for longer than this, and the game waits
 const leaving = () => app.slot && store.putQuick(app.slot, app.s);
 document.addEventListener('touchstart', () => {}, { passive: true }); // without this an iPhone shows no pressed buttons
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.playing) { leaving(); app.keep(); } app.sound?.rest?.(); } else before = performance.now(); }); addEventListener('pagehide', () => { if (app.playing) leaving(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { away = Date.now(); if (app.playing) { leaving(); app.keep(); } app.sound?.rest?.(); } else { before = performance.now(); if (app.playing && away && Date.now() - away > AWAY) app.shell.returned(); } }); addEventListener('pagehide', () => { if (app.playing) leaving(); });
 await app.title.open(); before = performance.now(); requestAnimationFrame(frame);
 import('./sound.js').then(m => { app.sound = m.createSound({ where: n => n.place != null && app.picture === 'town' ? app.view?.where?.({ place: n.place }) : null }); apply(); }).catch(() => {}); // early: a browser lets sound begin with the first tap
 await pixels(); const v = await loadView('town'); if (app.playing) { v?.show(app.s, 0); app.shell.measure(); v?.focus({ fire: true }); } else if (app.title.s) v?.show(app.title.s, 0);

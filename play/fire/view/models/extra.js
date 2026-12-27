@@ -11,6 +11,7 @@ import { FLAG } from '../kit.js';
 import { flames } from './age1.js';
 import { S, animals, spike, stone, wheel } from './nature.js';
 import { goods } from './vehicles.js';
+import { models as lands } from './lands.js';
 
 const DOT = .0625, TEAM = ['white', 'plain', { team: 1 }], bark = ['bark', 'bark'], plank = ['wood', 'planks'], thin = c => [c, 'leaves'];
 export function paint(g, rows, colours, at, size = DOT) {
@@ -95,3 +96,4 @@ export const models = {
         if (v) g.box(0, -.01, 0, .94, .06, 1.0, ['pale', 'planks']); else for (let i = 0; i < 7; i++) g.beam([-.48 - by(i) * .05, .0, -.43 + i * .143], [.48 + by(i, 2) * .05, .0, -.43 + i * .143], .115, i % 3 === 1 ? ['wood', 'bark'] : bark);
     }
 };
+for (const k of ['bankmark', 'reedhall', 'postring']) models[k] = lands[k]; // the landmarks are buildings of the first age like the others

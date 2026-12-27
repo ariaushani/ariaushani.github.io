@@ -8,6 +8,7 @@ import { personOf } from '../sim/peoples.js';
 import { held, topKin } from '../sim/ways.js';
 import { CALLINGS } from '../data/callings.js';
 import { calling, vows } from '../sim/callings.js';
+import { keepName, telling } from '../sim/keeps.js';
 import { add, button, icon, listed, lower, make, num } from './dom.js';
 import { download, fileName } from './save.js';
 
@@ -26,6 +27,7 @@ function deeds(s) {
         them && races.length && ['peoples', first === races.length ? `Their great work was finished before that of the ${them}${first > 1 ? ', both times' : ''}.` : first ? `Once their great work was finished first, and once that of the ${them}.` : `The ${them} finished their great work first${races.length > 1 ? ', both times' : ''}. It still hurts a little.`],
         dangers && ['warn', ready === dangers ? `Danger came ${times(dangers)}, and they were ready every time.` : ready ? `Danger came ${times(dangers)}. They were ready ${times(ready)}.` : `Danger came ${times(dangers)}, and found them unprepared. They are still here.`],
         marks && ['pin', mended >= marks ? `Bad years left ${marks === 1 ? 'a mark' : `${marks} marks`}, and they made good ${marks === 1 ? 'that one' : 'every one'}.` : `Bad years left ${marks === 1 ? 'a mark that was' : `${marks} marks, and ${marks - mended} of them were`} never made good.`],
+        telling(s).length && ['tree', `What still stands there: ${listed(telling(s).map(k => lower(keepName(k))))}.`],
         homes.length && ['flag', `${listed(homes.slice(0, 3))} ${homes.length === 1 ? 'is their daughter, and still sends' : 'are their daughters, and still send'} bread.`]
     ].filter(Boolean);
 }

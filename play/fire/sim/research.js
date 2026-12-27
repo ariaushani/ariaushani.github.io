@@ -45,7 +45,7 @@ everySecond(30, s => {
 everySecond(31, s => { if (s.t % 4) return; for (const id in TECHS) { const T = TECHS[id]; if (T.age !== s.age || !T.insight || s.tech.insight[id] || !possible(s, id)) continue; if (T.insight.is(s, ask(s))) { s.tech.insight[id] = s.t; news(s, { type: 'insight', tech: id }); touch(s); } } });
 export function learn(s, id, how) {
     if (known(s, id)) return; const T = TECHS[id]; s.tech.done[id] = s.t; delete s.tech.got[id]; if (s.tech.now === id) s.tech.now = null; s.tech.queue = s.tech.queue.filter(i => i !== id); for (const k of T.opens || []) s.open[k] = true; for (const f of T.flags || []) s.flags[f] = true; if (T.shows) for (const p of s.towns[0].places) if (p.kind === T.shows) p.hidden = 0;
-    news(s, { type: 'learned', tech: id, how }); if (T.big) remember(s, T.big, 'idea'); touch(s); next(s);
+    news(s, { type: 'learned', tech: id, how }); if (T.big) remember(s, T.knows?.(s) || T.big, 'idea'); touch(s); next(s);
 }
 source(s => Object.keys(s.tech.done).flatMap(id => (TECHS[id]?.does || []).map(([key, by]) => ({ key, by, why: TECHS[id].name }))));
 export const learnTime = (s, id) => { const w = wait(s, id); return w === Infinity ? null : span(w); };

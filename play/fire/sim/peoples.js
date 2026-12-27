@@ -3,14 +3,18 @@
 // s.peoples: [{ id, name, adj, colour, home, lands, met (0 or the second we met), age, level, techs, character, ruler, memory, opinion, treaties, wants, has, strength, hurt, unity, plan, armies, alive }]
 // s.affairs: { next, ties, wars, out (envoys on the way), history, gone, recent, asked, blocs, battles, training, … }: everything between peoples, and between them and us.
 // A people is never wiped out without a trace, and there are always between 7 and 16 of them.
-import { AGES, CHAPTERS, EVENTS, GOODS, TECHS, goodsOf } from '../data/index.js';
+import { AGES, CHAPTERS, EVENTS, GOODS, PEOPLE, TECHS, goodsOf } from '../data/index.js';
+import { inWords } from './words.js';
 import { COLOURS, CRAFTS, DEMANDS, FINDINGS, FRIENDLY, GROUPNAMES, MOTIONS, NEEDED, PEOPLES, QUARRELS, REQUESTS, RULERNAMES, TITLES, TRAITS, TREATIES, TROUBLES, VALUE, WORKS, events } from '../data/peoples.js';
-import { SEASON, YEAR, can, clamp, command, everySecond, lasting, news, remember, setFlows, source, span, sum, touch } from './core.js';
+import { retold, ways } from '../data/retold.js';
+import { SEASON, YEAR, can, clamp, command, everySecond, lasting, news, remember, setFlows, source, span, sum, touch, year, yearAt } from './core.js';
 import { acts, happen, learnedIn, opened, turning, KEYNAMES } from './story.js';
+import { byThemselves, free, gated } from './stops.js';
 import { cost, known, possible, ready } from './research.js';
 import { cap, eaten, home, join as arrive, total } from './town.js';
 import { questions, real } from './ask.js';
 import { hash, pick, roll, weighted } from './rng.js';
+import { share as portion } from './share.js';
 import { advisers } from './advice.js';
 import { habits } from './bot.js';
 import { LAND as LANDOF, findGives } from '../data/earth.js';
@@ -19,7 +23,7 @@ import * as T_ from './trade.js';
 import * as war from './war.js';
 
 export const MIN = 7, MAX = 16;
-for (const k in events) EVENTS[k] = { id: k, only: true, ...events[k] };
+for (const k in events) EVENTS[k] = { id: k, only: true, ...events[k] }; Object.assign(EVENTS, retold(EVENTS));
 Object.assign(KEYNAMES, { influence: 'influence', spread: 'ideas from friends', loyalty: 'loyalty', load: 'what traders carry', 'upkeep.army': 'cost of soldiers', upkeep: 'upkeep', reach: 'reach', strength: 'strength of soldiers', unrest: 'war tiredness' });
 
 /* ---------- small helpers ---------- */
@@ -63,7 +67,7 @@ const suits = (key, l) => PEOPLES[key].likes.reduce((n, x) => n + (l.land === x 
 function begin(s, { land, near: close = 0, key, name, like, lands, colour }) {
     const A = s.affairs, L = LAND(land); if (!key && !like) { const pool = A.unused.filter(k => !(close && PEOPLES[k].character.might > (close === 2 ? 3 : 1))); key = weighted(s, pool.length ? pool : A.unused, k => suits(k, L)); } if (key) A.unused = A.unused.filter(k => k !== key);
     const P = PEOPLES[key] || {}, base = P.character || like.character, id = key && !personOf(s, key) ? key : `${like?.id.replace(/\d+$/, '') || key}${A.next++}`, bend = (k, i) => clamp(base[k] + (hash(s.seed, num(id), i) < .25 ? 1 : hash(s.seed, num(id), i + 9) < .25 ? -1 : 0), 0, 3), lead = close === 1 ? -.1 : roll(s) * 1.5 - .7;
-    const p = { id, name: name || P.name, adj: name || P.name, colour: colour || P.colour || COLOURS[A.next % COLOURS.length], home: land, lands: lands || [land], met: 0, age: s.age, level: Math.max(1, progress(s) + lead), lead, techs: {}, character: { might: bend('might', 1), trade: bend('trade', 2), spirit: bend('spirit', 3), reason: bend('reason', 4) }, ruler: null, memory: [], opinion: 0, first: Math.round(hash(s.seed, num(id), 5) * 10 - 1), treaties: {}, wants: [], has: [], strength: 0, hurt: 0, unity: 62, rest: s.t + 600 + Math.round(roll(s) * 900), plan: '', armies: [], alive: true, line: P.line || like?.line || 'They began as somebody else.', greet: P.greet || 'We are new here, too.', born: s.t };
+    const p = { id, name: name || P.name, adj: name || P.name, colour: colour || P.colour || COLOURS[A.next % COLOURS.length], home: land, lands: lands || [land], met: 0, age: s.age, level: Math.max(1, progress(s) + lead), lead, techs: {}, character: { might: bend('might', 1), trade: bend('trade', 2), spirit: bend('spirit', 3), reason: bend('reason', 4) }, ruler: null, memory: [], opinion: 0, first: Math.round(hash(s.seed, num(id), 5) * 10 - 1), treaties: {}, wants: [], has: [], strength: 0, hurt: 0, unity: 62, rest: s.t + 600 + Math.round(roll(s) * 900), plan: '', armies: [], alive: true, line: inWords(L.climate, P.line || '') || like?.line || 'They began as somebody else.', greet: P.greet || 'We are new here, too.', born: s.t };
     p.age = clamp(Math.floor(p.level), Math.max(1, s.age - 1), Math.min(8, s.age + 1)); crown(s, p, true); for (const l of p.lands) own(s, l, p.id); s.peoples.push(p); ideasOf(s, p); p.strength = strengthOf(p); return p;
 }
 const own = (s, land, to) => { if (to) s.world.owner[land] = to; else delete s.world.owner[land]; };
@@ -123,12 +127,14 @@ const send = (s, p, what) => { s.affairs.out.push({ people: p.id, what, until: s
 const known_ = (s, id) => { const p = personOf(s, id); return !p ? [{ text: 'They are gone.' }] : !p.met ? [{ text: 'You have not met them yet.', show: { tab: 'world' } }] : []; };
 const say = (s, text, tells = []) => news(s, { type: 'after', text, tells });
 
+// What a decent present is worth, in the first two ages by the size of the town.
+const decent = s => s.age > 2 ? 11 * SCALE[s.age - 1] : Math.max(11 * SCALE[s.age - 1], portion(s, 'food', .08));
 // What a gift would be worth to them now. Things they want count half as much again; things they make themselves, half. Each present counts a little less while they still remember the last ones.
 export function giftWorth(s, id, good, n) {
-    const p = personOf(s, id), v = n * VALUE[good], usual = 11 * SCALE[s.age - 1], want = p.wants.includes(good) ? 1.5 : p.has.includes(good) ? .5 : 1, had = p.memory.find(m => m.why === 'Your gifts'), full = had ? Math.max(0, worth(s, had)) : 0;
+    const p = personOf(s, id), v = n * VALUE[good], usual = decent(s), want = p.wants.includes(good) ? 1.5 : p.has.includes(good) ? .5 : 1, had = p.memory.find(m => m.why === 'Your gifts'), full = had ? Math.max(0, worth(s, had)) : 0;
     const by = Math.round(13 * (1 - Math.exp(-v / usual)) * want * (1 + (fair(p).gift || 0)) * Math.max(.12, 1 - full / 36) * (1 + sum(s, 'trust'))); return { by, why: want > 1 ? 'They want it.' : want < 1 ? 'They have plenty of it themselves.' : full > 18 ? 'They have had many gifts from you lately.' : 'A kind thought.' };
 }
-export const giftIdeas = (s, id) => { const T = home(s), p = personOf(s, id), e = noEnvoy(s); return goodsOf(s.age).map(g => { const base = Math.max(2, Math.round(11 * SCALE[s.age - 1] / VALUE[g] * .8)), have = Math.floor(T.goods[g] || 0), keep = g === 'food' ? eaten(s, T) * 2 : 0, n = Math.min(base, Math.floor((have - keep) * .6)); return n >= 2 ? { good: g, n, ...giftWorth(s, id, g, n), ok: !e, left: have - n } : null; }).filter(x => x && x.by > 0).sort((a, b) => b.by - a.by || (T.goods[b.good] / Math.max(1, cap(s, T, b.good))) - (T.goods[a.good] / Math.max(1, cap(s, T, a.good)))).slice(0, 4).map(x => ({ ...x, for: p.id })); };
+export const giftIdeas = (s, id) => { const T = home(s), p = personOf(s, id), e = noEnvoy(s); return goodsOf(s.age).map(g => { const base = Math.max(2, Math.round(decent(s) / VALUE[g] * .8)), have = Math.floor(T.goods[g] || 0), keep = g === 'food' ? eaten(s, T) * 2 : 0, n = Math.min(base, Math.floor((have - keep) * .6)); return n >= 2 ? { good: g, n, ...giftWorth(s, id, g, n), ok: !e, left: have - n } : null; }).filter(x => x && x.by > 0).sort((a, b) => b.by - a.by || (T.goods[b.good] / Math.max(1, cap(s, T, b.good))) - (T.goods[a.good] / Math.max(1, cap(s, T, a.good)))).slice(0, 4).map(x => ({ ...x, for: p.id })); };
 command('gift', {
     can: (s, c) => { const no = known_(s, c.people); if (no.length) return no; const have = Math.floor(home(s).goods[c.good] || 0); return [noEnvoy(s), c.n > 0 ? null : { text: 'An empty basket is not a gift.' }, have < c.n ? { text: `You have ${have} ${low(c.good)}, and want to give ${c.n}.`, show: { good: c.good } } : null]; },
     act: (s, c) => { const p = personOf(s, c.people), { by } = giftWorth(s, c.people, c.good, c.n); home(s).goods[c.good] -= c.n; const k = 1 + sum(s, 'trust'); remind(s, p, by / k, 'Your gifts', YEAR * 9, 38); send(s, p, `A gift of ${low(c.good)}`); s.tally.gifts = (s.tally.gifts || 0) + 1; say(s, `The ${p.name} thank you for the ${low(c.good)}.`, [{ text: `+${by} trust with ${p.name}`, good: true }]); news(s, { type: 'trust', people: p.id, by, why: 'Your gifts' }); return by; }
@@ -300,21 +306,25 @@ acts.meet = { do: (s, e) => meet(s, typeof e.people === 'object' ? e.people : pe
 acts.breakaway = { do: (s, e) => newPeople(s, { lands: [e.land], from: 'us', name: e.name && e.name !== landName(e.land) ? e.name : undefined }) };
 
 // What an event may want to know about a people: everything the `fit` and `make` of data/peoples.js use.
+// How many of them there are, in people: the one across the river is counted, the others are as many as we are, more or less, by their strength. And a share of that in words, as somebody would say who saw them.
+const folk = (s, p) => (s.rival?.id === p.id ? s.rival.people : home(s).people * clamp(p.strength / Math.max(8, war.norm(s)), .5, 1.6)) * PEOPLE[s.age - 1], TENS = ['', 'Ten', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'], ONES = ['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+export const many = (s, p, share) => { if (s.age > 2 || !p) return null; const n = Math.max(3, Math.round(folk(s, p) * share)); return n < 10 ? ONES[n] : n < 95 ? TENS[Math.max(1, Math.floor(n / 10))] : n < 950 ? `${n < 195 ? 'A' : ONES[Math.floor(n / 100)]} hundred` : `${n < 1950 ? 'A' : ONES[Math.min(9, Math.floor(n / 1000))]} thousand`; };
 function lens(s, p) {
     const T = home(s), foe = foeOf(s, p), w = foe && warBetween(s, p.id, foe.id), cold = met(s).filter(q => q !== p && s.affairs.ties[pair(p.id, q.id)]?.by < -14 && !warBetween(s, p.id, q.id))[0], mine = foe ? (w.a === p.id ? w.score : -w.score) : 0, share = p.strength / Math.max(1, war.might(s) + war.safety(s).now * .4), tech = Object.keys(s.tech.done).filter(t => TECHS[t]?.age === Math.min(s.age, p.age) && !p.techs[t]).sort((a, b) => TECHS[b].cost - TECHS[a].cost)[0];
     return {
         enemy: foe, losing: foe && mine < -24, attacked: w && w.b === p.id, old: w && s.t - w.since > 260, cold, ratio: share, tech, crowd: s.peoples.length, small: p.lands.length === 1 && p.strength < war.might(s) * .7 + 10 && close(s, p) && (p.hurt > .12 || s.peoples.length > 12), offer: Object.keys(TREATIES).filter(k => ['friendship', 'trade', 'defence', 'alliance', 'customs', 'borders', 'arms', 'mission', 'climate', 'union'].includes(k) && !p.treaties[k] && !Object.keys(p.treaties).some(o => TREATIES[o]?.instead === k) && !inWay(s, p, k).length && p.opinion >= needFor(s, p, k) + 4)[0], mayWed: s.flags.envoys && !p.treaties.marriage && !inWay(s, p, 'marriage').length && p.opinion >= needFor(s, p, 'marriage') - 6,
-        n: x => amount(s, x), have: g => T.goods[g] || 0, open: x => opened(s).has(x), safeWith, close: q => close(s, q), trading: q => trade(s, q.id).routes > 0, land: landName, techName: t => TECHS[t].name, ideas: k => Math.max(4, Math.round(k * 60 * (.4 + s.age * .5))), power: q => Math.round(q.strength * .7), brave: q => clamp(Math.round((war.safety(s).now / Math.max(1, q.strength * .7 + war.safety(s).now)) * 20) / 20, .15, .9), weFight: id => !!war.warWith(s, id), first: q => FIRST[(q.firstAge || 1) - 1], since: q => Math.round((s.t - q.met) / YEAR), trait: q => TRAITS[q.ruler.trait].says,
+        n: (x, g = 'food') => s.age > 2 ? amount(s, x) : portion(s, g, -x / 75), have: g => T.goods[g] || 0, open: x => opened(s).has(x), safeWith, close: q => close(s, q), trading: q => trade(s, q.id).routes > 0, land: landName, techName: t => TECHS[t].name, ideas: k => Math.max(4, Math.round(k * 60 * (.4 + s.age * .5))), power: q => Math.round(q.strength * .7), brave: q => clamp(Math.round((war.safety(s).now / Math.max(1, q.strength * .7 + war.safety(s).now)) * 20) / 20, .15, .9), weFight: id => !!war.warWith(s, id), first: q => FIRST[(q.firstAge || 1) - 1], since: q => s.age <= 2 ? year(s) - yearAt(s, q.met) : Math.round((s.t - q.met) / YEAR), many: (q, share) => many(s, q, share), trait: q => TRAITS[q.ruler.trait].says,
         pay: q => q.has.find(g => g !== 'food') || (s.age > 1 ? 'coin' : 'stone'), worth: (g, n, to) => Math.max(1, Math.round(n * VALUE[g] / VALUE[to] * 1.15)), spare: q => giftIdeas(s, q.id)[0]?.good || 'food', gift: q => giftIdeas(s, q.id)[0]?.n || amount(s, 10), toll: k => Math.max(amount(s, 14), Math.min(amount(s, 60), Math.round((T.goods.coin || 0) * k))),
         get motion() { const key = pick(s, Object.keys(MOTIONS).filter(m => !lately(s, `vote.${m}`, 14)).concat(Object.keys(MOTIONS).slice(0, 1))), M = MOTIONS[key], yes = ayes(s, key); return { motion: key, says: M.says, yes: yes.length, no: s.peoples.length - yes.length, for: yes[0]?.id, against: s.peoples.find(q => !yes.includes(q))?.id }; }
     };
 }
-const gapAsk = s => [330, 260, 240, 230, 220, 220, 220, 220][s.age - 1] * (.8 + roll(s) * .5);
+const unheard = (s, id) => ways(id).filter(w => !s.story.seen[w] && !s.story.line.some(l => l.id === w));     // the tellings that this game has not had yet
+const gapAsk = s => [430, 390, 240, 230, 220, 220, 220, 220][s.age - 1] * (.8 + roll(s) * .5);
 function askUs(s) {
     const A = s.affairs; if (!A.ask) { A.ask = s.t + 120; return; } if (s.t < A.ask || s.story.event || s.story.aside || s.story.next - s.t < 20 || s.story.later.some(l => l.at - s.t < 20)) return; const list = [];
-    for (const p of s.peoples) { if (!p.met || s.t - p.met < 45 || war.warWith(s, p.id)) continue; const L = lens(s, p); for (const id in events) { const E = events[id]; if (!E.fit || lately(s, `ev.${id}`, 2.2) || lately(s, `ev.${id}|${p.id}`, (E.again || 1900) / YEAR)) continue; const w = E.fit(s, p, L); if (w > 0) list.push([w * (close(s, p) ? 1.3 : .8), id, p, L]); } }
-    if (A.fled) { const d = A.fled; A.fled = null; if (s.t - d.t < 400) { A.ask = s.t + gapAsk(s); s.story.next = Math.max(s.story.next, s.t + 60); return happen(s, 'pe_fled', { ...d, n: amount(s, 8) }); } }
-    if (!list.length) { A.ask = s.t + 40; return; } const [, id, p, L] = weighted(s, list, x => x[0]), data = events[id].make(s, p, L); A.recent[`ev.${id}`] = A.recent[`ev.${id}|${p.id}`] = s.t; A.ask = s.t + gapAsk(s); s.story.next = Math.max(s.story.next, s.t + 60); happen(s, id, { id: p.id, name: p.name, ruler: p.ruler.name, title: p.ruler.title, ...data });
+    for (const p of s.peoples) { if (!p.met || s.t - p.met < 45 || war.warWith(s, p.id)) continue; const L = lens(s, p); for (const id in events) { const E = events[id]; if (!E.fit || gated(s) && (E.not?.some(x => s.story.seen[x]) || !free(s, EVENTS[id])) || lately(s, `ev.${id}`, 2.2) || lately(s, `ev.${id}|${p.id}`, (E.again || 1900) / YEAR)) continue; const w = E.fit(s, p, L) * (gated(s) && !unheard(s, id).length ? .3 : 1); if (w > 0) list.push([w * (close(s, p) ? 1.3 : .8), id, p, L]); } }
+    if (A.fled) { const d = A.fled; A.fled = null; if (s.t - d.t < 400) { A.ask = s.t + gapAsk(s); s.story.next = Math.max(s.story.next, s.t + 60); return happen(s, gated(s) && unheard(s, 'pe_fled')[0] || 'pe_fled', { ...d, n: s.age > 2 ? amount(s, 8) : portion(s, 'food', -.12), many: many(s, personOf(s, d.id), .15) }); } }
+    if (!list.length) { A.ask = s.t + 40; return; } const [, id, p, L] = weighted(s, list, x => x[0]), data = events[id].make(s, p, L); A.recent[`ev.${id}`] = A.recent[`ev.${id}|${p.id}`] = s.t; A.ask = s.t + gapAsk(s); const d = { id: p.id, name: p.name, ruler: p.ruler.name, title: p.ruler.title, ...data }, left = unheard(s, id); if (gated(s) && !left.length) return byThemselves(s, id, d); s.story.next = Math.max(s.story.next, s.t + 60); happen(s, gated(s) ? pick(s, left) : id, d);
 }
 
 /* ---------- what events can do ---------- */
@@ -359,6 +369,10 @@ everySecond(60, s => {
     if (s.t >= A.stir) { A.stir = s.t + Math.round(95 + roll(s) * 60); happening(s); for (const k in A.recent) if (s.t - A.recent[k] > YEAR * 20) delete A.recent[k]; } if (s.t % 5 === 1) askUs(s);
     // A friend does not let us starve.
     if (home(s).goods.food <= 0 && s.t % 10 === 0 && !lately(s, 'fed', 3)) { const p = met(s).find(p => (p.treaties.friendship || p.treaties.alliance || p.treaties.marriage) && p.opinion >= 10); if (p) { A.recent.fed = s.t; give(s, 'food', amount(s, 20)); touch(s); say(s, `The ${p.name} have heard that you are hungry. They send ${amount(s, 20)} food, and do not want to talk about it.`, [{ text: `+${amount(s, 20)} food`, good: true }]); } }
+});
+// Many lifetimes lie between the first ages: every people has somebody new to speak for it, who knows the old promises and the old quarrels.
+turning.push((s, from) => {
+    if (from > 2) return; for (const p of s.peoples) { if (!p.alive) continue; const old = p.ruler, kin = roll(s) < .6; crown(s, p); p.ruler.fresh = 0; if (!old) continue; const text = `${p.ruler.name} leads the ${p.name} now. ${kin ? `${old.name} was an ancestor` : `${old.name} is a song`}, and nothing is forgotten.`; tale(s, text, [p.id], 'person', p.id === s.rival?.id); if (p.met && p.id === s.rival?.id) remember(s, text, 'person'); }
 });
 turning.push((s, from) => { if (!s.affairs) return; for (const p of s.peoples) { stock(s, p); ideasOf(s, p); } cover(s); flows(s); touch(s); s.affairs.ask = Math.max(s.affairs.ask, s.t + 200); if (s.age === 6) sides(s); void from; });
 

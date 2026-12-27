@@ -6,11 +6,15 @@
 //   step(s)                     one second passes
 //   sum(s, key), list(s, key)   what helps and hinders `key`, as one number (.2 is +20%) or as a list [{ by, why }]
 //   news(s, { … })              something to tell the player, the picture and the sound; `take(s)` empties the list
+import { homeland } from '../data/homelands.js';
 export const SEASON = 60, YEAR = 240, SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 // Between two ages many years go by: how many, on the way into each age. The clock of the rules knows nothing of them.
 const GAPS = [0, 0, 200, 400, 300, 60, 40, 12, 25];
 export const yearAt = (s, t) => { let y = Math.floor(t / YEAR) + 1; for (const a in s.story?.turned || {}) if (a > 1 && s.story.turned[a] <= t) y += GAPS[a] || 0; return y; };
 export const season = s => s.hold ? s.hold.season : Math.floor(s.t / SEASON) % 4, year = s => yearAt(s, s.t), winter = s => season(s) === 3;
+
+// What the season is called where this people lives, and how a sentence speaks of it.
+export const seasonName = (s, q = season(s)) => s.age < 3 && homeland(s)?.year?.[q] || SEASONS[q], atSeason = (s, q) => s.age < 3 && homeland(s)?.when?.[q] || `in ${SEASONS[q].toLowerCase()}`;
 
 export const commands = {};         // name: { can(s, c) → why[], act(s, c) }
 export const command = (name, def) => { commands[name] = def; };

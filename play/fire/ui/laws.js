@@ -4,9 +4,9 @@ import { known, learnTime, path } from '../sim/research.js';
 import { inForce, room } from '../sim/laws.js';
 import { knownFor } from '../sim/story.js';
 import { block, button, count, deed, each, icon, lower, make, mark, meter, panel, refill, show, switcher, text } from './dom.js';
-import { inYourTown, plain } from './plain.js';
+import { inYourTown, plain, sign } from './plain.js';
 
-const effects = (does, age) => does.map(([k, v]) => { const p = plain(k, v, age); return make('li', p.good ? 'good' : 'bad', p.text); });
+const effects = (does, age) => does.map(([k, v]) => { const p = plain(k, v, age); return sign(p.good, p.text); });
 // The ideas that give room for one more law, nearest first.
 const roomier = s => Object.values(TECHS).filter(t => t.age <= s.age && !known(s, t.id) && t.does?.some(([k, v]) => k === 'laws' && v > 0)).sort((a, b) => path(s, a.id).length - path(s, b.id).length)[0];
 
@@ -17,7 +17,7 @@ panel('laws', {
         const law = id => {
             const L = LAWS[id], today = make('ul', 'tr-today'), now = make('div', 'la-now', make('small', 'muted', 'In your town today'), today), is = make('span', 'tag', 'The law'), make1 = deed(app, { label: () => app.s.laws[L.topic] && app.s.laws[L.topic] !== id ? 'Change to this' : 'Make it the law', command: () => ({ do: 'law', law: id }), cls: 'btn quiet small', quietly: true, name: () => `Make it the law: ${L.name}`, then: () => app.tell(`The law now: ${lower(L.name)}.`, { icon: 'laws' }) }), end = deed(app, { label: 'End it', command: () => ({ do: 'endlaw', topic: L.topic }), cls: 'btn quiet small', quietly: true, name: () => `End the law: ${L.name}` });
             const fx = make('ul', 'la-does'), el = make('li', 'la-law', make('div', 'la-head', make('b', '', L.name), is), make('p', 'la-says', L.says), fx, now, make('div', 'row', make1.el, end.el)); let seen = 0;
-            return { el, refresh() { const s = app.s, on = s.laws[L.topic] === id; mark(el, 'on', on); refill(fx, s.age, () => effects(L.does, s.age)); show(is, on); show(make1.el, !on); show(end.el, on); make1.refresh(); end.refresh(); if (Date.now() - seen > 4000) { seen = Date.now(); const all = on ? [] : inYourTown(s, d => { d.laws[L.topic] = id; }); refill(today, all, () => all.map(a => make('li', a.good ? 'good' : 'bad', a.text))); show(now, all.length); } } };
+            return { el, refresh() { const s = app.s, on = s.laws[L.topic] === id; mark(el, 'on', on); refill(fx, s.age, () => effects(L.does, s.age)); show(is, on); show(make1.el, !on); show(end.el, on); make1.refresh(); end.refresh(); if (Date.now() - seen > 4000) { seen = Date.now(); const all = on ? [] : inYourTown(s, d => { d.laws[L.topic] = id; }); refill(today, all, () => all.map(a => sign(a.good, a.text))); show(now, all.length); } } };
         };
         const topic = t => { const ul = make('ul', 'la-laws'), el = block(t.name, ul); return { el, ul }; };
         // What the people lean towards, as four lines, and what they became known for in each age.

@@ -2,13 +2,14 @@
 import { BUILDS, OPENS, TECHS } from '../data/index.js';
 import { span } from '../sim/core.js';
 import { build, buildTime, crews, elder, fits, newest, open as openKind, shut, siteFor, siteProblem, sites, spotsFor, neighbours, nextTo, besideOf, weigh } from '../sim/town.js';
+import { around as ringed } from '../sim/homelands.js';
 import { goals } from '../sim/story.js';
 import { bestOf, stepsOf, wayTo } from '../sim/advice.js';
 import { never, opener, path } from '../sim/research.js';
 import { attr, block, button, count, deed, each, icon, lower, make, mark, panel, picture, price, share, show, signed, text, upper, whys } from './dom.js';
 import { crowd, doing, doings } from './place.js';
 
-const GROUPS = [['Homes', ['hearth', 'home']], ['Food', ['forage', 'fish', 'hunt', 'farm', 'herds', 'larder', 'harbour', 'bake']], ['Wood, stone and what is made of them', ['wood', 'stone', 'clay', 'vein', 'metal', 'kiln', 'weave', 'mill', 'saw', 'forge', 'factory', 'machine', 'powder', 'well', 'oil', 'refine', 'chips', 'isotope', 'ice', 'ore', 'heliumdust', 'craft']], ['Stores and tools', ['store', 'tools', 'ember']], ['Thinking, health and spirits', ['learn', 'press', 'health', 'faith', 'fun', 'culture', 'park', 'union', 'air', 'airworks', 'council']], ['Trade and travel', ['market', 'carts', 'port', 'rail', 'metro']], ['Power', ['power', 'nuclear']], ['Safety', ['watch', 'guard', 'wall', 'silo']], ['Space', ['launch', 'rockets', 'control', 'dish', 'crew', 'space', 'pad']], ['Great works', ['wonder']]];
+const GROUPS = [['Homes', ['hearth', 'home']], ['Food', ['forage', 'fish', 'hunt', 'farm', 'herds', 'larder', 'harbour', 'bake']], ['Wood, stone and what is made of them', ['wood', 'stone', 'clay', 'vein', 'metal', 'kiln', 'weave', 'mill', 'saw', 'forge', 'factory', 'machine', 'powder', 'well', 'oil', 'refine', 'chips', 'isotope', 'ice', 'ore', 'heliumdust', 'craft']], ['Stores and tools', ['store', 'tools', 'ember']], ['Thinking, health and spirits', ['learn', 'press', 'health', 'faith', 'fun', 'culture', 'park', 'union', 'air', 'airworks', 'council']], ['Trade and travel', ['market', 'carts', 'port', 'rail', 'metro']], ['Power', ['power', 'nuclear']], ['Safety', ['watch', 'guard', 'wall', 'silo']], ['Space', ['launch', 'rockets', 'control', 'dish', 'crew', 'space', 'pad']], ['Great works', ['wonder', 'landmark']]];
 const groupOf = B => GROUPS.find(g => g[1].includes(B.line))?.[0] || 'More';
 
 panel('build', {
@@ -21,7 +22,7 @@ panel('build', {
             drawn = 'list'; box.replaceChildren(); app.head({}); const free = make('p', 'muted'), wish = make('ul', 'list'), wishBox = block('For your goals', wish), all = make('div', 'stack'), later = make('ul', 'list'), laterBox = block('Later, with new ideas', later); parts = { free, wish, wishBox, all, later, laterBox }; box.append(free, wishBox, all, laterBox); void s;
         }
         const row = kind => { const B = BUILDS[kind], b = make('b', '', B.name), t = make('small'), c = price(app), n = make('span', 'tag'); return { el: make('li', '', button('item', [picture(kind, 48), make('span', 'words', make('span', 'row', b, n), t, c.el), make('span', 'go', icon('back'))], () => choose(kind))), t, c, n, kind }; };
-        const fill = (r, kind) => { const s = app.s, T = app.town, B = BUILDS[kind], have = T.places.filter(p => p.kind === kind).length, facts = doing(s, kind); text(r.t, B.homes && !elder(s, T, kind) && crowd(s, T) ? 'Homes enough for now' : facts.slice(0, B.slots ? 1 : 2).map(f => f[1]).join('. ')); r.c.refresh(wayTo(s, T, kind).cost); text(r.n, have ? `you have ${have}` : B.own ? 'only yours' : ''); show(r.n, have || B.own); mark(r.el, 'can', app.can(wayTo(s, T, kind).cmd).ok); };
+        const fill = (r, kind) => { const s = app.s, T = app.town, B = BUILDS[kind], have = T.places.filter(p => p.kind === kind).length, facts = doing(s, kind); text(r.t, B.homes && !elder(s, T, kind) && crowd(s, T) ? 'Homes enough for now' : facts.slice(0, B.slots ? 1 : 2).map(f => f[1]).join('. ')); r.c.refresh(wayTo(s, T, kind).cost); text(r.n, have ? `you have ${have}` : B.own ? 'only yours' : B.land ? 'only here' : ''); show(r.n, have || B.own || B.land); mark(r.el, 'can', app.can(wayTo(s, T, kind).cmd).ok); };
         function detail(s) {
             const B = BUILDS[one]; drawn = one; box.replaceChildren(); app.head({ title: B.name, back: true }); const old = elder(s, app.town, one), cost = price(app), note = make('p', 'muted'), ul = whys(app); parts = { cost, note, old, ul };
             box.append(make('div', 'intro', picture(one, 72), make('p', '', B.says)), make('ul', 'does', ...doings([...doing(s, one), ...(B.homes && crowd(s, app.town) ? [['warn', crowd(s, app.town)]] : [])])));
@@ -54,7 +55,7 @@ export function placing(app) {
     // What the neighbours would do for it here, and it for them: a sentence, and a sign over each of them.
     function around() {
         const T = app.town, own = neighbours(T, P), marks = nextTo(T, P), much = m => m.by ? share(m.by) : `${signed(m.feel)} spirits`, out = own.map(n => `${n.by + n.feel > 0 ? 'Close' : 'Too close'} to ${n.name}: ${much(n)}.`), same = new Map(); for (const m of marks) { const k = `${build(m.place).name} beside it: ${much(m)}.`; same.set(k, (same.get(k) || 0) + 1); }
-        for (const [k, n] of same) out.push(n > 1 ? `${n} × ${k}` : k); const sum = own.reduce((n, x) => n + weigh(x), 0) + marks.reduce((n, x) => n + weigh(x, true), 0), wants = !out.length && besideOf(P.kind).own.find(r => r.by + r.feel > 0);
+        for (const [k, n] of same) out.push(n > 1 ? `${n} × ${k}` : k); if (BUILDS[P.kind].radius) { const n = ringed(app.s, P); out.push(`Inside: ${count(n.inside, 'building')}. Outside: ${count(n.outside, 'place')} of work.`); } const sum = own.reduce((n, x) => n + weigh(x), 0) + marks.reduce((n, x) => n + weigh(x, true), 0), wants = !out.length && besideOf(P.kind).own.find(r => r.by + r.feel > 0);
         return { sum, says: out.join(' ') || (wants ? `It can stand here. ${upper(wants.name)} beside it would help.` : 'It can stand here.'), marks: marks.map(m => ({ p: m.place, says: m.by ? share(m.by) : signed(m.feel), good: m.by + m.feel > 0 })) };
     }
     function place() { if (!P.ok) { app.shell.say(says.textContent); says.classList.remove('nudge'); void says.offsetWidth; says.classList.add('nudge'); return; } const { kind, x, z, turn } = P, r = app.act({ do: 'build', kind, x, z, turn }); if (r.ok) { shell.endPlacing(); app.tell(`${BUILDS[kind].name}: ${sites(app.town).length > crews(app.s) ? 'it waits until a crew of builders is free.' : `the builders have begun. Ready in about ${span(buildTime(app.s, kind))}.`}`, { icon: 'build' }); } }

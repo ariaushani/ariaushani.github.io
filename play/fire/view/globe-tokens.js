@@ -17,7 +17,7 @@ const beast = (g, x, z, coat, { load, rider, neck = .3, high = .5 } = {}) => { g
 
 // ---- Buildings, by age. Each a function of g, x, z and a number for variety.
 const B = {
-    tent(g, x, z, v) { g.tube(x, 0, z, .52, 1.0, [['hide', 'hide2', 'bone'][v % 3], 'hide'], { top: .06, sides: 7, turn: v }); g.box(x + .1, 0, z + .42, .2, .42, .12, 'dark'); },
+    tent(g, x, z, v) { g.ball(x, 0, z, .56, .76, .54, [['hide', 'hide2', 'bone'][v % 3], 'hide'], { cut: .5, across: 9, down: 5, seed: v }); g.box(x + .1, 0, z + .44, .22, .36, .14, 'dark'); },
     mud(g, x, z, v) { const c = ['mud', 'plaster', 'ochre'][v % 3], h = .62 + (v % 2) * .22; g.box(x, 0, z, .92, h, .84, [c, 'plaster'], { top: ['sand', 'plaster'] }); if (v % 3 === 1) g.box(x - .18, h, z - .14, .48, .36, .46, [c, 'plaster'], { top: 'sand' }); g.box(x + .1, 0, z + .42, .2, .36, .04, 'dark'); },
     zig(g, x, z) { for (let i = 0; i < 4; i++) g.box(x, i * .34, z, 1.9 - i * .44, .34, 1.9 - i * .44, ['sand', 'brick'], { top: 'mud' }); g.box(x, 1.36, z, .4, .36, .4, 'blue', { top: 'gold' }); g.box(x, 0, z + .9, .36, .9, .5, 'plaster'); },
     timber(g, x, z, v) { house(g, x, z, .95, .5, .8, ['plaster', 'cloth', 'mud'][v % 3], [['thatch', 'tile2', 'slate'][v % 3], v % 3 ? 'tiles' : 'thatch'], .6, v % 2 ? 'x' : 'z'); },

@@ -1,10 +1,10 @@
 // The people's own history book: what happened, in their words, and beside it what the rest of the world did.
 import { AGES } from '../data/index.js';
-import { SEASON, SEASONS, yearAt } from '../sim/core.js';
+import { SEASON, seasonName, yearAt } from '../sim/core.js';
 import { headcount, home } from '../sim/town.js';
 import { block, count, each, fact, facts, icon, make, num, panel, show, switcher } from './dom.js';
 import { history as world } from '../sim/peoples.js';
-const when = (s, t) => `Year ${yearAt(s, t)}, ${SEASONS[Math.floor(t / SEASON) % 4].toLowerCase()}`;
+const when = (s, t) => `Year ${yearAt(s, t)}, ${seasonName(s, Math.floor(t / SEASON) % 4).toLowerCase()}`;
 
 panel('book', {
     title: s => `The book of ${s.name}`, icon: 'book', says: 'What your people will remember.', size: 'page',

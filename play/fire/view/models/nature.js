@@ -4,7 +4,7 @@
 //
 // Trees      pine birch oak olive palmtree cypress acacia jungle      { v, season }    which grow where: TREES
 //            deadtree { v }  stump { v }
-// Plants     bush berrybush flowers { v, season }  tallgrass reeds cactus { v }
+// Plants     bush berrybush flowers { v, season }  tallgrass reeds cactus tamarisk thornbush { v }
 //            crop { kind: 'wheat' | 'greens' | 'flax' | 'rice', step: 0 sown, 1 sprouting, 2 green, 3 ripe, 4 cut; w, d: size of the patch, 2.7 × 2.7 }
 // Stone      rock boulder { v, on: 'earth' | 'sand' | 'moon' | 'mars' | 'ice' }  iceblock { v }
 // Spots [2, 2], what the land gives (see `spots` in sim/land.js)
@@ -69,6 +69,9 @@ export const TREES = {
     cold: { 1: ['birch', 'oak'], 2: ['pine'], 3: ['pine'], 4: ['deadtree', 'pine'] }, mild: { 1: ['oak', 'oak', 'birch'], 2: ['pine'], 3: ['oak'], 4: ['oak', 'bush'] }, dry: { 1: ['olive', 'cypress', 'oak'], 2: ['cypress'], 3: ['palmtree'], 4: ['olive', 'olive', 'cypress', 'deadtree'] },
     hot: { 1: ['acacia', 'acacia', 'oak'], 2: ['acacia'], 3: ['palmtree'], 4: ['acacia', 'bush', 'deadtree'] }, wet: { 1: ['jungle', 'jungle', 'oak'], 2: ['jungle'], 3: ['palmtree'], 4: ['jungle', 'bush'] }, desert: { 1: ['acacia', 'palmtree'], 2: ['cactus'], 3: ['palmtree', 'palmtree', 'cactus'], 4: ['cactus', 'deadtree', 'acacia'] }
 };
+// Cacti belong to the Americas, and olive trees to the lands round one sea. Elsewhere grows what grows there: tamarisks, thorn bushes, acacias, and date palms near the water.
+const OLD = { desert: { 1: ['acacia', 'tamarisk'], 2: ['tamarisk'], 3: ['palmtree', 'palmtree', 'tamarisk'], 4: ['thornbush', 'tamarisk', 'deadtree', 'acacia'] } }, NEW = { dry: { 1: ['oak', 'bush'], 2: ['pine'], 3: ['palmtree'], 4: ['cactus', 'bush', 'oak', 'deadtree'] } }, OLDUNDER = { desert: ['rock', 'thornbush', 'tallgrass', 'tallgrass', 'tamarisk', 'deadtree'] };
+export const treesOf = (climate, america) => (america ? NEW : OLD)[climate] || TREES[climate] || TREES.mild, underOf = (climate, america) => !america && OLDUNDER[climate] || UNDER[climate] || UNDER.mild;
 // Small things that grow between the trees.
 export const UNDER = { cold: ['tallgrass', 'bush', 'rock', 'stump'], mild: ['flowers', 'tallgrass', 'bush', 'rock'], dry: ['tallgrass', 'bush', 'rock', 'flowers'], hot: ['tallgrass', 'tallgrass', 'bush', 'rock'], wet: ['bush', 'flowers', 'tallgrass', 'bush'], desert: ['rock', 'cactus', 'tallgrass', 'deadtree'] };
 
@@ -118,6 +121,16 @@ const plants = {
     flowers(g, { v = 0, season = 1 }) { if (season === 3) return void plants.tallgrass(g, { v: 2 }); const c = [['berry', 'flower', 'white'], ['purple', 'pink', 'white'], ['orange', 'yellow', 'red']][v]; g.move(SWAY, [0, 0, 0], g => { for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .08 + i * .038, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .17 + (i % 3) * .06; spike(g, [x, 0, z], [x * 1.1, h + .03, z * 1.1], .032, soft('leaf3')); if (season < 2 || i % 3 === 0) dot(g, x * 1.1, h, z * 1.1, .11, soft(c[i % 3])); } }); },
     tallgrass(g, { v = 0, season = 1 }) { const c = [['leaf3', 'leaf'], ['straw', 'reed'], [[150, 140, 88], [118, 112, 72]]][season > 1 ? Math.max(1, v) : v]; g.move(SWAY, [0, 0, 0], g => { for (let i = 0; i < 13; i++) { const a = i * 2.4, r = .05 + i * .02, x = Math.cos(a), z = Math.sin(a), h = .30 + by(i, v) * .24; spike(g, [x * r, 0, z * r], [x * (r + .14), h, z * (r + .14)], .034, soft(c[i % 2])); } }); },
     reeds(g, { v = 0 }) { g.move(SWAY, [0, -.1, 0], g => { for (let i = 0; i < 14; i++) { const a = i * 2.4 + v, r = .05 + i * .028, x = Math.cos(a), z = Math.sin(a), h = .55 + by(i, v) * .35; spike(g, [x * r, -.12, z * r], [x * (r + .12), h, z * (r + .12)], .038, soft(i % 3 ? 'leaf3' : 'reed')); if (i % 4 === 1) { spike(g, [x * r, -.1, z * r], [x * r, h + .18, z * r], .024, 'reed'); g.tube(x * r, h - .10, z * r, .045, .19, 'fur', { sides: 4 }); } } }); },
+    // Bent by the wind: thin grey-green plumes on many stems, a little pink where it flowers.
+    tamarisk(g, { v = 0 }) {
+        const h = [1.25, 1.55, .95][v], lean = [.10, -.14, .06][v], c = [[118, 142, 108], [134, 152, 112], [104, 130, 104]], stems = [[-.34, .10], [.30, .16], [.04, -.32], [.10, .34], [-.12, -.10]]; g.tube(0, 0, 0, .13, .18, [[112, 84, 70], 'bark'], { sides: 5, top: .09 });
+        for (const [x, z] of stems) spike(g, [x * .15, .08, z * .15], [x + lean, h * .72, z], .055, [[112, 84, 70], 'bark'], 4);
+        g.move(SWAY, [0, .3, 0], g => { stems.forEach(([x, z], i) => { const y = h * (.70 + by(i, v) * .24); crown(g, x + lean, y, z, .27, .34, .25, c[i % 3], v * 5 + i, 6, 4); for (const s of [-1, 1]) spike(g, [x + lean, y + .10, z], [x + lean * 1.7 + s * .24, y + .34 + by(v, i) * .12, z + s * .10], .045, soft(c[(i + 1) % 3])); }); if (v !== 2) ring(4, (x, z) => dot(g, lean + x * .30, h * .98, z * .28, .085, [206, 152, 164]), v); });
+    },
+    // Low, round and grey, more thorns than leaves.
+    thornbush(g, { v = 0 }) {
+        const c = [[142, 128, 104], 'bark'], n = [13, 16, 10][v]; g.move(SWAY, [0, 0, 0], g => { crown(g, 0, .20, 0, .30, .20, .28, [120, 132, 86], v + 2, 7, 3); for (let i = 0; i < n; i++) { const a = i * 2.4 + v, u = Math.cos(a), w = Math.sin(a), k = .30 + by(i, v) * .20, y = .20 + (i % 4) * .09; spike(g, [u * .05, .02, w * .05], [u * k, y, w * k], .036, c); spike(g, [u * k * .6, y * .62, w * k * .6], [u * k * .6 - w * .13, y * .62 + .14, w * k * .6 + u * .13], .026, c); } });
+    },
     cactus(g, { v = 0 }) {
         const c = [[84, 138, 82], 'stripes']; if (v === 0) { g.tube(0, 0, 0, .14, 1.15, S(c), { sides: 7, top: .13, lid: false }); g.tube(0, 1.15, 0, .13, .12, S(c), { sides: 7, top: .05 }); for (const [s, y, h] of [[1, .46, .46], [-1, .66, .34]]) { g.beam([s * .08, y, 0], [s * .34, y + .04, 0], .13, S(c)); g.tube(s * .34, y - .02, 0, .085, h, S(c), { sides: 6, top: .05 }); } dot(g, 0, 1.25, 0, .13, 'pink'); }
         else if (v === 1) { for (const [x, y, z, r] of [[0, .22, 0, .20], [.20, .48, .02, .16], [-.17, .50, .02, .17], [.05, .72, 0, .15]]) g.ball(x, y, z, r, r * 1.15, .06, [[96, 150, 84], 'plain'], { across: 6, down: 4 }); for (const [x, y] of [[.28, .66], [.14, .68], [-.26, .68], [.0, .88], [.12, .87]]) dot(g, x, y, .02, .09, 'berry'); }
@@ -179,9 +192,9 @@ const PACK = { any: [['reed', 'thatch'], ['cloth', 'hide']], food: [['cloth', 'h
 
 export const animals = {
     deer(g, { v = 0, graze = 0 }) {
-        const c = [[158, 98, 58], [184, 122, 74], [196, 136, 86]][v], k = [1, .92, .66][v]; g.at(0, 0, 0, 0, k, g => {
-            legs(g, .07, .19, -.20, .30, .048, [[118, 74, 48], 'plain']); loft(g, [{ y: .42, z: -.31, w: .055, h: .07, skin: 'linen' }, { y: .41, z: -.25, w: .085, h: .10 }, { y: .40, z: 0, w: .088, h: .095 }, { y: .43, z: .24, w: .075, h: .105 }], c); g.box(0, .44, -.33, .05, .09, .05, 'white');
-            g.move(HEAD, [0, .45, .22], g => { const N = graze ? [[.45, .20], [.30, .38], [.12, .44], [.05, .54]] : [[.46, .20], [.66, .32], [.70, .38], [.64, .54]]; loft(g, [{ y: N[0][0], z: N[0][1], w: .05, h: .075 }, { y: N[1][0], z: N[1][1], w: .038, h: .05 }], c, { sides: 4, ends: 0 }); loft(g, [{ y: N[2][0], z: N[2][1] - .04, w: .045, h: .05 }, { y: N[3][0], z: N[3][1], w: .026, h: .03 }], c, { sides: 4 }); const y = N[2][0], z = N[2][1]; g.box(0, N[3][0] - .02, N[3][1] + .005, .045, .04, .03, 'ink'); for (const s of [-1, 1]) { spike(g, [s * .03, y + .03, z - .05], [s * .14, y + .09, z - .08], .03, c); if (v === 0) { spike(g, [s * .025, y + .03, z - .02], [s * .20, y + .30, z - .10], .032, HORN, 4); spike(g, [s * .10, y + .13, z - .05], [s * .16, y + .22, z + .12], .026, HORN); spike(g, [s * .15, y + .21, z - .07], [s * .30, y + .25, z + .02], .026, HORN); } } });
+        const c = [[158, 98, 58], [184, 122, 74], [196, 136, 86], [240, 237, 230]][v], k = [1, .92, .66, 1][v], H = v === 3 ? soft([148, 116, 86]) : HORN; g.at(0, 0, 0, 0, k, g => {
+            legs(g, .07, .19, -.20, .30, .048, [v === 3 ? [214, 208, 198] : [118, 74, 48], 'plain']); loft(g, [{ y: .42, z: -.31, w: .055, h: .07, skin: 'linen' }, { y: .41, z: -.25, w: .085, h: .10 }, { y: .40, z: 0, w: .088, h: .095 }, { y: .43, z: .24, w: .075, h: .105 }], c); g.box(0, .44, -.33, .05, .09, .05, 'white');
+            g.move(HEAD, [0, .45, .22], g => { const N = graze ? [[.45, .20], [.30, .38], [.12, .44], [.05, .54]] : [[.46, .20], [.66, .32], [.70, .38], [.64, .54]]; loft(g, [{ y: N[0][0], z: N[0][1], w: .05, h: .075 }, { y: N[1][0], z: N[1][1], w: .038, h: .05 }], c, { sides: 4, ends: 0 }); loft(g, [{ y: N[2][0], z: N[2][1] - .04, w: .045, h: .05 }, { y: N[3][0], z: N[3][1], w: .026, h: .03 }], c, { sides: 4 }); const y = N[2][0], z = N[2][1]; g.box(0, N[3][0] - .02, N[3][1] + .005, .045, .04, .03, 'ink'); for (const s of [-1, 1]) { spike(g, [s * .03, y + .03, z - .05], [s * .14, y + .09, z - .08], .03, c); if (v === 0 || v === 3) { spike(g, [s * .025, y + .03, z - .02], [s * .20, y + .30, z - .10], .032, H, 4); spike(g, [s * .10, y + .13, z - .05], [s * .16, y + .22, z + .12], .026, H); spike(g, [s * .15, y + .21, z - .07], [s * .30, y + .25, z + .02], .026, H); } } });
         });
     },
     cattle(g, { v = 0, graze = 0, yoke = 0 }) {
