@@ -53,7 +53,7 @@ export function step(V, s) {
     for (const k of IDS) s.d[k] = clamp(s.d[k] - w * (IDS.some(o => o !== k && s.d[o] < 12) ? 1.5 : 1));
     if (m.fairness < 25) s.d.people = clamp(s.d.people - .16 * dy); if (m.freedom < 25) s.d.belief = clamp(s.d.belief - .16 * dy); if (m.nature < 25) s.d.economy = clamp(s.d.economy - .18 * dy);
     for (const k of FEELS) m[k] += (50 - m[k]) * .004 * dy;
-    const want = [60, 600, 3600][s.era] * (.35 + s.d.people / 100 + s.d.economy / 200); s.pop += (want - s.pop) * .05 * dy; crisis(V, s, dy); s.warn = warnings(s); falling(V, s, dy);
+    const want = [60, 600, 3600][s.era] * (.35 + s.d.people / 100 + s.d.economy / 200); s.pop += (want - s.pop) * .05 * dy; crisis(V, s, dy); s.warn = warnings(s); fade(s, dy); falling(V, s, dy);
     V.tick?.(s); if (s.y >= YEARS && !s.over && !s.ruin && !V.asks?.(s)) finish(V, s, 'stands');
 }
 
@@ -62,13 +62,13 @@ export function step(V, s) {
 function crisis(V, s) {
     const c = s.crisis; if (!c) { const next = WHEN.find(([id, y]) => s.y >= y && !s.came[id]); if (!next) return; const [id, , lead] = next; s.came[id] = year(s); s.crisis = { id, from: s.y, at: s.y + lead, phase: 'told', until: s.y + lead + 7, eased: 0 }; s.news.push({ type: 'crisis', id, phase: 'told' }); note(s, CRISES[id].told, CRISES[id].icon); return; }
     if (c.phase === 'told' && s.y >= c.at) { c.phase = 'here'; s.news.push({ type: 'crisis', id: c.id, phase: 'here' }); note(s, CRISES[c.id].here, CRISES[c.id].icon); V.struck?.(s, c); }
-    if (c.phase === 'here' && s.y >= c.until && !(V.holds?.(s))) { blow(s, c); s.crisis = null; }
+    if (c.phase === 'here' && s.y >= c.until && !(V.holds?.(s))) { blow(V, s, c); s.crisis = null; }
 }
 // How well the society can stand against a crisis by itself, 0 to 1.
 export function ready(s, id = s.crisis?.id) { const B = BLOWS[id]; if (!B) return 0; let v = 0; for (const k in B.by) v += s.d[k] / 100 * B.by[k]; return clamp((v - .3) * 1.1 + (s.m[B.mood] - 50) / 220, 0, .75); }
-function blow(s, c) {
+function blow(V, s, c) {
     const B = BLOWS[c.id], left = clamp(1 - ready(s, c.id) * .55 - c.eased * .75, .08, 1.5) * [.8, 1, 1.15][s.era], by = {}; for (const k in B.hurts) by[k] = -Math.round(B.hurts[k] * left); change(s, by, CRISES[c.id].name[0].toLowerCase() + CRISES[c.id].name.slice(1)); const well = left < .62; s.last = { id: c.id, well, left }; if (well) s.met = (s.met || 0) + 1;
-    s.news.push({ type: 'crisis', id: c.id, phase: 'after', well }); note(s, CRISES[c.id][well ? 'eased' : 'hard'], well ? 'check' : 'sad');
+    s.news.push({ type: 'crisis', id: c.id, phase: 'after', well }); note(s, V.after?.(s, c, well) || CRISES[c.id][well ? 'eased' : 'hard'], well ? 'check' : 'sad'); // V.after: the version's own words for how it was met
 }
 
 /* ---------- the fall, the ruins, the end ---------- */
@@ -78,6 +78,8 @@ function falling(V, s, dy) {
     const down = IDS.filter(k => s.d[k] <= .5), weak = IDS.filter(k => s.d[k] < 9); for (const k of IDS) s.low[k] = down.includes(k) ? (s.low[k] || 0) + dy : 0; s.low.two = weak.length > 1 ? (s.low.two || 0) + dy : 0;
     const why = IDS.find(k => s.low[k] >= LAST) || (s.low.two >= LAST ? 'two' : null); if (why) fall(V, s, why);
 }
+// Old harm is forgotten little by little, so that a fall names what one still remembers.
+const fade = (s, dy) => { if (s.t % 10) return; for (const k in s.toll || {}) for (const w in s.toll[k]) s.toll[k][w] *= 1 - .15 * dy; };
 // What did most of the harm there, the worst first: at most three.
 const because = (s, why) => { const all = {}; for (const k of why in s.d ? [why] : IDS) for (const w in s.toll?.[k] || {}) all[w] = (all[w] || 0) + s.toll[k][w]; return Object.keys(all).sort((a, b) => all[b] - all[a]).slice(0, 3); };
 export function fall(V, s, why) {
