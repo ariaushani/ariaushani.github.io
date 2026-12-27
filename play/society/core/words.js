@@ -13,14 +13,14 @@ export const MOODS = {
 };
 export const ERAS = ['Village', 'Town', 'City'];
 
-// The eight crises, in the order in which they come. told: the first sign · here: when it strikes · eased: when it was met well · hard: when it was not
+// The eight crises, in the order in which they come. told: the first sign · here: when it strikes · eased: when it was met well, true whether they fought, paid or hid · hard: when it was not
 export const CRISES = {
     lowriver: { name: 'The river stays low', icon: 'dry', told: 'The river should have risen by now.', here: 'The fields crack. There is one harvest left in the stores.', eased: 'It was a thin year, and nobody starved.', hard: 'The fields gave nothing, and the old went hungry first.' },
-    strangers: { name: 'Strangers at the gate', icon: 'person', told: 'Dust on the road. Many feet, no carts.', here: 'Three hundred people sit outside. They have walked for a month.', eased: 'By winter nobody could say who had come and who had been here.', hard: 'They waited, and then they took what they needed.' },
+    strangers: { name: 'Strangers at the gate', icon: 'person', told: 'Dust on the road. Many feet, no carts.', here: 'Three hundred people sit outside. They have walked for a month.', eased: 'By winter the road was empty again, and nobody lay awake at the gate.', hard: 'They waited, and then they took what they needed.' },
     fever: { name: 'The fever', icon: 'health', told: 'A boatman is shivering in the sun.', here: 'Every third house has a cloth on its door.', eased: 'It went from house to house, and then it stopped.', hard: 'They ran out of cloth for the doors.' },
-    thief: { name: 'The empty granary', icon: 'food', told: 'The scribe counts twice, and says nothing.', here: 'Half the grain is sand. Somebody has known it for years.', eased: 'It was said aloud, and it hurt, and it healed.', hard: 'Everybody knows now, and nobody says it to you.' },
-    raiders: { name: 'Boats at night', icon: 'sword', told: 'Fires on the river, where nobody lives.', here: 'Forty boats without a light. They know where the grain is.', eased: 'They saw the wall, and rowed on.', hard: 'They took the grain, and some of the children.' },
-    strike: { name: 'Nobody works today', icon: 'people', told: 'The builders eat slowly this morning.', here: 'The tools lie in a row in front of your door.', eased: 'In the evening one of them picked up his hammer.', hard: 'The tools are still there. The builders are not.' },
+    thief: { name: 'The empty granary', icon: 'food', told: 'The scribe counts twice, and says nothing.', here: 'Half the grain is sand. Somebody has known it for years.', eased: 'It hurt, and by the next harvest it had healed.', hard: 'Everybody knows now, and nobody says it to you.' },
+    raiders: { name: 'Boats at night', icon: 'sword', told: 'Fires on the river, where nobody lives.', here: 'Forty boats without a light. They know where the grain is.', eased: 'In the morning the river was empty again.', hard: 'They took the grain, and some of the children.' },
+    strike: { name: 'Nobody works today', icon: 'people', told: 'The builders eat slowly this morning.', here: 'The tools lie in a row in front of your door.', eased: 'By evening somebody was hammering again.', hard: 'The tools are still there. The builders are not.' },
     fire: { name: 'Fire in the lanes', icon: 'fire', told: 'It has not rained, and the roofs are dry as bread.', here: 'It jumps from roof to roof, faster than one can run.', eased: 'Two lanes are black. The rest is standing.', hard: 'In the morning one can see right through the town.' },
     highriver: { name: 'The river does not stop rising', icon: 'water', told: 'The water is at the last mark, and it is still raining in the south.', here: 'The river has come up the steps, and through the door.', eased: 'It took the lower town, and left the people.', hard: 'It took what two hundred years had built, in one night.' }
 };

@@ -115,7 +115,7 @@ function table(s, q) {
             if (best) picks = [...picks.slice(0, 2), best]; if (!sk) text += ` ${SKILLS[D.not[0]].not}`;
         }
         who = D.who === 'reg' ? x.reg : D.who === 'kin' ? x.kin : D.who === 'mate' ? x.mate : D.who === 'a' ? c.a : D.who === 'b' ? c.b : null; sub = q.kind === 'lesson' || q.kind === 'heart' && D.who === 'a' || q.key === 'fever' || q.key === 'grove' ? c.a : who; if (q.kind === 'storm' && x.kin && (q.back || picks.some(p => [T.HELP.post, T.HELP.sour, T.HELP.ship].includes(p))) && q.key !== 'fever') sub = x.kin; who = who ? who === x.reg && !x.reg.id ? { name: who.n, sex: who.sex, seed: who.seed, age: age(s, who), role: who.role || 'ruler' } : seen(s, who) : cast(s, D.who, q.key);
-        if (q.key === 'passed') who.sex = x.you.sex === 'm' ? 'f' : 'm';
+        if (q.key === 'passed') { who.sex = x.you.sex === 'm' ? 'f' : 'm'; who.name = fill(s, who.name, c); }
     }
     c.sub = sub; const nat = NATURES[x.you.nat]; let open = picks.length;
     const out = picks.map((p, i) => {
