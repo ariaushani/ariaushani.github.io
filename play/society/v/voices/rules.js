@@ -97,11 +97,13 @@ function fell(s) {
 /* ---------- speaking ---------- */
 
 const nameOf = w => w.who ? CAST[w.who].name : w.name;
+// The order of the answers says nothing: it is another one for each question and each game, and the same each time one looks.
+const mixed = (list, n) => { const out = list.slice(); for (let i = out.length - 1, h = n * 2654435761 >>> 0; i > 0; i--) { h = (h ^ h >>> 15) * 2246822519 >>> 0; const j = h % (i + 1); [out[i], out[j]] = [out[j], out[i]]; } return out; };
 function asks(s) {
     const x = s.x, t = x.talk; if (!t) return null;
     if (t.find) { const C = CAST[t.find], L = look(s, t.find), now = s.crisis && C.helps[s.crisis.id]; if (x.cold[t.find]) return { id: `find_${t.find}_${t.n}`, who: { ...L, name: C.name }, text: C.cold, still: true, picks: [{ id: 'sorry', label: 'I am sorry', hint: 'Next time they may help' }, { id: 'leave', label: 'Go away again', hint: 'Nothing changes' }] };
         return { id: `find_${t.find}_${t.n}`, who: { ...L, name: C.name }, text: C.hello, still: true, picks: [x.deeds[t.find] ? null : { id: 'deed', label: C.deed[0], hint: `${now ? 'Helps now. ' : ''}${C.deed[1]}` }, { id: 'news', label: 'What do people say?', hint: 'Hear what is coming' }, { id: 'leave', label: 'I only wanted to see you', hint: 'Costs nothing' }].filter(Boolean) }; }
-    const w = x.wait.find(w => w.k === t.k); if (!w) return null; const v = BY[w.id]; return { id: `${v.id}_${w.k}`, who: { seed: w.seed, sex: w.sex, age: w.age, role: w.role, like: w.like, name: nameOf(w) }, text: say(v.text, s), still: true, picks: v.picks.map(([id, label, hint, fx]) => ({ id, label: say(label, s), hint: breaks(s, parts(fx)) ? `${hint}. Not what you told ${x.word.who}` : hint })) };
+    const w = x.wait.find(w => w.k === t.k); if (!w) return null; const v = BY[w.id]; return { id: `${v.id}_${w.k}`, who: { seed: w.seed, sex: w.sex, age: w.age, role: w.role, like: w.like, name: nameOf(w) }, text: say(v.text, s), still: true, picks: mixed(v.picks, s.seed + w.k * 31).map(([id, label, hint, fx]) => ({ id, label: say(label, s), hint: breaks(s, parts(fx)) ? `${hint}. Not what you told ${x.word.who}` : hint })) };
 }
 const seeable = s => KEYS.filter(k => s.x.met[k] && alive(s, k) && !s.x.wait.some(w => w.who === k));
 function moves(s) {
