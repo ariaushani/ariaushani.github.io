@@ -4,7 +4,7 @@
 .sv-hit { position: absolute; inset: 0; box-shadow: inset 0 0 0 5px var(--bad); opacity: 0; } .sv-hit.on { animation: sv-hit .7s ease-out; } @keyframes sv-hit { from { opacity: 1; } }
 
 /* a trouble: a disc of 56 px with a ring that runs down, and a thread to its place */
-.sv-t { position: absolute; left: 0; top: 0; width: 56px; height: 56px; margin: -28px 0 0 -28px; display: grid; place-items: center; color: var(--ink); will-change: transform; }
+.sv-t { position: absolute; left: 0; top: 0; width: 56px; height: 56px; margin: -28px 0 0 -28px; display: grid; place-items: center; color: var(--ink); will-change: translate; }
 .sv-t::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgb(7 9 12 / .92); }
 .sv-t::after { content: ''; position: absolute; inset: -3px; }
 .sv-t svg.ring { position: absolute; inset: 0; width: 56px; height: 56px; transform: rotate(-90deg); } .ring circle { fill: none; stroke-width: 5; } .ring .bed { stroke: #2d3640; } .ring .run { stroke: var(--ink); stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--k, 1) * 100); transition: stroke-dashoffset .26s linear; } .ring .job { stroke: var(--go); stroke-width: 4; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--w, 0) * 100); transition: stroke-dashoffset .26s linear; opacity: 0; }
