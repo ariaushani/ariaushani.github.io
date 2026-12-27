@@ -45,7 +45,7 @@ export const ASKS = [
     q('wells', 0, 'swift', 'people', 'The old walk an hour for water. We can have wells soon, or good ones.',
         stay(o('Dig five this month', 'Water at once, sand one day', 'Quick wells', { people: 12, economy: -4 }, 'Five holes, five buckets, much laughing.', ['Nobody has to carry water any more.', { people: 6 }], ['Three of the five have filled with sand.', { people: -7 }]), 'jar', 'The jar at the last of the five wells.'),
         stay(o('Line one with stone', 'Thirsty years, then water for good', 'The stone well', { people: 6, belief: 2, economy: -4 }, 'The diggers have come to rock, and swear.', ['They are still digging, and still thirsty.', { people: -3 }], ['The water is cold, even in the driest month.', { people: 11 }]), 'well', 'The stone well, with a hollow where the rope runs.')),
-    q('fence', 0, 'open', 'military', 'Strangers sit down at our fire at night. Some bring news, some bring lice.',
+    q('fence', 0, 'open', 'military', 'Strangers sit down at our fire at night. Some bring news, some eat for two.',
         o('Let them sit', 'Tight benches first, new crafts in time', 'A seat for strangers', { people: 8, military: -3 }, 'There is always one bowl more than people now.', ['Two sacks have left with the guests.', { military: -3 }], ['A guest once showed them how to glaze. Now the whole river buys these pots.', { economy: 9 }]),
         o('Put up a fence', 'Quiet nights, then a lonely bank', 'The fence', { military: 10, economy: -3 }, 'Reed and thorn, as high as a man.', ['Nothing has been stolen since then.', { people: 6 }], ['Traders row past, and do not even slow down.', { economy: -7 }])),
     q('cord', 0, 'trust', 'economy', 'The harvest goes into one pit. Nobody knows who brought how much.',
