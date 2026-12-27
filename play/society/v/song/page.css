@@ -25,3 +25,7 @@
 
 @media (min-width: 760px) { .foot.ofsong { width: 460px; } .dock.song { padding: 10px 0 8px; } .sstate { padding: 0 18px 8px; } .song:not(.open) .sline { height: 28px; padding-left: 18px; } .shead { padding: 6px 18px 12px; min-height: 96px; } .open .sline { height: 58px; padding-left: 18px; } }
 .open .tie { left: calc(50% - 10px); width: 20px; height: 9px; margin-top: -4.5px; }
+
+/* The way out, always there while the song lies open and time rests. */
+.sshut { position: absolute; right: 0; bottom: 100%; z-index: 3; min-height: 44px; padding: 0 16px; background: var(--bg); color: var(--ink); font-size: 16px; } .sshut[hidden] { display: none; }
+.song.open:has(> .sshut:not([hidden])) { margin-top: 44px; }
