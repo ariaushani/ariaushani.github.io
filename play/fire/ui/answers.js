@@ -9,7 +9,7 @@ const SIGN = { spirits: 'spirits', grow: 'person', gathers: 'people', homes: 'ho
     raid: 'sword', stand: 'sword', attack: 'sword', callfriends: 'sword', warwith: 'sword', giveway: 'warn', broken: 'build', rival: 'peoples', treaty: 'envoy', untreaty: 'envoy', peace: 'envoy', stopwar: 'envoy', teach: 'idea', mend: 'peoples', join: 'people', quarrel: 'peoples' };
 const WORD = { person: 'growth', build: 'building', army: 'strength', wall: 'safety', trade: 'traders', peoples: 'trust', idea: 'ideas', envoy: 'promises', sword: 'a fight', warn: 'a loss', store: 'room in your stores', home: 'homes', laws: 'laws', scout: 'scouts' };
 const signOf = t => { if (t.sign) return SIGN[t.sign] || t.sign; const [a, b] = (t.key || '').split(/[.@]/); return a === 'make' ? t.key.includes('.') ? b : { hunt: 'hides', herds: 'horses', fish: 'fish', harbour: 'ships', farm: 'food', forage: 'food', metal: 'metal', vein: 'metal', kiln: 'bricks', market: 'coin', wood: 'wood', stone: 'stone', learn: 'idea' }[b] || 'build' : SIGN[a] || 'star'; };
-function hint(all, age) {
+export function hint(all, age) {
     const seen = new Set(), list = []; for (const t of all) { const at = signOf(t), key = `${at}${t.good}`; if (t.pays) { list.unshift(make('li', 'pays', icon(at), told(t, age).split(' ')[0], make('span', 'vh', ` ${told(t, age).split(' ').slice(1).join(' ')}`))); continue; } if (seen.has(key)) continue; seen.add(key); list.push(make('li', t.good ? 'good' : t.good === false ? 'bad' : '', icon(at), t.good === null || t.good === undefined ? '' : t.good ? '+' : '−', make('span', 'vh', ` ${WORD[at] || at}`))); }
     return list.length ? make('ul', 'hint', ...list.slice(0, 5)) : null;
 }

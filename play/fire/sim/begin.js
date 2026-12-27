@@ -4,7 +4,7 @@
 import { GOODS, nowGoods } from '../data/index.js';
 import { BEGIN, HUNTS } from '../data/begin.js';
 import { YEAR, act, clamp, command, everySecond, kept, listed, news, plural, remember, source, span, touch } from './core.js';
-import { acts, apply, happen, tell } from './story.js';
+import { acts, apply, happen, tell, turning } from './story.js';
 import { assign, build, count, home, leave, siteFor, sites, usable } from './town.js';
 import { learn } from './research.js';
 import { bestOf, guides, howTo } from './advice.js';
@@ -14,6 +14,7 @@ import { questions } from './ask.js';
 import { waysTo } from './trade.js';
 import { habits } from './bot.js';
 import { roll } from './rng.js';
+import { here } from './words.js';
 
 begun.push(s => {
     const B = BEGIN[s.calling], T = home(s), b = s.begin = { t: s.t, ch: s.story.chapter }; if (B.knows) learn(s, B.knows); if (s.calling === 'fire') b.free = true; if (s.calling === 'river' && s.rival) s.rival.next = s.t + 150; /* the boat meets them first */
@@ -51,10 +52,12 @@ command('hunt', {
 const words = got => listed(Object.entries(got).map(([g, n]) => `${n} ${GOODS[g].name.toLowerCase()}`));
 acts.hunt = { do: (s, e) => { act(s, { do: 'hunt', how: e.how }); }, says: (s, e) => `${plural(party(s), 'hunter')} away for ${span(HUNTS[e.how].time)}, for ${words(brings(s, e.how))}` };
 function back(s, h) {
-    const T = home(s), H = HUNTS[h.how], well = roll(s) < H.chance, all = well ? H.well : H.badly, text = all[(s.tally.hunts || 0) % all.length], first = !s.tally.hunts, got = brings(s, h.how, h.n, h.k * (well ? 1 : .4)), stood = [{ key: 'guard', by: 4, why: 'What we stood up to' }, { key: 'strength', by: .04, why: 'What we stood up to' }], does = [...Object.entries(got).map(([good, add]) => ({ good, add })), ...(first ? stood : [])];
+    const T = home(s), H = HUNTS[h.how], well = roll(s) < H.chance, all = well ? H.well : H.badly, text = here(s, all[(s.tally.hunts || 0) % all.length]), first = !s.tally.hunts, got = brings(s, h.how, h.n, h.k * (well ? 1 : .4)), stood = [{ key: 'guard', by: 4, why: 'What we stood up to' }, { key: 'strength', by: .04, why: 'What we stood up to' }], does = [...Object.entries(got).map(([good, add]) => ({ good, add })), ...(first ? stood : [])];
     s.hunt = { last: s.t }; T.away = 0; news(s, { type: 'hunt', n: h.n }); s.tally.hunts = (s.tally.hunts || 0) + 1; s.tally.hunted = (s.tally.hunted || 0) + Object.values(got)[0]; apply(s, does); assign(s, T); if (!well) leave(s, T, 1, 'Lost on the great hunt');
     if (first) remember(s, `The first great hunt. ${text}`, 'hides'); news(s, { type: 'echo', now: true, icon: 'hides', title: well ? 'Back from the great hunt' : 'They came back early', text, tells: tell(s, does) });
 }
+// Whoever is out when the age turns has long come home.
+turning.push(s => { const h = s.hunt?.out; if (!h) return; s.hunt = {}; home(s).away = 0; apply(s, Object.entries(brings(s, h.how, h.n, h.k)).map(([good, add]) => ({ good, add }))); });
 
 /* ---------- the way there ---------- */
 

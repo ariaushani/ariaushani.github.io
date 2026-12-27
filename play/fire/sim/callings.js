@@ -51,10 +51,10 @@ aftermath.push((s, D, ready) => { if (ready && s.calling === 'spear') apply(s, [
 
 /* ---------- the vows ---------- */
 
-export const vows = s => Object.entries(s.vows).map(([v, a]) => ({ id: v, title: VOWS[v].title, ...VOWS[v].answers[a] }));
+export const vows = s => Object.entries(s.vows).map(([v, a]) => ({ id: v, title: here(s, VOWS[v]).title, ...here(s, VOWS[v]).answers[a] }));
 source(s => vows(s).flatMap(v => v.does.map(([key, by]) => ({ key, by: fading(s, by), why: v.label }))));
 acts.vow = {
-    do(s, e) { const a = VOWS[e.vow]?.answers[e.id]; if (!a) return; s.vows[e.vow] = e.id; for (const k of a.open || []) s.open[k] = true; if (a.flag) s.flags[a.flag] = true; remember(s, `${VOWS[e.vow].title} ${a.label}. ${a.says}`, 'fire'); touch(s); assign(s, home(s)); },
+    do(s, e) { const V = here(s, VOWS[e.vow]), a = V?.answers[e.id]; if (!a) return; s.vows[e.vow] = e.id; for (const k of a.open || []) s.open[k] = true; if (a.flag) s.flags[a.flag] = true; remember(s, `${V.title}${/\?$/.test(V.title) ? '' : ':'} ${a.label}. ${a.says}`, 'fire'); touch(s); assign(s, home(s)); },
     means: (s, e) => promise(e.vow, e.id)
 };
 export const nextVow = s => !binds(s) ? null : Object.keys(VOWS).find(id => VOWS[id].age === s.age && !s.vows[id] && (!VOWS[id].own || VOWS[id].own === s.calling) && s.story.chapter >= VOWS[id].chapter && (!VOWS[id].tech || s.tech.done[VOWS[id].tech])) || null;
@@ -83,5 +83,5 @@ command('mend', {
     can: (s, c) => { const T = home(s), p = place(T, c.place); return !p || !MARKS[p.mark] || !open(p) ? [{ text: 'There is nothing to make good here.' }] : missing(s, T, mendCost(s, p)); },
     act: (s, c) => { const T = home(s), p = place(T, c.place), M = here(s, MARKS[p.mark]), cost = mendCost(s, p); for (const g in cost) T.goods[g] -= cost[g]; p.kind = 'memorial'; s.tally.mended = (s.tally.mended || 0) + 1; remember(s, `${M.label}. ${M.then}`, 'check'); news(s, { type: 'healed', place: p.id, text: M.then }); assign(s, T); }
 });
-advisers.push((s, T, add) => { const p = marks(s).find(p => open(p) && !missing(s, T, mendCost(s, p)).length); if (p) add(1, `mark.${p.mark}`, `${here(s, MARKS[p.mark]).name}: you could make it good.`, { why: MARKS[p.mark].says, do: { label: 'Show it', show: { place: p.id } } }); });
+advisers.push((s, T, add) => { const p = marks(s).find(p => open(p) && !missing(s, T, mendCost(s, p)).length); if (p) add(1, `mark.${p.mark}`, `${here(s, MARKS[p.mark]).name}: you could make it good.`, { why: here(s, MARKS[p.mark]).says, do: { label: 'Show me', show: { place: p.id } } }); });
 habits.push(s => { const p = marks(s).find(open); return !!p && act(s, { do: 'mend', place: p.id }).ok; });

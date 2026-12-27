@@ -1,6 +1,6 @@
 // The names of our own people, and what the first six become known for. Invented, short, and easy to say. Rules in sim/folk.js.
 export const NAMES = {
-    f: ['Sefa', 'Miru', 'Weha', 'Dalu', 'Loma', 'Velka', 'Hesha', 'Tunu', 'Nemi', 'Kesu', 'Pova', 'Zeni', 'Ruka', 'Ottil', 'Bira', 'Falu', 'Yelu', 'Gelma', 'Chavu', 'Irru', 'Senda', 'Mavi', 'Tolla', 'Ubri', 'Quilu', 'Leshi', 'Wenna', 'Havu', 'Jola', 'Emba'],
+    f: ['Sefa', 'Miru', 'Weha', 'Dalu', 'Loma', 'Velka', 'Hesha', 'Tunu', 'Nemi', 'Kesu', 'Pova', 'Zeni', 'Ruka', 'Ottil', 'Bira', 'Falu', 'Yelu', 'Gelma', 'Chavu', 'Irru', 'Senda', 'Mavi', 'Tolla', 'Ubri', 'Quilu', 'Leshi', 'Wenda', 'Havu', 'Jola', 'Emba'],
     m: ['Ilo', 'Garu', 'Tebb', 'Orro', 'Hadu', 'Kotu', 'Dorn', 'Varo', 'Tolm', 'Rusk', 'Eddo', 'Josk', 'Pell', 'Haro', 'Bemo', 'Zurro', 'Lenk', 'Wabo', 'Sudd', 'Mokk', 'Farn', 'Ulo', 'Gesk', 'Tiro', 'Nabb', 'Oddo', 'Corr', 'Yorv', 'Hult', 'Pim']
 };
 // Each happening goes to one of them, the first that comes; whoever has one keeps it. role: what a text asks for with q.name(role).

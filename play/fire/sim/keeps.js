@@ -6,10 +6,11 @@ import { acts } from './story.js';
 import { build, home } from './town.js';
 import { KIND, MID, N, land } from './land.js';
 import { hash } from './rng.js';
+import { here } from './words.js';
 
 export const keeps = s => (home(s).keeps || []).filter(k => KEEPS[k.id]);
 const say = (k, x) => Array.isArray(x) ? x[k.v || 0] || x[0] : x;
-export const keepName = k => say(k, KEEPS[k.id].name), keepLine = (s, k) => `${keepName(k)}. ${say(k, KEEPS[k.id].says).replace('#', `year ${yearAt(s, k.t)}`)}`;
+export const keepName = (s, k) => here(s, say(k, KEEPS[k.id].name)), keepLine = (s, k) => `${keepName(s, k)}. ${here(s, say(k, KEEPS[k.id].says)).replace('#', `year ${yearAt(s, k.t)}`)}`;
 export const keepSays = (s, id) => { const k = keeps(s).find(k => k.id === id); return k ? keepLine(s, k) : ''; };
 export const grown = (s, k) => KEEPS[k.id].grows?.(s, home(s), k, yearAt(s, s.t) - yearAt(s, k.t)) || 0;
 // The few that tell most about this people.

@@ -1,13 +1,13 @@
 // What runs through the whole game: what a people can lean towards, what it can become known for, and its laws. Ages add their own to TRADITIONS and LAWS in their files (`traditions`, `laws`).
 export const LEANINGS = { might: { name: 'Might', says: 'Strength first' }, trade: { name: 'Exchange', says: 'Everyone can win' }, spirit: { name: 'Spirit', says: 'What we believe holds us together' }, reason: { name: 'Reason', says: 'Look, count, then decide' } };
 export const TRADITIONS = [
-    { id: 't1might', age: 1, lean: 'might', name: 'Hunters at heart', says: 'Your people never quite put down the spear.', does: [['strength', .15], ['make@hunt', .3], ['guard', 8]], story: 'They called themselves the people of the spear.' },
+    { id: 't1might', age: 1, lean: 'might', name: 'Hunters at heart', says: 'Your people never quite put down the spear.', does: [['strength', .15], ['make@hunt', .3], ['guard', 8]], story: 'They never quite put down the spear.' },
     { id: 't1trade', age: 1, lean: 'trade', name: 'Open hands', says: 'A guest is fed before he is asked his name.', does: [['carriers', 1], ['trust', .2]], story: 'They called themselves the people of the open hand.' },
     { id: 't1spirit', age: 1, lean: 'spirit', name: 'Keepers of the flame', says: 'The fire is not only for warmth.', does: [['spirits', 8], ['cold', -.2]], story: 'They called themselves the keepers of the flame.' },
     { id: 't1reason', age: 1, lean: 'reason', name: 'The ones who ask', says: '"Why?" is the first word their children learn.', does: [['ideas', .1]], story: 'They called themselves the ones who ask.' },
     { id: 't2might', age: 2, lean: 'might', name: 'Shield of the valley', says: 'Weaker towns look to you when there is smoke on the road.', does: [['strength', .15], ['cost@guard', -.25], ['trust', .1]], story: 'When there was smoke on the road, people ran to them, and not away.' },
     { id: 't2trade', age: 2, lean: 'trade', name: 'City of a hundred gates', says: 'Whatever exists, you can buy it here.', does: [['carriers', 1], ['make.coin', .15]], story: 'Whatever existed, you could buy it there.' },
-    { id: 't2spirit', age: 2, lean: 'spirit', name: 'House of the gods', says: 'Pilgrims come from cities that no longer exist.', does: [['spirits', 8], ['trust', .1], ['cost@faith', -.25]], story: 'Pilgrims came from cities that no longer existed.' },
+    { id: 't2spirit', age: 2, lean: 'spirit', name: 'House of many lamps', says: 'Pilgrims walk for weeks to see them lit.', does: [['spirits', 8], ['trust', .1], ['cost@faith', -.25]], story: 'Pilgrims walked for weeks to see their lamps lit.' },
     { id: 't2reason', age: 2, lean: 'reason', name: 'People of the tablet', says: 'If it is not written down, it did not happen.', does: [['ideas', .12], ['store', .1]], story: 'They wrote everything down, and so we know.' }
 ];
 // A law helps in one way and costs in another. One of each topic at a time; how many topics you may rule on is the number under `laws`.

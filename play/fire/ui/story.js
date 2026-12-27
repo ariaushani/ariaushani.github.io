@@ -9,6 +9,7 @@ import { SCENES, backScene as back } from './watch.js';
 import { waysBlock } from './callings.js';
 import { closingScene as closing } from './closing.js';
 import { answerList } from './answers.js';
+import { plural } from '../sim/core.js';
 import { add, block, button, deed, each, goodIcon, icon, lower, make, mark, meter, num, panel, refill, show, soon, text, uid } from './dom.js';
 
 /* ---------- all goals on one page ---------- */
@@ -69,8 +70,8 @@ export const backScene = (app, then) => back(app, stage, then);
 
 // The first look at a new age.
 export function ageScene(app, n) {
-    const A = AGES[n.age - 1], from = n.age - 1, gone = Object.keys(GOODS).filter(g => GOODS[g].ages[1] === from && GOODS[g].into && (n.old?.[g] || 0) >= 1), fresh = goodsOf(n.age).filter(g => !inAge(g, from));
-    stage('age', A.name, (d, h, close) => { add(d, make('p', 'over', `Age ${n.age} of ${lastAge(app.s)}${A.era ? `. ${A.era}` : ''}`), h, make('p', 'says', A.dawn), fresh.length || gone.length ? make('ul', 'opens', ...(n.age === 3 ? [opening('wants')] : []), ...fresh.map(g => make('li', '', goodIcon(g), make('span', 'words', make('b', '', `New: ${lower(GOODS[g].name)}`), make('small', '', GOODS[g].says)))), ...gone.map(g => make('li', '', goodIcon(GOODS[g].into[0]), make('span', 'words', make('b', '', `${GOODS[g].name} ${/s$/.test(GOODS[g].name) ? 'are' : 'is'} now counted as ${lower(GOODS[GOODS[g].into[0]].name)}`), make('small', '', GOODS[g].into[1] === 1 ? `You keep all ${num(Math.floor(n.old[g]))}.` : `Your ${num(Math.floor(n.old[g]))} became ${num(Math.floor(n.old[g] * GOODS[g].into[1]))}.`))))) : null, make('p', 'muted', 'What you built still stands. Much of it can now become something better.'), make('div', 'keys', button('btn', 'Go on', close), button('btn quiet', 'Keep a copy of the game', () => app.copy()))); }, { esc: close => close() });
+    const A = AGES[n.age - 1], from = n.age - 1, gone = Object.keys(GOODS).filter(g => GOODS[g].ages[1] === from && GOODS[g].into && (n.old?.[g] || 0) >= 1), fresh = goodsOf(n.age).filter(g => !inAge(g, from)), grew = n.age === 2 ? Object.keys(app.s.towns[0].grew || {}).length : 0;
+    stage('age', A.name, (d, h, close) => { add(d, make('p', 'over', `Age ${n.age} of ${lastAge(app.s)}${A.era ? `. ${A.era}` : ''}`), h, make('p', 'says', A.dawn), fresh.length || gone.length ? make('ul', 'opens', ...(n.age === 3 ? [opening('wants')] : []), ...fresh.map(g => make('li', '', goodIcon(g), make('span', 'words', make('b', '', `New: ${lower(GOODS[g].name)}`), make('small', '', GOODS[g].says)))), ...gone.map(g => make('li', '', goodIcon(GOODS[g].into[0]), make('span', 'words', make('b', '', `${GOODS[g].name} ${/s$/.test(GOODS[g].name) ? 'are' : 'is'} now counted as ${lower(GOODS[GOODS[g].into[0]].name)}`), make('small', '', GOODS[g].into[1] === 1 ? `You keep all ${num(Math.floor(n.old[g]))}.` : `Your ${num(Math.floor(n.old[g]))} became ${num(Math.floor(n.old[g] * GOODS[g].into[1]))}.`))))) : null, make('p', 'muted', `What you built still stands. ${grew ? `${plural(grew, 'old home')} ${grew > 1 ? 'have become houses' : 'has become a house'}, and the rest` : 'Much of it'} can now become something better.`), make('div', 'keys', button('btn', 'Go on', close), button('btn quiet', 'Keep a copy of the game', () => app.copy()))); }, { esc: close => close() });
 }
 
 export const closingScene = app => closing(app, stage);

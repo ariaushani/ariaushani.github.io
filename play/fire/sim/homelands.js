@@ -4,6 +4,7 @@
 import { BUILDS, CHAPTERS, TECHS } from '../data/index.js';
 import { DANGERS } from '../data/dangers.js';
 import { homeland } from '../data/homelands.js';
+import { CALLINGS } from '../data/callings.js';
 import { SEASON, YEAR, everySecond, news, plural, season, source, touch } from './core.js';
 import { build, count, home, landed, neighbours, slots, working } from './town.js';
 import { advisers } from './advice.js';
@@ -70,6 +71,6 @@ advisers.push((s, T, add) => {
 // Some buildings are called by another name in a land of its own. The names stand in the one table of buildings, so this is done whenever a game begins or is opened.
 const plain = [], put = (o, more) => { if (!o) return; plain.push([o, Object.fromEntries(Object.keys(more).map(k => [k, o[k]]))]); Object.assign(o, more); };
 export function dress(s) {
-    for (const [o, was] of plain.splice(0)) Object.assign(o, was); const H = s.age < 3 && homeland(s) || {}, goals = Object.values(CHAPTERS).flat().flatMap(c => c.goals);
+    for (const [o, was] of plain.splice(0)) Object.assign(o, was); if (s.age < 3 && s.towns[0].site?.river === false) put(CALLINGS.river, { name: 'Sea people', short: 'Sea' }); const H = s.age < 3 && homeland(s) || {}, goals = Object.values(CHAPTERS).flat().flatMap(c => c.goals);
     for (const k in H.names) put(BUILDS[k], { name: H.names[k][0], says: H.names[k][1] }); for (const id in H.goals) put(goals.find(g => g.id === id), { text: H.goals[id] }); for (const id in H.tips) put(TECHS[id]?.insight, { text: H.tips[id] });
 }

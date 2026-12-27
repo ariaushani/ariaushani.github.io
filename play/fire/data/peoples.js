@@ -63,7 +63,7 @@ export const TREATIES = {
 };
 // What we may ask of a people that likes us. need: the trust they want; uses: how much goodwill it costs; every: years before we can ask the same again.
 export const REQUESTS = {
-    food: { age: 1, name: 'Food', says: 'A few carts of food, before winter.', need: 10, uses: 7, every: 3 },
+    food: { age: 1, name: 'Food', says: 'Some of their food, before winter.', need: 10, uses: 7, every: 3 },
     goods: { age: 1, name: 'A gift in return', says: 'Some of what they have most of.', need: 25, uses: 9, every: 3 },
     neighbours: { age: 1, name: 'Who lives behind you?', says: 'They introduce you to a people that you do not know yet.', need: 8, uses: 3, every: 1 },
     idea: { age: 1, name: 'Teach us something', says: 'Their best people explain an idea to yours.', need: 32, uses: 10, every: 3 },
@@ -96,7 +96,7 @@ export const events = {
             { label: 'Take a toll', does: (s, d) => [{ good: d.g, add: d.m }, { trust: d.id, by: 3, why: 'You let their army pass' }, { trust: d.other, by: -14, why: 'You let their enemy pass' }], lean: { trade: 1 } },
             { label: 'Not through here', does: (s, d) => [{ trust: d.id, by: -8, why: 'You closed the road to them' }, { trust: d.other, by: 9, why: 'You closed the road to their enemy' }], lean: { reason: 1 }, then: 'They walk round, talking about you the whole way.' } ] },
     pe_newruler: { small: true, icon: 'person', title: 'A new face', fit: (s, p) => p.ruler.fresh ? 2.2 : 0, make: (s, p, L) => { p.ruler.fresh = 0; return { g: L.spare(p), m: L.gift(p), says: L.trait(p) }; },
-        text: (s, d) => `${The(d)} follow ${d.ruler} now. ${d.says}`, picks: [
+        text: (s, d) => `${The(d)} follow ${d.ruler}. ${d.says}`, picks: [
             { label: 'Send a present', does: (s, d) => [{ good: d.g, add: -d.m }, { trust: d.id, by: 11, why: 'A present for a new ruler' }], lean: { trade: 1 } },
             { label: 'Go there yourself', does: (s, d) => [{ trust: d.id, by: 6, why: 'You came in person' }, { key: 'make.food', by: -.05, for: 60, why: 'You are away' }], lean: { spirit: 1 }, then: 'You drink something green, and are now friends.' },
             { label: 'Wait and see', does: [], then: 'You learn a lot by waiting, and so do they.' } ] },
@@ -107,25 +107,25 @@ export const events = {
             { label: 'Side with the thirsty', chance: .65, win: { text: 'Somebody laughs, and they dig a second channel together.', does: (s, d) => [{ trust: d.id, by: 9, why: 'A wise judgement' }, { trust: d.other, by: 9, why: 'A wise judgement' }, { call: 'tie', a: d.id, b: d.other, by: 30 }] }, lose: { text: 'At last they agree: they are both angry with you.', does: (s, d) => [{ trust: d.id, by: -4, why: 'A strange judgement' }, { trust: d.other, by: -4, why: 'A strange judgement' }, { call: 'tie', a: d.id, b: d.other, by: 12 }] }, lean: { reason: 2 } } ] },
     pe_idea: { small: true, icon: 'idea', title: '"How is that done?"', fit: (s, p, L) => L.tech && p.opinion > -10 ? 1.1 : 0, make: (s, p, L) => ({ tech: L.tech, techName: L.techName(L.tech), n: L.ideas(.35) }),
         text: (s, d) => `A visitor from ${the(d)}, drawing for days: ${d.techName.toLowerCase()}.`, picks: [
-            { label: 'Show him everything', does: (s, d) => [{ call: 'teach', who: d.id, idea: d.tech }, { trust: d.id, by: 12, why: 'Ideas you shared' }], lean: { trade: 1 }, then: 'He goes home with a full notebook and burned fingers.' },
+            { label: 'Show him everything', does: (s, d) => [{ call: 'teach', who: d.id, idea: d.tech }, { trust: d.id, by: 12, why: 'Ideas you shared' }], lean: { trade: 1 }, then: 'He goes home with a full head and burned fingers.' },
             { label: 'Swap secrets', does: (s, d) => [{ call: 'teach', who: d.id, idea: d.tech }, { trust: d.id, by: 4, why: 'Ideas you shared' }, { ideas: d.n }], lean: { reason: 1 } },
             { label: 'Send him home', does: (s, d) => [{ trust: d.id, by: -5, why: 'You kept a secret' }], lean: { might: 1 }, then: 'He keeps the drawings.' } ] },
     pe_feast: { small: true, icon: 'star', title: 'You are invited', fit: (s, p) => s.age < 7 && p.opinion > 0 ? .9 + p.character.spirit * .2 : 0, make: (s, p, L) => ({ n: L.n(10) }),
         text: (s, d) => `A feast of ${the(d)}. You sit between ${d.ruler} and a very large fish.`, picks: [
-            { label: 'Bring a full cart', does: (s, d) => [{ good: 'food', add: -d.n }, { key: 'spirits', by: 5, for: 360, why: 'The great feast' }, { trust: d.id, by: 9, why: 'A feast together' }], lean: { spirit: 1 }, then: 'It is the best party in years, despite the fish.' },
+            { label: 'Bring a full load', does: (s, d) => [{ good: 'food', add: -d.n }, { key: 'spirits', by: 5, for: 360, why: 'The great feast' }, { trust: d.id, by: 9, why: 'A feast together' }], lean: { spirit: 1 }, then: 'It is the best party in years, despite the fish.' },
             { label: 'Send two singers', does: (s, d) => [{ trust: d.id, by: 4, why: 'A feast together' }], then: 'One of them stays, and marries the drummer.' },
             { label: 'Too much to do', does: (s, d) => [{ trust: d.id, by: -3, why: 'You did not come to the feast' }], lean: { reason: 1 } } ] },
     pe_offer: { small: 2, icon: 'envoy', title: (s, d) => d.kindName, fit: (s, p, L) => L.offer ? 1.5 : 0, make: (s, p, L) => ({ kind: L.offer, kindName: TREATIES[L.offer].name, says: TREATIES[L.offer].says, us: TREATIES[L.offer].us.join('. '), them: TREATIES[L.offer].them.join('. ') }),
         text: (s, d) => `${The(d)} offer this. ${d.says}`, picks: [
-            { label: 'Agree', does: (s, d) => [{ call: 'treaty', with: d.id, kind: d.kind }], then: 'Two marks on one tablet, and somebody claps.' },
-            { label: 'Not yet', does: (s, d) => [{ trust: d.id, by: -2, why: 'You said "not yet"' }], then: 'They say they understand, and write down the date.' } ] },
+            { label: 'Agree', does: (s, d) => [{ call: 'treaty', with: d.id, kind: d.kind }], then: 'Everyone shakes hands, and somebody claps.' },
+            { label: 'Not yet', does: (s, d) => [{ trust: d.id, by: -2, why: 'You said "not yet"' }], then: 'They say they understand, and count the days.' } ] },
     pe_threat: { small: 2, icon: 'coin', title: 'Somebody counted your carts', fit: (s, p, L) => s.age >= 2 && L.open('army') && p.opinion < -12 && L.ratio > .75 && p.character.might >= 1 && !L.safeWith(p) ? 1.4 : 0, make: (s, p, L) => ({ n: L.toll(.22), theirs: L.power(p), brave: L.brave(p), many: L.many(p, .04) }),
         text: (s, d) => `${d.ruler} of ${the(d)} asks ${d.n} coin, for friendship. ${d.many || 'Forty'} riders do not smile.`, picks: [
-            { label: 'Pay', does: (s, d) => [{ good: 'coin', add: -d.n }, { trust: d.id, by: 12, why: 'You paid when they asked' }], lean: { trade: 1 }, then: '"Friends," he says, and means it for about four years.' },
+            { label: 'Pay', does: (s, d) => [{ good: 'coin', add: -d.n }, { trust: d.id, by: 12, why: 'You paid when they asked' }], lean: { trade: 1 }, then: '"Friends," they say, and mean it for about four years.' },
             { label: 'Ask a friend', can: (s, d, q) => q.friend(d.id) ? [] : [{ text: 'You need a people who trusts you (40).', show: { tab: 'peoples' } }], does: (s, d, q) => [{ trust: d.id, by: 5, why: 'A friend spoke for you' }, { trust: q.friend(d.id), by: -4, why: 'You asked for a favour' }], lean: { reason: 1 }, then: 'Nobody hears what was said, but the riders go home.' },
-            { label: 'Show him the walls', note: (s, d, q) => `Safety ${q.safety()} against about ${d.theirs}.`, chance: (s, d) => d.brave, win: { text: 'He looks up, and remembers that he is late.', does: (s, d) => [{ trust: d.id, by: 3, why: 'They respect your walls' }] }, lose: { text: '"Nice walls," he says. "We will see them again."', does: (s, d) => [{ trust: d.id, by: -12, why: 'You laughed at their demand' }] }, lean: { might: 1 } } ] },
+            { label: 'Show them the walls', note: (s, d, q) => `Safety ${q.safety()} against about ${d.theirs}.`, chance: (s, d) => d.brave, win: { text: 'They look up, and remember that they are late.', does: (s, d) => [{ trust: d.id, by: 3, why: 'They respect your walls' }] }, lose: { text: '"Nice walls," they say. "We will see them again."', does: (s, d) => [{ trust: d.id, by: -12, why: 'You laughed at their demand' }] }, lean: { might: 1 } } ] },
     pe_plea: { small: 2, icon: 'raid', title: 'Help us', fit: (s, p, L) => L.enemy && L.enemy.met && L.losing ? 2 : 0, make: (s, p, L) => ({ other: L.enemy.id, otherName: L.enemy.name, n: L.n(12), kind: s.age >= 3 ? 'defence' : 'friendship' }),
-        text: (s, d) => `The ${d.otherName} took the bridge and most goats. ${d.ruler} of ${the(d)} asks once.`, picks: [
+        text: (s, d) => `The ${d.otherName} took the ${s.age < 3 ? 'ford' : 'bridge'} and most goats. ${d.ruler} of ${the(d)} asks once.`, picks: [
             { label: 'Send food and tools', does: (s, d) => [{ good: 'food', add: -d.n }, { trust: d.id, by: 17, why: 'You helped them in the war' }, { trust: d.other, by: -6, why: 'You helped their enemy' }, { call: 'mend', who: d.id }], lean: { trade: 1 } },
             { label: 'Speak to both sides', chance: .5, win: { text: 'After nine days and all your patience, they stop.', does: (s, d) => [{ call: 'stopwar', a: d.id, b: d.other }, { trust: d.id, by: 12, why: 'You ended their war' }, { trust: d.other, by: 6, why: 'You ended their war' }] }, lose: { text: 'They listen politely, and then they go on.', does: (s, d) => [{ trust: d.id, by: 4, why: 'You tried to make peace' }] }, lean: { reason: 2 } },
             { label: 'Take in their children', does: (s, d) => [{ good: 'food', add: -Math.round(d.n / 2) }, { trust: d.id, by: 14, why: 'You kept their children safe' }, { people: 1, why: 'One of the children has stayed.' }], lean: { spirit: 2 } },
@@ -204,7 +204,7 @@ export const events = {
     /* ---------- war ---------- */
     wa_declared: { icon: 'sword', title: 'Drums, a season away', text: (s, d) => `War with ${the(d)}. ${d.cause}`, picks: [
         { label: 'Get everyone ready', does: (s, d) => [{ key: 'guard', by: d.ready, for: 480, why: 'Everyone keeps watch' }], lean: { might: 1 } },
-        { label: 'Call your friends', can: (s, d, q) => q.friends(d.id) ? [] : [{ text: 'Nobody has promised to help you. A defence treaty would do that.', show: { tab: 'peoples' } }], does: (s, d) => [{ call: 'callfriends', against: d.id }], lean: { trade: 1 } },
+        { label: 'Call your friends', can: (s, d, q) => q.friends(d.id) ? [] : [{ text: `Nobody has promised to help you${s.age > 2 ? '. A defence treaty would do that.' : ' yet.'}`, show: { tab: 'peoples' } }], does: (s, d) => [{ call: 'callfriends', against: d.id }], lean: { trade: 1 } },
         { label: 'Offer peace at once', note: (s, d, q) => q.peaceprice(d.id), can: (s, d, q) => q.canpay(d.id), does: (s, d) => [{ call: 'peace', who: d.id, terms: 'pay' }], lean: { spirit: 1 }, then: 'Nobody has to learn a new song about it.' } ] },
     wa_attack: { icon: 'raid', title: (s, d) => d.home ? 'They are here' : 'Smoke over the border', text: (s, d) => `${d.name ? The(d) : d.band} ${d.home ? 'at the gate' : `in ${d.landName}`}: about ${d.power}, against your ${d.ours}.`, picks: [
         { label: 'Hold the ground', note: (s, d, q) => q.odds(d, 'hold'), does: (s, d) => [{ call: 'stand', ...slim(d), tactic: 'hold' }] },

@@ -182,11 +182,11 @@ export function createScenes(K) {
         } },
         // Two hundred years by one fire.
         longyears: { long: 13.6, fade: 1.4, calm: 10.1, pace: 3.2, back: 3, begin() {
-            const m = mid(); path([[2, m[0], m[1], 1.28], [10.3, m[0], m[1], 1.36], [13.6, m[0], m[1], 2.5]]); b.homes = [...info.values()].filter(p => p.B.line === 'home' && !p.B.shore && p.p.built >= 1 && ['shelter', 'tent', 'longhouse'].includes(p.kind)).sort((a, c) => hash(a.id, 3) - hash(c.id, 3)); b.made = 0; b.steps = [...b.homes.filter(p => p.kind === 'shelter').map(p => [p, 'tent']), ...b.homes.map(p => [p, p.kind === 'longhouse' ? 'courtyard' : 'mudhouse'])]; b.snowy = min(1, climate(K.now()[1]).snow * 1.3);
+            const m = mid(); path([[2, m[0], m[1], 1.28], [10.3, m[0], m[1], 1.36], [13.6, m[0], m[1], 2.5]]); const was = K.now()[1].grew || {}; b.homes = [...info.values()].filter(p => was[p.id]).sort((a, c) => hash(a.id, 3) - hash(c.id, 3)); b.made = 0; b.steps = [...b.homes.filter(p => was[p.id] === 'shelter').map(p => [p, 'tent']), ...b.homes.map(p => [p, p.p.kind])]; for (const p of b.homes) api.dream.set(p.id, K.look(was[p.id], p.v)); K.houses(); /* they are houses already: for a moment they look again as they did */ b.snowy = min(1, climate(K.now()[1]).snow * 1.3);
         }, at(t) {
             const go = max(0, t - .6), y = b.was.year + (go < 2 ? go * go * .34 : go * 1.36 - 1.36), part = y % 4 % 1, turn = (y + 5.05) % 4, n = floor(clamp((t - 2.2) / 8, 0, 1) * b.steps.length); /* a year takes three seconds: the snow comes and goes in more than half a second each */ q.year = y; const w = smooth(0, .75, turn) * (1 - smooth(1, 1.75, turn)); q.snow = b.snowy * w; q.snowing = b.snowy * w * .5; q.rain = b.snowy < .3 && floor(y) % 4 === 3 ? sin(part * PI) * .6 : 0;
             const night = smooth(10.4, 12.3, t); q.hour = mix(12 + 3.9 * sin((t - 1.4) * 1.15), 22.4, night); if (night) { q.hour = race(12 + 3.9 * sin((10.4 - 1.4) * 1.15), 22.4, night); q.dark = smooth(11.2, 12.8, t); } if (b.phase !== 'on') return;
-            if (n > b.made) { for (; b.made < n; b.made++) { const [p, kind] = b.steps[b.made]; api.dream.set(p.id, [kind, { v: p.v }]); for (let i = 0; i < 4; i++) fx.dust(p.x + (hash(i, p.id) - .5) * 1.6, p.y + .2, p.z + (hash(i, p.id + 9) - .5) * 1.6, 2); } K.houses(); }
+            if (n > b.made) { for (; b.made < n; b.made++) { const [p, kind] = b.steps[b.made]; api.dream.set(p.id, K.look(kind, p.v)); for (let i = 0; i < 4; i++) fx.dust(p.x + (hash(i, p.id) - .5) * 1.6, p.y + .2, p.z + (hash(i, p.id + 9) - .5) * 1.6, 2); } K.houses(); }
         } }
     };
 

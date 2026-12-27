@@ -33,17 +33,21 @@ export function attachInput(app) {
     // The Back button of a phone closes what is open. Only when nothing is open, and pressed twice, does it leave the game.
     let sure = 0; const guard = () => { if (history.state?.fire !== 1) history.pushState({ fire: 1 }, ''); };
     addEventListener('pointerdown', () => { if (app.playing) guard(); }, { passive: true });
+    // While a battle fills the page, going back means Skip, and the other keys wait.
+    const over = () => app.playing && app.picture !== 'flight' && !document.querySelector('dialog[open]') ? document.getElementById('skip') : null;
     addEventListener('popstate', () => {
-        if (!app.playing) return; const box = document.querySelector('dialog[open]'); if (box) { guard(); box.dispatchEvent(new Event('cancel', { cancelable: true })); return; } if (placer()?.on) { guard(); placer().stop(); return; } if (app.shell.panel) { guard(); app.shell.stepBack(); return; }
+        if (!app.playing) return; if (over()) { guard(); over().click(); return; } const box = document.querySelector('dialog[open]'); if (box) { guard(); box.dispatchEvent(new Event('cancel', { cancelable: true })); return; } if (placer()?.on) { guard(); placer().stop(); return; } if (app.shell.panel) { guard(); app.shell.stepBack(); return; }
         if (performance.now() - sure < 3500) { app.keep(); history.back(); return; } sure = performance.now(); app.tell('Your game is kept. Go back once more to leave.', { icon: 'warn' }); setTimeout(() => { if (app.playing) guard(); }, 3500);
     });
     addEventListener('keydown', e => {
-        if (!live() || e.ctrlKey || e.metaKey || e.altKey) return; const at = document.activeElement, field = at?.matches('input:not([type=checkbox]):not([type=radio]), select, textarea'), press = at?.matches('button, a, input, summary, [role=button]'), k = e.key; if (k === 'Tab') byKey = true; if (field && k !== 'Escape') return;
-        if (k === 'Escape') { e.preventDefault(); if (placer()?.on) placer().stop(); else if (app.shell.panel) app.shell.stepBack(); return; }
+        if (over()) { if (e.key === 'Escape') { e.preventDefault(); over().click(); } return; } if (!live() || e.ctrlKey || e.metaKey || e.altKey) return; const at = document.activeElement, field = at?.matches('input:not([type=checkbox]):not([type=radio]), select, textarea'), press = at?.matches('button, a, input, summary, [role=button]'), k = e.key; if (k === 'Tab') byKey = true; if (field && k !== 'Escape') return;
+        if (k === 'Escape') { e.preventDefault(); if (placer()?.on) placer().stop(); else if (app.shell.panel) app.shell.stepBack(); else if (app.picture === 'world') app.look('town'); else app.views.town?.visit?.(false); return; }
         if (placer()?.on && k.startsWith('Arrow')) { e.preventDefault(); const t = ((app.view?.facing?.() || 0) % 4 + 4) % 4; let [dx, dz] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; for (let i = 0; i < t; i++) [dx, dz] = [dz, -dx]; placer().step(dx, dz); return; }
         if (k === ' ') { if (press && byKey) return; e.preventDefault(); if (at && at !== document.body) at.blur(); app.pause(); return; } if (k === 'Enter' && placer()?.on && !(press && byKey)) { e.preventDefault(); placer().put(); return; } if (e.repeat && !k.startsWith('Arrow')) return;
         if (k.startsWith('Arrow')) { if (at?.closest('#panel') && at.matches('input')) return; const box = at?.closest('#panel .body'); if (box && (k === 'ArrowUp' || k === 'ArrowDown') && byKey) return; e.preventDefault(); held.add(k); if (!walking) { was = performance.now(); walking = requestAnimationFrame(walk); } return; }
         const low = k.toLowerCase(); if (k >= '1' && k <= '3') app.pace([1, 2, 4][k - 1]); else if (TABS[low]) app.shell.toggle(TABS[low]); else if (low === 'q') app.view?.turn?.(-1); else if (low === 'e') app.view?.turn?.(1); else if (low === 'm') app.mute(); else if (low === 'f') app.look('town').then(v => v?.focus?.({ fire: true })); else if (k === '+' || k === '=') app.view?.zoom?.(1.25); else if (k === '-') app.view?.zoom?.(.8); else if (k === '?') app.open('help'); else return; e.preventDefault();
     });
+    // What had the focus may be gone, such as a question that was answered. Whoever plays with the keys then goes on from the page that is open, or from the picture.
+    app.refocus = () => { if (byKey && document.activeElement === document.body && document.hasFocus() && !document.body.classList.contains('scening') && !over()) (document.querySelector('dialog[open] h2, #panel:not([hidden]) h2') || canvas).focus({ preventScroll: true }); };
     addEventListener('keyup', e => held.delete(e.key)); addEventListener('blur', () => held.clear());
 }

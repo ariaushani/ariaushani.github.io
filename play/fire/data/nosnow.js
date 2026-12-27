@@ -8,6 +8,9 @@ export const NOSNOW = {
     'Patient as ice. A guest may stay until the thaw.': 'Patient as stone. A guest may stay until the next moon.',
     'Hardly any snow, hardly any rain.': 'Clouds came, looked, and went on.',
 
+    'Snow comes and goes, and': 'Summers come and go, and',
+    'means frost in three days': ['means dust in three days', 'means rain in three days'],
+
     // the hard frost
     'The hard frost': ['The long dust', 'The endless rain'],
     '"A hard winter," says the oldest woman. "The kind that cracks stones."': ['"The dust wind," says the oldest woman. "The kind that hides the sun."', '"A long rain," says the oldest woman. "The kind that drowns fires."'],

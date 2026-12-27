@@ -46,6 +46,7 @@
 .tr-view[data-zoom=far] .tr-or { display: none; }
 
 .tr-node, .tr-guest { position: absolute; display: flex; align-items: center; gap: calc(7px / var(--z)); padding: 0 calc(7px / var(--z)); border: 1px solid var(--faint); background: var(--node); color: var(--ink); text-align: left; font-size: calc(14px / var(--z)); line-height: 1.12; cursor: pointer; }
+.tr-node::before { content: ''; position: absolute; inset: calc(-4px / var(--z)) 0; }
 .tr-text { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: calc(2px / var(--z)); }
 .tr-name { font-weight: 500; }
 .tr-time { display: none; color: var(--muted); line-height: 1.15; }

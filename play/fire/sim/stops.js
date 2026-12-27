@@ -21,7 +21,7 @@ export function free(s, E) {
 export function waits(s, E, data) { if (!gated(s) || noteOnly(s, E, data) || free(s, E)) return false; if (!s.story.line.some(l => l.id === E.id && l.data?.vow === data.vow)) s.story.line.push({ id: E.id, data, t: s.t }); return true; }
 const weight = (s, l) => { const E = EVENTS[l.id]; return atOnce(s, E) ? 5 : l.id === 'vow' ? 4 : !little(s, E) ? 3 : /^pe_/.test(l.id) ? 1 : 2; }, fighting = (s, id) => !!s.affairs?.wars.some(w => (w.a === 'us' || w.b === 'us') && (w.a === id || w.b === id));
 const holds = (s, l) => {
-    const E = EVENTS[l.id], d = l.data || {}; if (!E) return false; if (l.id === 'vow') return !s.vows[d.vow]; if (l.id === 'calling') return !s.calling; if (atOnce(s, E)) return true;
+    const E = EVENTS[l.id], d = l.data || {}; if (!E) return false; if (l.id === 'vow') return !s.vows[d.vow]; if (l.id === 'calling') return !s.calling; if (E.age && E.age !== s.age && !E.ages) return false; /* asked too late: that was two hundred years ago */ if (atOnce(s, E)) return true;
     return /^pe_/.test(l.id) ? s.t - (l.t ?? s.t) < 120 && s.peoples.some(p => p.id === d.id) && !fighting(s, d.id) : /^wa_/.test(l.id) ? !d.id || fighting(s, d.id) : fits(s, E);
 };
 // What comes out of the line now, or nothing.

@@ -6,7 +6,7 @@ import { HOMELANDS } from '../data/homelands.js';
 import { plain } from './plain.js';
 import { $, attr, button, icon, make, uid } from './dom.js';
 
-const NAMES = ['Emberfall', 'Tarumel', 'Ilvane', 'Orrinhal', 'Sunmarsh', 'Kelduna', 'Ashwater', 'Nimora', 'Brannoch', 'Tavelu', 'Osmere', 'Harrowmere', 'Velunna', 'Dunmeer', 'Irsholt', 'Marrowin'];
+const NAMES = ['Emberfall', 'Tarumel', 'Ilverin', 'Orrinhal', 'Sunmarsh', 'Kelduna', 'Ashwater', 'Nimora', 'Brannoch', 'Tavelu', 'Osmere', 'Harrowmere', 'Velunna', 'Dunmeer', 'Irsholt', 'Marrowin'];
 const COLOURS = [['#4fb3ff', 'Sky blue'], ['#ff6b57', 'Red clay'], ['#f2c14e', 'Ochre'], ['#5fc27a', 'Leaf green'], ['#b58cff', 'Violet'], ['#ff9ccb', 'Blossom'], ['#46d1c0', 'Teal'], ['#f0ead8', 'Bone white']];
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] >>> 8, any = a => a[Math.floor(Math.random() * a.length)];
 export const ago = at => { const m = Math.max(0, (Date.now() - at) / 6e4); return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} ${Math.round(m / 60) === 1 ? 'hour' : 'hours'} ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };

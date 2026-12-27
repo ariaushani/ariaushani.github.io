@@ -8,7 +8,7 @@ import { HUNTS } from '../data/begin.js';
 import { SEASON, everySecond, step as second, remember, season, take, touch } from './core.js';
 import { MID } from './land.js';
 import { assign, home, newTown } from './town.js';
-import './research.js'; import './laws.js'; import './world.js'; import './trade.js'; import './peoples.js'; import './war.js'; import './space.js'; import './ways.js'; import './dangers.js'; import './rival.js'; import './callings.js'; import { tidy } from './keeps.js'; import { known, six } from './folk.js'; import { dress } from './homelands.js'; import './begin.js'; import './trial.js'; import './greatfire.js';
+import './research.js'; import './laws.js'; import './world.js'; import './trade.js'; import './peoples.js'; import './war.js'; import './space.js'; import './ways.js'; import './dangers.js'; import './rival.js'; import './callings.js'; import { tidy } from './keeps.js'; import { known, six } from './folk.js'; import { dress } from './homelands.js'; import './begin.js'; import './trial.js'; import './greatfire.js'; import './years.js';
 import { startWorld } from './world.js'; import { happen } from './story.js';
 import { beside } from './farbank.js';
 export const VERSION = 1;

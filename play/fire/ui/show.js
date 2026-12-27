@@ -8,6 +8,7 @@ import { snows } from '../sim/ask.js';
 import { inTrial } from '../sim/story.js';
 import { season } from '../sim/core.js';
 import { hash } from '../sim/rng.js';
+import { here } from '../sim/words.js';
 import { button, make } from './dom.js';
 
 // name: what is seen, for those who cannot see it; one line on the picture, if it needs one; and what is heard: [second, sound, decibels]. A function gets `snow`: does it ever snow in this land.
@@ -44,7 +45,7 @@ export function createShows(app) {
         next(s, covered) { for (const n of s.news) shows.news(n); /* told already, but not yet to everybody */ const w = waiting.shift() || !covered && rare(s); if (!w) return false; if (covered) waiting.length = 0; const ok = !covered && shows.play(w.name, w); if (!ok) knock(w.event); return ok; },
         play(name, { event = null, then = null } = {}) {
             const s = app.s, v = stage(), key = event || name, X = SHOWS[name]; if (on || !X || seen(s)[key] || app.picture !== 'town' || app.townId || document.hidden || !v?.can(name)) return false;
-            const still = app.still, snow = snows(app.town), of = x => typeof x === 'function' ? x(snow) : x, line = of(X.line), hud = document.getElementById('hud');
+            const still = app.still, snow = snows(app.town), of = x => here(s, typeof x === 'function' ? x(snow) : x), line = of(X.line), hud = document.getElementById('hud');
             const layer = button('showing', line ? [make('span', '', line)] : [], () => shows.end(), of(X.says));
             on = { layer, hud, then, event }; seen(s)[key] = seen(s)[name] = s.t; if (!v.play(name, { event, still }, () => shows.end())) { on = null; return false; }
             hud.inert = true; document.body.classList.add('scening'); document.getElementById('game').append(layer); layer.focus({ preventScroll: true }); const n = app.sound; n?.quiet?.(still ? 2 : 9); if (!still) for (const [at, what, db] of of(X.heard) || []) timers.push(setTimeout(() => n?.quiet?.(6, what, db), at * 1000));

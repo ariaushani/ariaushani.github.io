@@ -27,5 +27,5 @@ command('greatfire', {
 // It is worth a word when nothing else needs that good: no danger, no trial, nothing that is being saved for.
 const spare = s => { if (s.age > 2 || inTrial(s) && s.age === 1) return null; const f = greatFire(s); return f.why || clashes(s, { [f.good]: f.n }) || s.danger && needs(s).some(n => n.good === f.good) ? null : f; };
 const hearth = s => home(s).places.find(p => BUILDS[p.kind].line === 'hearth');
-advisers.push((s, T, add) => { const f = s.t > 300 && spare(s); if (f) add(2, 'greatfire', `Your store of ${lower(GOODS[f.good].name)} is full. A great fire?`, { why: `It takes ${f.n}. ${f.gives}.`, do: { label: 'Show it', show: { place: hearth(s).id, fire: true } } }); });
+advisers.push((s, T, add) => { const f = s.t > 300 && spare(s); if (f) add(2, 'greatfire', `Your store of ${lower(GOODS[f.good].name)} is full. A great fire?`, { why: `It takes ${f.n}. ${f.gives}.`, do: { label: 'Show me', show: { place: hearth(s).id, fire: true } } }); });
 habits.push(s => { const f = spare(s); return !!f && (!!f.work || f.by > 2) && act(s, { do: 'greatfire' }).ok; });

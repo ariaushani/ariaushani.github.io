@@ -23,8 +23,8 @@ const VIEWS = { town: ['town', 'createTownView', true], world: ['globe', 'create
 let px = null; const LEVEL = () => settings.quality === 'light' ? 0 : settings.quality === 'auto' ? settings.level ?? 2 : 2; // `auto` begins with everything, lets go of some of it where the frames are slow, and next time begins there
 async function pixels() { try { const m = await import('./view/pixel.js'); px = m.createPixels(canvas, { quality: LEVEL() }); px.auto = settings.quality === 'auto'; size(); } catch (e) { console.warn('No fine picture on this device; a plain map instead.', e); px = null; } }
 export const loadView = name => coming[name] ||= (async () => { let v = null; if (px) try { v = await import(`./view/${VIEWS[name][0]}.js`).then(m => m[VIEWS[name][1]](px)); } catch (e) { console.warn(`The picture "${name}" is not there.`, e); } if (!v && name === 'town') v = createFlat(canvas, app); if (v) { const focus = v.focus?.bind(v); if (focus) v.focus = w => { v.wanted = { w, at: performance.now() }; return focus(w); }; app.views[name] = v; } return v; })();
-// Puts a picture in front of the others.
-function front(name) { app.picture = name; px?.sharpen(!!VIEWS[name][2]); app.views.town?.front?.(name === 'town'); }
+// Puts a picture in front of the others. One that was still being fetched, and is not wanted any more by the time it is there, stays behind.
+let asked = 0; function front(name) { asked++; app.picture = name; px?.sharpen(!!VIEWS[name][2]); app.views.town?.front?.(name === 'town'); }
 function size() { app.w = canvas.clientWidth; app.h = canvas.clientHeight; if (px) px.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio); for (const v of Object.values(app.views)) v?.resize?.(); app.shell?.measure(); }
 
 /* ---------- what the page and the panels may do ---------- */
@@ -39,7 +39,7 @@ const app = {
     get loud() { return settings.tunes || settings.noises; }, mute() { const n = app.sound; if (app.loud && (!n || n.on && !(n.heard > .7))) return; const on = !app.loud; settings.noises = on; app.set('tunes', on); app.shell.refresh(true); },
     // Which picture is in front.
     // One that is loaded already comes at once, so that whoever asked can point at something in it on the next line.
-    look(name, options) { const come = v => { if (!v) return null; if (app.picture !== name || options) { front(name); app.flight = options?.flight || null; app.drawn = 0; v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
+    look(name, options) { const mine = ++asked, come = v => { if (!v || mine !== asked) return null; if (app.picture !== name || options) { front(name); app.flight = options?.flight || null; app.drawn = 0; v.show(app.s, name === 'town' ? app.townId : options); app.shell.refresh(true); if (name === 'world') drawn(v); } return v; }; return app.views[name] ? Promise.resolve(come(app.views[name])) : loadView(name).then(come); },
     // To another of our towns: the page, the picture and every command are about that one from now on. `build` opens the building page there; `stay` keeps the page that is open.
     visit(id, { build, stay } = {}) {
         const T = app.s.towns[id] || app.s.towns[0]; if (stay && app.townId === T.id) return; app.townId = T.id; if (!stay) app.shell.close(); if (stay && app.picture !== 'town') return app.shell.refresh(true);

@@ -15,7 +15,7 @@ import { roll } from './rng.js';
 // Who it is: the people that settled nearest to us. A saved game from before there was a rival gets one here.
 export function rival(s) { if (!s.rival) { const p = s.peoples[0]; if (!p) return null; s.rival = { id: p.id, people: Math.max(7, home(s).people * .95), luck: 1, race: null, won: {} }; } const p = personOf(s, s.rival.id); return p?.alive ? p : null; }
 // What the page shows: who, how many (counted as our own are at the top of the page), and how far the great works are. Null before anyone has seen their smoke, and after the second age.
-export function standings(s) { const r = s.rival, p = r && RIVAL[s.age] ? rival(s) : null; if (!p || !s.story.seen.r_smoke && !p.met) return null; return { p, theirs: Math.round(r.people), ours: home(s).people, race: r.race ? { theirs: clamp((s.t - r.race.from) / r.race.need, 0, .99), ours: ourWork(s) } : null, won: r.won[s.age] || r.won[s.age - 1] }; }
+export function standings(s) { const r = s.rival, p = r && RIVAL[s.age] ? rival(s) : null; if (!p || !s.story.seen.r_smoke && !p.met) return null; return { p, cold: r.cold > 0, theirs: Math.round(r.people), ours: home(s).people, race: r.race ? { theirs: clamp((s.t - r.race.from) / r.race.need, 0, .99), ours: ourWork(s) } : null, won: r.won[s.age] || r.won[s.age - 1] }; }
 const greats = s => Object.keys(BUILDS).filter(id => BUILDS[id].line === 'wonder' && BUILDS[id].age === s.age);
 // How far our own great work is: knowing how, having what it takes, building it.
 function ourWork(s) {
@@ -31,11 +31,11 @@ acts.race = { do: (s, e) => { if (!s.rival) return; s.rival.race = { from: s.t, 
 
 /* ---------- how they grow ---------- */
 
-aftermath.push((s, D, ready) => { const r = s.rival, p = r && rival(s); if (!p || D.only || !standings(s) || roll(s) < .35) return; const n = 1 + (roll(s) < .4 ? 1 : 0); r.people = Math.max(4, r.people - n); if (ready) news(s, { type: 'tale', icon: 'peoples', text: `${D.name[0].toUpperCase()}${D.name.slice(1)} did not spare the ${p.name} either: ${n} fewer.`, long: true }); });
+aftermath.push((s, D, ready) => { const r = s.rival, p = r && rival(s); if (!p || r.cold > 0 || D.only || !standings(s) || roll(s) < .35) return; const n = 1 + (roll(s) < .4 ? 1 : 0); r.people = Math.max(4, r.people - n); if (ready) news(s, { type: 'tale', icon: 'peoples', text: `${D.name[0].toUpperCase()}${D.name.slice(1)} did not spare the ${p.name} either: ${n} fewer.`, long: true }); });
 // Something they know and we could learn next.
 questions.lesson = s => { const id = choices(s).filter(id => TECHS[id].age === s.age && !TECHS[id].not && s.tech.now !== id).sort((a, b) => TECHS[a].cost - TECHS[b].cost)[1]; return id ? { tech: id, name: TECHS[id].name } : null; };
 everySecond(47, s => {
-    const R = RIVAL[s.age]; if (!R || s.over) return; const p = rival(s), r = s.rival; if (!p) return; const T = home(s), seen = s.story.seen, c = s.story.chapter, trial = inTrial(s);
+    const R = RIVAL[s.age]; if (!R || s.over) return; const p = rival(s), r = s.rival; if (!p) return; if (r.cold > 0) { r.race = null; return; } /* nobody lives there any more */ const T = home(s), seen = s.story.seen, c = s.story.chapter, trial = inTrial(s);
     if (s.t % YEAR === 0) r.luck = .7 + roll(s) * .6; r.people += R.grows / s.pace * r.luck; if (s.t % 3) return;
     // Nobody evens it out: every other year those who wander about go to whoever is clearly bigger.
     if (s.t % (YEAR * 2) === 0 && standings(s)) { const by = T.people / r.people; if (by > 1.3 && homes(s, T) > T.people) { r.people--; join(s, T, 1, `{a}, from the ${p.name}, would rather live with you.`); } else if (by < .77 && T.people > 12) { r.people++; leave(s, T, 1, `Gone to live with the ${p.name}.`); } }

@@ -14,7 +14,7 @@ export const working = p => p.built >= 1;
 // Is this place one of those? A building counts when it is that building or has grown out of it; a name that is no building means a whole family. (Trading stones are of the market family, but no market.)
 export const isOne = (p, what) => p.kind === what || (BUILDS[what] ? leadsTo(what, p.kind) : build(p).line === what);
 export const count = (s, what, T = home(s)) => T.places.reduce((n, p) => n + (working(p) && isOne(p, what) ? 1 : 0), 0);
-export const busy = T => T.places.reduce((n, p) => n + p.work, 0), free = T => T.people - busy(T) - (T.away || 0) - (T.guard?.n || 0);
+export const busy = T => T.places.reduce((n, p) => n + p.work, 0), free = T => Math.max(0, T.people - busy(T) - (T.away || 0) - (T.guard?.n || 0));
 export const headcount = s => Math.round(home(s).people * PEOPLE[s.age - 1]);
 
 /* ---------- where things may stand ---------- */
@@ -232,7 +232,7 @@ export const growth = kept((s, T) => {
 // How it is told who came and who is lost: names are put in by sim/folk.js.
 export const tellers = { come: (s, T, n, why) => why, go: (s, T, n, why) => why };
 function arrive(s, T, n = 1, why) { T.people += n; T.grown = 0; T.born = (T.born || 0) + n; why = tellers.come(s, T, n, why); news(s, { type: 'person', n, why, town: T.id }); assign(s, T); }
-export function leave(s, T, n, why) { n = Math.min(n, T.people - leastPeople(s, T)); if (n <= 0) return 0; T.people -= n; why = tellers.go(s, T, n, why); news(s, { type: 'lost', n, why, town: T.id }); assign(s, T); return n; }
+export function leave(s, T, n, why) { n = Math.min(n, T.people - leastPeople(s, T)); if (n <= 0) return 0; T.people -= n; if (s.hold && s.age < 2) s.tally.lwlost = (s.tally.lwlost || 0) + n; why = tellers.go(s, T, n, why); news(s, { type: 'lost', n, why, town: T.id }); assign(s, T); return n; }
 export const join = arrive;
 export function finish(s, T, p) { if (p.next) { p.paid = p.next.paid; p.kind = p.next.kind; delete p.next; } p.built = 1; news(s, { type: p.broken ? 'mended' : 'built', place: p.id, kind: p.kind, town: T.id }); delete p.broken; if (!s.first[p.kind]) { s.first[p.kind] = s.t; if (build(p).unique) remember(s, `${s.name} finished the ${/^The /.test(build(p).name) ? build(p).name.slice(4) : build(p).name[0].toLowerCase() + build(p).name.slice(1)}.`, 'build'); } }
 

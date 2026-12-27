@@ -11,7 +11,7 @@ import { assign, build, buildTime, crews, free, home, most, neighbours, shut, si
 import { choices, wait } from './research.js';
 import { bestOf, wayTo } from './advice.js';
 import { ways } from './war.js';
-import { habits } from './bot.js';
+import { habits, keepers } from './bot.js';
 import { ask, questions } from './ask.js';
 import { pick, roll, weighted } from './rng.js';
 import { inRing, spared } from './homelands.js';
@@ -25,14 +25,16 @@ questions.shield = kept(s => ways(s).find(w => BUILDS[w.show.build]?.time <= 60)
 questions.idle = s => free(home(s));
 questions.most = s => most(s, home(s));
 // Those who left their work to stand guard: T.guard { n, since }. It takes them a while to be ready, and they come back when it is over.
-questions.guard = s => { const g = home(s).guard; return g ? Math.floor(g.n * Math.min(1, (s.t - g.since) / 40)) : 0; };
+export const GUARD = 60; questions.guard = s => { const g = home(s).guard; return g ? Math.floor(g.n * Math.min(1, (s.t - g.since) / GUARD)) : 0; };
 const posts = s => s.danger && needs(s).find(n => n.show?.guard), away = (s, guard) => { const T = home(s); T.guard = guard; assign(s, T); };
 command('guard', { can: s => posts(s) ? [] : [{ text: 'Nobody has to stand guard now.' }], act: s => { const n = posts(s).want, on = !home(s).guard; away(s, on ? { n, since: s.t } : null); news(s, { type: 'after', text: on ? `${n} people leave their work, until it is over.` : 'They go back to work.', tells: [] }); } });
 // What helps, and how far it is: [{ text, have, want, done, good, show }].
 const has = (n, s, q, d) => n.good ? q.good(n.good) : n.tech ? q.has(n.tech) : n.have(s, q, d), seeAt = (n, s, q) => n.good ? { good: n.good } : n.tech ? { tech: n.tech } : typeof n.show === 'function' ? n.show(s, q) : n.show;
-export const needs = (s, d = s.danger) => { const q = ask(s); return d.wants.map(([i, want]) => { const n = DANGERS[d.id].needs[i], have = has(n, s, q, d); return { text: n.text(want, d), have: Math.min(want, Math.max(0, have)), want, done: have >= want, good: n.good, show: seeAt(n, s, q) }; }); };
+export const needs = (s, d = s.danger) => { const q = ask(s); return d.wants.map(([i, want]) => { const n = DANGERS[d.id].needs[i], have = has(n, s, q, d); return { text: here(s, n.text(want, d)), have: Math.min(want, Math.max(0, have)), want, done: have >= want, good: n.good, show: seeAt(n, s, q) }; }); };
 // Two of three things are enough; for some, one.
 export const enough = s => 2 + sum(s, 'enough'), readyFor = (s, all = needs(s)) => DANGERS[s.danger.id].enough?.(s, ask(s), s.danger) ? enough(s) : Math.min(enough(s), all.filter(n => n.done).length);
+// Whoever has a night watch out for the next one is ready whatever comes; it is told all the same.
+const least = s => Math.max(1, enough(s));
 // When it would strike if it were told now, or null when its season is too near or too far.
 const strikes = (s, D) => { if (D.season === undefined) return s.t + (D.lead || (s.age === 1 ? 100 : LEAD)); let t = Math.ceil((s.t + SHORT) / SEASON) * SEASON; while (t / SEASON % 4 !== D.season) t += SEASON; return t - s.t <= (s.age === 1 ? 150 : LONG) ? t + 8 : null; };
 // Only what can be done in time: an idea that takes longer than the danger is no help.
@@ -45,11 +47,11 @@ const inTime = (s, want, have, w, d) => {
     const why = can(s, wayTo(s, T, kind).cmd).why; return why.every(x => x.wait) && time + why.reduce((n, x) => Math.max(n, x.wait), 0) < d.from + (d.at - d.from) * .85;
 };
 // Where too little would be left to do, what is there already is asked for once more, and a quarter on top of it: goods, as far as they fit into the stores, and homes.
-const harder = (s, q, D, all) => { const n = D.only ? 0 : 4 - enough(s) - all.filter(x => !x[2]).length; let left = n; return n <= 0 ? all : all.map(x => { const N = D.needs[x[0]], have = q[N.good ? 'good' : 'homes'](N.good), want = Math.ceil(N.good ? have * 1.25 + 4 : have + 2); if (!x[2] || left <= 0 || !(N.good ? want <= q.room(N.good) * .92 : N.show?.line === 'home' && N.text(1).includes('omes for'))) return x; left--; return [x[0], want, false]; }); };
+const harder = (s, q, D, all) => { const n = D.only ? 0 : 4 - least(s) - all.filter(x => !x[2]).length; let left = n; return n <= 0 ? all : all.map(x => { const N = D.needs[x[0]], have = q[N.good ? 'good' : 'homes'](N.good), want = Math.ceil(N.good ? have * 1.25 + 4 : have + 2); if (!x[2] || left <= 0 || !(N.good ? want <= q.room(N.good) * .92 : N.show?.line === 'home' && N.text(1).includes('omes for'))) return x; left--; return [x[0], want, false]; }); };
 const wants = (s, D, d) => { const q = ask(s), all = harder(s, q, D, D.needs.map((n, i) => [n, i]).filter(([n]) => (!n.if || n.if(s, q)) && theirs(s, n) && timely(s, n, d)).map(([n, i]) => { const want = n.want(s, q, d); return [i, want, has(n, s, q, d) >= want]; })).filter(([i, want, done]) => done || D.only || inTime(s, want, has(D.needs[i], s, q, d), seeAt(D.needs[i], s, q), d)); return [...all.filter(n => !n[2]), ...all.filter(n => n[2])].sort((a, b) => !!D.needs[b[0]].must - !!D.needs[a[0]].must).slice(0, 3).sort((a, b) => a[0] - b[0]).map(([i, want]) => [i, want]); };
 const canCome = (s, id) => { const D = DANGERS[id]; return D.age === s.age && !D.only && !(s.t - book(s).seen[id] < 1300) && fits(s, D) && strikes(s, D) !== null; };
 // Tells one. Whatever is ready already is fine, but at least one thing must be left to do, or there is nothing to see coming.
-export function threaten(s, id, data = {}) { const D = DANGERS[id], d = { id, from: s.t, at: strikes(s, D), ...data }; d.wants = wants(s, D, d); if (d.wants.length < 3) return false; if (!D.only && needs(s, d).filter(n => n.done).length >= enough(s)) return false; s.danger = d; book(s).seen[id] = s.t; news(s, { type: 'danger' }); touch(s); return true; }
+export function threaten(s, id, data = {}) { const D = DANGERS[id], d = { id, from: s.t, at: strikes(s, D), ...data }; d.wants = wants(s, D, d); if (d.wants.length < 3) return false; if (!D.only && needs(s, d).filter(n => n.done).length >= least(s)) return false; s.danger = d; book(s).seen[id] = s.t; news(s, { type: 'danger' }); touch(s); return true; }
 // A danger that ends in its own way: endings.army = (s, d, n, ready) => …, and what else happens when one is over: fn(s, D, held)
 export const endings = {}, aftermath = [];
 everySecond(46, s => {
@@ -74,3 +76,4 @@ acts.broken = { do(s, e) { for (let n = e.n || 1; n > 0; n--) { const list = cho
 habits.push(s => {
     const d = s.danger; if (!d) return false; for (const { good, show, done, want } of needs(s)) { if (done || !show) continue; if (show.guard) { if (!home(s).guard && d.at - s.t < 80 && act(s, { do: 'guard' }).ok) return true; } else if (show.tech) { if (s.tech.now !== show.tech && !s.tech.queue.includes(show.tech) && act(s, { do: 'learn', tech: show.tech }).ok) return true; } else if (good) s.wants[good] = Math.max(s.wants[good] || 0, want); else { const kind = show.build || show.line && bestOf(s, show.line); if (kind && !sites(home(s)).some(p => (p.next || p).kind === kind) && act(s, wayTo(s, home(s), kind).cmd).ok) return true; } } return false;
 });
+keepers.push(s => { const all = s.danger ? needs(s) : [], keep = {}; if (all.filter(n => n.done && !n.good).length < enough(s)) for (const n of all) if (n.good) keep[n.good] = n.want; return keep; });

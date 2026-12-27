@@ -13,7 +13,7 @@ export const CALLINGS = {
         shut: ['longhouse', 'barracks', 'cartyard'], ideas: ['seeds', 'fences', 'ploughing', 'herding', 'canals', 'walls', 'bronzearms', 'chariots', 'beer'], keys: { 1: ['boats', 'pots', 'council'], 2: ['writing', 'sails', 'settling'] }
     },
     fire: {
-        name: 'Fire people', says: 'We make things.', rule: 'Burn wood, and any building is finished at once.',
+        name: 'Fire people', says: 'We make things.', rule: 'Burn wood, and a building is finished at once.',
         does: [['cost', -.2], ['crews', 1], ['make@wood', .4], ['make@stone', .4], ['make@kiln', .5], ['make@metal', .5], ['talk@fire', .3], ['idea@craft', -.2]],
         shut: ['coppermine'], ideas: ['boats', 'burial', 'herding', 'priests', 'sails'], keys: { 1: ['axes', 'pots', 'council'], 2: ['writing', 'bronze', 'settling'] }
     },
@@ -84,7 +84,7 @@ export const VOWS = {
 const means = does => does.map(([key, by]) => ({ key, by }));
 export const events = {
     ...first,
-    calling: { scene: 'calling', icon: 'fire', title: 'What are we?', text: 'The snow is melting, and we are still here. "So what are we?" asks the oldest.', picks: Object.entries(CALLINGS).map(([id, C]) => ({ label: C.name, does: [{ call: 'calling', id }], lean: { [C.lean]: 3 } })) },
+    calling: { scene: 'calling', icon: 'fire', title: 'What are we?', text: 'The snow is melting, and we are still here. "So what are we?" asks the oldest.', picks: Object.entries(CALLINGS).map(([id, C]) => ({ label: () => C.name, does: [{ call: 'calling', id }], lean: { [C.lean]: 3 } })) },
     vow: { icon: 'fire', over: 'Round the fire. What you say now lasts for good.', title: (s, d) => VOWS[d.vow].title, text: (s, d) => VOWS[d.vow].text, picks: (s, d) => Object.entries(VOWS[d.vow].answers).map(([id, a]) => ({ label: a.label, note: a.says, does: [{ call: 'vow', vow: d.vow, id }] })) }
 };
 export const promise = (vow, id) => { const a = VOWS[vow]?.answers[id]; return a ? means(a.does) : []; };

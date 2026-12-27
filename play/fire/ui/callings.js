@@ -14,7 +14,7 @@ import { add, attr, block, button, deed, icon, listed, lower, make, picture, pri
 
 const effects = (does, age) => signs(does.map(([k, by]) => plain(k, by, age)), age);
 // What they will never have, by the names of today: only what the first two ages would have offered.
-const nevers = id => { const all = CALLINGS[id].shut.map(k => BUILDS[k]).filter(B => !(B.from || []).some(f => CALLINGS[id].shut.includes(f))); return listed([...new Set(all.map(B => called(B.id, LAST).replace(/^the /, '')))], 'or'); };
+const nevers = id => { const all = CALLINGS[id].shut.map(k => BUILDS[k]).filter(B => !(B.from || []).some(f => CALLINGS[id].shut.includes(f))); return listed([...new Set(all.map(B => called(B.id, LAST).replace(/^the (.*[^s])$/, '$1s').replace(/^the /, '')))], 'or'); };
 
 // What a calling does, by the names of what this people can really build: first what counts now, then what has to wait for the next age.
 const doesOf = (id, all, age) => { const now = [], later = [], can = B => !CALLINGS[id].shut.includes(B.id) && (!B.own || B.own === id); for (const [k, by] of all) { const [a, b] = k.split('@'), line = Object.values(BUILDS).filter(B => B.line === b && B.age <= LAST), mine = line.filter(can); if (age > LAST || !line.length || mine.some(B => B.age <= age)) now.push(plain(k, by, age)); else later.push(plain(mine.length && mine.length < line.length ? `${a}@${mine[0].id}` : k, by, LAST)); } return signs([...now, ...later], age); };
@@ -45,7 +45,7 @@ export function waysBlock() {
         if (C) { refill(head, s.calling, () => [icon(C.icon), make('b', 'big', C.name)]); text(rule, C.rule); refill(does, `${s.calling}${s.age}`, () => doesOf(s.calling, C.does.map(([k, by]) => [k, fading(s, by)]), s.age)); show(never, binds(s)); refill(never, s.calling, () => [make('b', '', 'Never: '), `${nevers(s.calling)}.`]); }
         refill(ul, JSON.stringify([V.map(v => v.id), W, M.map(p => [p.mark, p.kind]), s.age]), () => [
             ...V.map(v => row('fire', v.label, v.title, v.does.map(([k, by]) => [k, fading(s, by)]), s.age)), ...W.map(([id, n]) => row(KINS[WAYS[id].kin].icon, `${WAYS[id].name}${n > 1 ? ` ×${n}` : ''}`, WAYS[id].says, gives(id).map(([k, by]) => [k, fading(s, by) * n]), s.age)),
-            ...M.map(p => p.kind === 'memorial' ? row('check', here(s, MARKS[p.mark]).name, here(s, MARKS[p.mark]).then, MARKS[p.mark].gift, s.age) : row('warn', here(s, MARKS[p.mark]).name, MARKS[p.mark].says, MARKS[p.mark].does, s.age))]);
+            ...M.map(p => p.kind === 'memorial' ? row('check', here(s, MARKS[p.mark]).name, here(s, MARKS[p.mark]).then, MARKS[p.mark].gift, s.age) : row('warn', here(s, MARKS[p.mark]).name, here(s, MARKS[p.mark]).says, MARKS[p.mark].does, s.age))]);
         const next = nextVow(s); show(when, next); text(when, 'At the next spring fire there is something to decide.');
     } };
 }
