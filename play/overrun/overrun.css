@@ -1,0 +1,18 @@
+/* What only this game has: the level, the ten by ten squares one has taken, and three cards. The rest is play.css. */
+body { touch-action: none; }
+#stage { touch-action: none; } #field { opacity: 1 !important; touch-action: none; } #stage button { touch-action: manipulation; }
+[data-mode='play'] header:not(:hover):not(:focus-within) { opacity: .35; }
+#level { position: absolute; left: var(--gutter); top: 84px; font: 800 22px/1 var(--display); letter-spacing: -.01em; pointer-events: none; font-variant-numeric: tabular-nums; }
+#tip { bottom: 62px; font: 700 20px/1.2 var(--display); }
+#title h1 { font-size: clamp(48px, min(14.2vw, 30svh), 190px); } #title { justify-content: center; }
+#reset { padding: 0; min-height: 44px; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .25em; pointer-events: auto; }
+#final { font-size: clamp(48px, min(14.2vw, 26svh), 170px); }
+#redo { position: absolute; left: var(--gutter); bottom: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); } #redo:hover { color: var(--ink); } #sound { bottom: 12px; }
+#won { position: absolute; inset: 72px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 0 var(--gutter) 48px; } #map { width: 220px; height: 220px; } #pickone { font: 700 20px/1 var(--display); margin-top: 8px; }
+#cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 520px; }
+#cards button { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 6px 16px; min-height: 164px; border: 1px solid #3A444F; background: #0C1015; color: var(--ink); font: 600 16px/1.2 'Geist', system-ui, sans-serif; text-align: center; text-wrap: balance; animation: card .32s backwards cubic-bezier(.2, .9, .3, 1.2); }
+#cards button:nth-child(2) { animation-delay: .06s; } #cards button:nth-child(3) { animation-delay: .12s; } #cards button:active, #cards button.on { background: var(--signal); color: var(--bg); border-color: var(--signal); } @media (hover: hover) { #cards button:hover { border-color: var(--signal); } }
+#cards canvas { width: 45px; height: 45px; image-rendering: pixelated; } #cards .on canvas { filter: brightness(0); } #cards i { display: flex; gap: 4px; margin-top: auto; } #cards i b { width: 7px; height: 7px; border: 1px solid var(--muted); } #cards i b.on { background: var(--signal); border-color: var(--signal); } #cards button.on b { background: var(--bg); border-color: var(--bg); }
+@keyframes card { from { opacity: 0; transform: translateY(26px); } }
+@media (max-height: 560px) { #won { flex-direction: row; gap: 28px; } #map { width: 150px; height: 150px; } #pickone { display: none; } #cards button { min-height: 130px; } }
+@media (prefers-reduced-motion: reduce) { #cards button { animation: none; } }
