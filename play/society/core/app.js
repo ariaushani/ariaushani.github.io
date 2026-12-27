@@ -87,7 +87,9 @@ let fell = false, renew = null;
 const marks = () => { const played = store.get(PLAYED) || {}; return VERSIONS.map(v => { const s = saveOf(v.id); return { ...v, saved: s && Math.min(YEARS, Math.floor(s.y) + 1), played: !!played[v.id] }; }); };
 const address = id => { try { history.replaceState(null, '', id ? `#${id}` : location.pathname + location.search); } catch { /* inside a frame that does not allow it */ } };
 function leave() { turn++; if (app.V && !app.s.over && !held.has('start')) app.save(); try { app.page?.close?.(); } catch (e) { console.error(e); } app.kit.clear(); for (const l of sheets) l.remove(); sheets = []; app.page = app.V = app.s = null; app.paused = false; held.clear(); fell = ended = false; renew = null; owed = 0; broken = 0; app.kit.away(false); app.stage?.look?.(null, {}); }
-function home() { leave(); address(''); display ||= example(); app.kit.title(marks(), id => open(id)); present(display); document.title = 'Nine ways to steer a society'; app.measure(); }
+// Inside another page that has asked for it (the list with the ratings), "All versions" leads back to that page.
+let host = null; addEventListener('message', e => { if (parent !== self && e.source === parent && e.data?.society === 'hello' && app.V) { host = parent; host.postMessage({ society: 'ready' }, '*'); } });
+function home() { leave(); if (host) return host.postMessage({ society: 'home' }, '*'); address(''); display ||= example(); app.kit.title(marks(), id => open(id)); present(display); document.title = 'Nine ways to steer a society'; app.measure(); }
 // The town behind the list: a good year of a city that nobody has to look after.
 function example() { const s = fresh({ id: 'title' }, 7); Object.assign(s.d, { economy: 76, military: 58, people: 74, belief: 68 }); Object.assign(s.m, { trust: 66, fairness: 62, freedom: 64, nature: 70 }); Object.assign(s, { y: 128, era: 1, pop: 900, news: [] }); return s; }
 // Without a page of its own a version can still be played: its questions as cards, and its other moves in a row.
