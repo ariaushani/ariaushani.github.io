@@ -19,13 +19,13 @@ export const POLES = {
     living: { name: 'the Young', mark: ['well', 'The well with the playground round it.'] }, dead: { name: 'the Rememberers', mark: ['statue', 'The first of them all, in stone, looking at the river.'] }
 };
 export const HELPS = {
-    lowriver: ['share', 'slow'], strangers: ['open', 'trust', 'living'], fever: ['closed', 'living', 'check'], thief: ['check', 'keep'],
+    lowriver: ['share', 'slow'], strangers: ['open', 'trust', 'living'], fever: ['living', 'check'], thief: ['check', 'keep', 'closed'],
     raiders: ['closed', 'swift'], strike: ['share', 'trust', 'dead'], fire: ['open', 'swift', 'keep'], highriver: ['slow', 'dead']
 };
 // Why it helps. Said after a crisis, about what held or about what one had not chosen.
 export const WHY = {
     lowriver: { share: 'Whoever shares gets through a thin year.', slow: 'What was made slowly still gives water in a dry year.' }, strangers: { open: 'Whoever has had guests is not afraid of them.', trust: 'Where people trust each other, there is room for a few more.', living: 'Where there are beds, three hundred more can lie down.' },
-    fever: { closed: 'What keeps people out keeps a fever out, too.', living: 'Nursing is learnt in the good years.', check: 'Whoever counts sees early who is missing.' }, thief: { check: 'Sand is found by those who look into the sack.', keep: 'Everybody watches their own sack best.' },
+    fever: { living: 'Nursing is learnt in the good years.', check: 'Whoever counts sees early who is missing.' }, thief: { check: 'Sand is found by those who look into the sack.', keep: 'Everybody watches their own sack best.', closed: 'Where few come and go, a missing sack is noticed.' },
     raiders: { closed: 'Where everybody knows everybody, a strange boat is seen early.', swift: 'Whoever is quick is at the water first.' }, strike: { share: 'Among equals nobody lays down the tools for long.', trust: 'Where a word counts, people talk first.', dead: 'Whoever has graves in common does not walk away.' },
     fire: { open: 'Whoever has many friends has many buckets.', swift: 'A fire waits for nobody.', keep: 'Everybody watches their own roof best.' }, highriver: { slow: 'What was built slowly also stands in water.', dead: 'Whoever remembers the dead remembers the old floods, too.' }
 };
@@ -46,7 +46,7 @@ export const ASKS = [
         stay(o('Dig five this month', 'Water at once, sand one day', 'Quick wells', { people: 12, economy: -4 }, 'Five holes, five buckets, much laughing.', ['Nobody has to carry water any more.', { people: 6 }], ['Three of the five have filled with sand.', { people: -7 }]), 'jar', 'The jar at the last of the five wells.'),
         stay(o('Line one with stone', 'Thirsty years, then water for good', 'The stone well', { people: 6, belief: 2, economy: -4 }, 'The diggers have come to rock, and swear.', ['They are still digging, and still thirsty.', { people: -3 }], ['The water is cold, even in the driest month.', { people: 11 }]), 'well', 'The stone well, with a hollow where the rope runs.')),
     q('fence', 0, 'open', 'military', 'Strangers sit down at our fire at night. Some bring news, some bring lice.',
-        o('Let them sit', 'Lice first, new crafts in time', 'A seat for strangers', { people: 8, military: -3 }, 'There is always one bowl more than people now.', ['Two sacks have left with the guests.', { military: -3 }], ['A guest once showed them how to glaze. Now the whole river buys these pots.', { economy: 9 }]),
+        o('Let them sit', 'Tight benches first, new crafts in time', 'A seat for strangers', { people: 8, military: -3 }, 'There is always one bowl more than people now.', ['Two sacks have left with the guests.', { military: -3 }], ['A guest once showed them how to glaze. Now the whole river buys these pots.', { economy: 9 }]),
         o('Put up a fence', 'Quiet nights, then a lonely bank', 'The fence', { military: 10, economy: -3 }, 'Reed and thorn, as high as a man.', ['Nothing has been stolen since then.', { people: 6 }], ['Traders row past, and do not even slow down.', { economy: -7 }])),
     q('cord', 0, 'trust', 'economy', 'The harvest goes into one pit. Nobody knows who brought how much.',
         o('Leave it uncounted', 'Goodwill first, gaps in the end', 'The uncounted pit', { belief: 10, economy: -3 }, 'The pit stands open, day and night.', ['People bring more than they have to.', { belief: 6 }], ['There is less in the pit than there should be.', { economy: -7 }]),
