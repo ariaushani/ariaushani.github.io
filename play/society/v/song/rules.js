@@ -58,6 +58,9 @@ function forget(s, i, why = {}) {
     if (a >= 90 && !s.x.said.elder) { s.x.said.elder = 1; out.push('The oldest woman went on humming it for a while, alone.'); }
     s.x.let++; news(s, 'lost', { at: i, key: key(e), spot: spotOf(e), short: short(e), line: line(e), age: a, rhymed: r, relief: of(e).every(v => v.relief) }); const old = s.x.gone.filter(g => g.old >= 80).length; if (old >= 4) mark(s, 'blank', 'stone', 'A stone without words, for the verses nobody knows.'); return out[0];
 }
+// A song that never takes in anything new grows stiff: the first no is free, every further one in a row costs more, until something new is learnt.
+const STIFF = ['The young sing something else down at the river.', 'Three of the young have taken their drum, and gone.', 'Nobody under twenty sits at the fire tonight.', 'They know every word, and nobody listens.', 'The fire is full of old people.'];
+function stale(s) { const x = s.x, n = x.row = (x.row || 0) + 1; if (n < 2) return ''; const k = Math.min(n - 1, 5); change(s, { people: -1.6 * k, belief: -1.4 * k, economy: -1.2 * k, military: -.8 * k }, 'a song that took in nothing new'); return STIFF[Math.min(n - 2, 4)]; }
 const born = (s, id, more = {}) => ({ ids: [id], since: s.y, old: 0, proved: 0, ...more });
 
 /* ---------- what is asked ---------- */
@@ -122,17 +125,17 @@ function after(s) {
 /* ---------- what the player does ---------- */
 
 const done = (s, gap) => { s.x.q = null; s.x.next = s.x.soon.length ? 2 : gap ?? (s.falls && full(s) < 6 ? 5 : GAP[0] + Math.floor(roll(s) * (GAP[1] - GAP[0] + 1))); };
-function take(s, id, at, old = 0, back) { const e = learn(s, at, born(s, id, { old, back: !!back })), i = at; if (rhymes(s.x.song, i)) { const o = s.x.song[beside(i)]; note(s, s.x.said.rhyme ? `${said(short(e))} rhymes with ${said(low(short(o)))}.` : `${said(short(e))} and ${said(low(short(o)))} rhyme. Side by side, both are stronger.`, 'spirit'); s.x.said.rhyme = 1; } return e; }
+function take(s, id, at, old = 0, back) { s.x.row = 0; const e = learn(s, at, born(s, id, { old, back: !!back })), i = at; if (rhymes(s.x.song, i)) { const o = s.x.song[beside(i)]; note(s, s.x.said.rhyme ? `${said(short(e))} rhymes with ${said(low(short(o)))}.` : `${said(short(e))} and ${said(low(short(o)))} rhyme. Side by side, both are stronger.`, 'spirit'); s.x.said.rhyme = 1; } return e; }
 function answer(s, q, id) {
     const x = s.x, song = x.song;
     if (q.kind === 'new') {
         const v = VERSES[q.verse], at = free(s);
-        if (id === 'forget:new' || id === 'leave') { x.refused = (x.refused || 0) + 1; if (q.back) x.asked[`b${v.id}`] = 1; done(s); news(s, 'refused', { id: v.id }); x.sent.push({ id: v.id, y: Math.floor(s.y) + 1 }); return q.back ? `${said(v.short)} went back down the river.` : nextOf(s, 'no', [`${q.who.name} hums it a while longer, and stops.`, `${q.who.name} nods, and sings it at home.`, `Nobody learns it. ${q.who.name} moves on in spring.`, `${q.who.name} had expected that.`, `They clapped politely. It was not learned.`]); }
+        if (id === 'forget:new' || id === 'leave') { x.refused = (x.refused || 0) + 1; const cold = stale(s); if (q.back) x.asked[`b${v.id}`] = 1; done(s); news(s, 'refused', { id: v.id }); x.sent.push({ id: v.id, y: Math.floor(s.y) + 1 }); return cold ? cold : q.back ? `${said(v.short)} went back down the river.` : nextOf(s, 'no', [`${q.who.name} hums it a while longer, and stops.`, `${q.who.name} nods, and sings it at home.`, `Nobody learns it. ${q.who.name} moves on in spring.`, `${q.who.name} had expected that.`, `They clapped politely. It was not learned.`]); }
         if (id === 'take' && at >= 0) { take(s, v.id, at, q.old, q.back); done(s); return nextOf(s, 'room', ROOM); }
         if (!id.startsWith('forget:')) return; const i = where(s, id.slice(7)); if (i < 0) return; const e = song[i], text = forget(s, i, { by: v.short }); take(s, v.id, i, q.old, q.back); done(s); return text;
     }
     if (q.kind === 'twin') {
-        const [, w] = id.split(':'); if (id === 'hear:none') { x.met[q.a] = x.met[q.b] = 1; done(s); for (const i of [q.a, q.b]) x.sent.push({ id: i, y: Math.floor(s.y) + 1 }); return nextOf(s, 'neither', ['Both were offended, and for once they agreed.', 'They went home together, and sang both on the way.', 'Neither was learned. It was a quiet evening.']); } if (w !== q.a && w !== q.b) return; const v = VERSES[w], o = VERSES[w === q.a ? q.b : q.a]; x.met[v.id] = 1; if (!q.first) x.met[o.id] = 1; x.q = null;
+        const [, w] = id.split(':'); if (id === 'hear:none') { x.met[q.a] = x.met[q.b] = 1; const cold = stale(s); done(s); for (const i of [q.a, q.b]) x.sent.push({ id: i, y: Math.floor(s.y) + 1 }); if (cold) return cold; return nextOf(s, 'neither', ['Both were offended, and for once they agreed.', 'They went home together, and sang both on the way.', 'Neither was learned. It was a quiet evening.']); } if (w !== q.a && w !== q.b) return; const v = VERSES[w], o = VERSES[w === q.a ? q.b : q.a]; x.met[v.id] = 1; if (!q.first) x.met[o.id] = 1; x.q = null;
         const at = free(s); if (at >= 0) { take(s, v.id, at); done(s); return `${nextOf(s, 'again', AGAIN)} ${said(v.line)}`; }
         askNew(s, v.id, { who: w === q.a ? q.who : undefined, q: { chosen: true }, text: `They will sing ${said(low(v.short))}. One must go.` }); return;
     }
@@ -167,7 +170,7 @@ function call(s) { if (!callable(s)) return; s.x.called = s.y; s.x.next = 2; s.x
 const takes = (s, e, i, c) => { const t = [Name[sign(e)]]; if (hollow(s, e)) t.push('hollow'); else if (age(s, e) >= 60) t.push('old'); if (rhymes(s.x.song, i)) t.push('rhymes'); if (helps(e, c)) t.push('helps now'); return t.join(', '); };
 function shown(s) {
     const q = s.x.q; if (!q) return null; const base = { id: q.id, kind: q.kind, who: q.who, text: q.text, still: true, q }, c = s.crisis;
-    if (q.kind === 'new') { const v = VERSES[q.verse], at = free(s), t = `${q.text} ${said(v.line)}`; return at >= 0 ? { ...base, text: t, picks: [{ id: 'take', label: 'Learn it', hint: 'there is a free place' }, { id: 'leave', label: 'Let it pass', hint: 'the place stays free' }] } : { ...base, text: t, picks: [...s.x.song.map((e, i) => ({ id: `forget:${key(e)}`, label: short(e), hint: takes(s, e, i, c) })), { id: 'forget:new', label: 'The new one', hint: takes(s, born(s, v.id, { old: q.old }), 6, c).replace(', rhymes', '') }] }; }
+    if (q.kind === 'new') { const v = VERSES[q.verse], at = free(s), t = `${q.text} ${said(v.line)}`; return at >= 0 ? { ...base, text: t, picks: [{ id: 'take', label: 'Learn it', hint: 'there is a free place' }, { id: 'leave', label: 'Let it pass', hint: 'the place stays free' }] } : { ...base, text: t, picks: [...s.x.song.map((e, i) => ({ id: `forget:${key(e)}`, label: short(e), hint: takes(s, e, i, c) })), { id: 'forget:new', label: 'The new one', hint: s.x.row > 0 ? 'The young are tired of always hearing no' : takes(s, born(s, v.id, { old: q.old }), 6, c).replace(', rhymes', '') }] }; }
     if (q.kind === 'twin') return { ...base, picks: [...[q.a, q.b].map(id => ({ id: `hear:${id}`, label: VERSES[id].line, hint: brief(id) })), ...(q.first ? [] : [{ id: 'hear:none', label: 'Neither', hint: 'nothing is forgotten' }])] };
     if (q.kind === 'join') { const [a, b] = [s.x.song[q.at], s.x.song[q.at + 1]]; return { ...base, title: `${short(a)}, and ${low(short(b))}`, picks: [{ id: 'join', label: 'Sing them as one', hint: 'a free place, each weaker' }, { id: 'apart', label: 'Keep them apart', hint: 'both stay strong' }] }; }
     if (q.kind === 'hollow') { const v = VERSES[q.key], t = VERSES[v.turn]; return { ...base, title: v.line, picks: [{ id: 'turn', label: t.line, hint: 'new words, its years start again' }, { id: 'go', label: 'Let it go', hint: 'a free place' }, { id: 'keep', label: 'Sing it anyway', hint: 'Belief gains, the verse fades' }] }; }
