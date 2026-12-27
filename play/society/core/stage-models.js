@@ -3,6 +3,7 @@ import { kit } from '../../fire/view/kit.js';
 import { models as table } from '../../fire/view/models/extra.js';
 import { flames } from '../../fire/view/models/age1.js';
 import { hash } from '../../fire/sim/rng.js';
+import { LEFT } from './stage-gone.js';
 
 const LIME = [[236, 226, 200], 'plaster'], MUD = ['mud', 'brick'], MUD2 = [[176, 132, 92], 'brick'], EARTH = [[150, 116, 78], 'earth'], SOOT = [[104, 88, 80], 'brick'], BLACK = [[78, 68, 64], 'earth'], CHAR = [[48, 40, 40], 'bark'], RED = [[184, 74, 52], 'plain'], GOLD = [[240, 192, 74], 'plain'], TEAM = ['white', 'plain', { team: 1, glow: .35 }], thin = c => [c, 'leaves', { thin: 1 }];
 const jars = (g, list) => list.forEach(([x, z, r = .1, c = 'clay']) => { g.tube(x, 0, z, r * .7, r * 1.1, c, { top: r, sides: 8, lid: false }); g.tube(x, r * 1.1, z, r, r * .8, c, { top: r * .55, sides: 8, cap: 'ink' }); });
@@ -79,9 +80,14 @@ const OWN = {
     so_garland(g, { v = 0 }) { for (const x of [-1.5, 1.5]) pole(g, [x, 0, 0], [x, 2.05, 0], .06, 'pale'); const C = ['red', 'yellow', 'blue', 'white', 'orange', 'teal'], y = t => 2.0 - Math.sin(t * Math.PI) * .34; for (let i = 0; i < 10; i++) g.beam([-1.5 + i * .3, y(i / 10), 0], [-1.2 + i * .3, y((i + 1) / 10), 0], .02, 'straw'); for (let i = 1; i < 10; i++) { const x = -1.5 + i * .3, Y = y(i / 10); if (i % 3 === 0) g.ball(x, Y - .11, 0, .07, .09, .07, [[255, 196, 96], 'plain', { glow: .9 }], { across: 6, down: 4 }); else g.move(8, [x, Y, 0], g => g.quad([x - .10, Y - .22, 0], [x + .02, Y - .24, 0], [x + .10, Y, 0], [x - .10, Y, 0], [C[(i + v) % 6], 'leaves', { thin: 1 }])); } },
     // The marks of a line on the ground: a step, a bar across, a dark blot, an arrow.
     so_step(g) { g.slab([[-.10, .16], [.10, .16], [.10, -.16], [-.10, -.16]], 0, .07, TEAM); }, so_bar(g) { g.box(0, 0, 0, .58, .09, .11, TEAM); g.box(0, 0, 0, .11, .07, .40, TEAM); }, so_blot(g) { g.tube(0, 0, 0, .21, .07, TEAM, { top: .14, sides: 7 }); }, so_arrow(g) { g.slab([[0, .24], [.20, -.02], [.08, -.02], [.08, -.22], [-.08, -.22], [-.08, -.02], [-.20, -.02]], 0, .06, TEAM); },
+    // From bank to bank, 8.6 long, higher in the middle, so that the boats get through; `v` 1 of stone.
+    so_bridge(g, { v = 0 }) {
+        const n = 14, L = 8.6, X = i => (i / n - .5) * L, Y = i => .10 + .62 * Math.sin(i / n * Math.PI), top = v ? [[206, 192, 164], 'blocks'] : ['pale', 'planks'], side = v ? [[182, 168, 142], 'blocks'] : 'bark', deep = v ? .22 : .10; for (let i = 0; i < n; i++) { const a = X(i), b = X(i + 1), p = Y(i), q = Y(i + 1), R = v ? .26 : .36; g.quad([a, p, .5], [b, q, .5], [b, q, -.5], [a, p, -.5], top); g.quad([a, p - deep, .5], [b, q - deep, .5], [b, q, .5], [a, p, .5], side); g.quad([b, q - deep, -.5], [a, p - deep, -.5], [a, p, -.5], [b, q, -.5], side); for (const s of [-.46, .46]) g.beam([a, p + (v ? .12 : R), s], [b, q + (v ? .12 : R), s], v ? .24 : .06, v ? LIME : 'wood'); }
+        if (v) for (const i of [2.5, 5.5, 8.5, 11.5]) { g.box(X(i), -1.1, 0, .46, 1.1 + Y(i) - .10, .96, [[196, 180, 152], 'blocks']); g.box(X(i), -1.1, .62, .30, 1.0, .30, 'stone'); } else for (let i = 1; i < n; i += 2) for (const s of [-1, 1]) pole(g, [X(i), -1.1, s * .54], [X(i), Y(i) + .44, s * .46], .10, 'bark'); for (const e of [-1, 1]) for (const s of [-1, 1]) { pole(g, [e * 4.2, 0, s * .52], [e * 4.2, .95, s * .52], .10, v ? 'stone2' : 'bark'); if (s > 0) g.ball(e * 4.2, 1.0, s * .52, .08, .10, .08, [[255, 196, 96], 'plain', { glow: .8 }], { across: 6, down: 4 }); }
+    },
     so_offer(g) { g.box(0, 0, 0, .7, .30, .4, [[226, 214, 186], 'blocks']); g.box(0, .30, 0, .8, .06, .5, RED); for (let i = 0; i < 4; i++) g.ball(-.24 + i * .16, .40, 0, .07, .06, .07, ['wheat', 'berry', 'leaf', 'orange'][i], { across: 6, down: 3 }); jars(g, [[.5, .2, .09, 'gold']]); }
 };
-let done = false; export function register() { if (done) return; done = true; for (const k in OWN) table[k] = OWN[k]; }
+let done = false; export function register() { if (done) return; done = true; for (const k in OWN) table[k] = OWN[k]; for (const k in LEFT) table[k] = LEFT[k]; }
 export { kit };
 
 // What stands for the names the plan uses, by land and age of the older game's models. [name, what is passed to it]

@@ -36,7 +36,7 @@ export function createCast({ px, solid, ground }) {
     function step(dt, view, now) {
         for (const l of lots.values()) l.clear(); let gone = false; for (let i = 0; i < all.length; i++) {
             const a = all[i]; if (a.gone) { a.k -= dt * 1.6; if (a.k <= 0) { gone = true; continue; } } else if (a.k < 1) a.k = Math.min(1, a.k + dt * 1.6); if (a.wait > 0) a.wait -= dt; else if (a.walk) move(a, dt); if (a.glad > 0) a.glad -= dt; if (!seen(view, a.x, a.z)) continue;
-            const l = a.lot, o = l.slot(), d = l.data, t = now.time, hop = a.glad > 0 && !now.still ? Math.abs(Math.sin(t * 7 + a.seed * 6)) * .10 : 0, walk = a.walk && !(a.wait > 0); d[o] = a.x; d[o + 2] = a.z; ground.lay(d, o); if (d[o + 1] < -.03) d[o + 1] = -.03; d[o + 1] += hop - (a.sit && !walk ? .13 : 0); d[o + 3] = a.dir; d[o + 4] = a.size * (a.k < 1 ? Math.max(.02, a.k) : 1); d[o + 5] = 1; d[o + 6] = a.seed;
+            const l = a.lot, o = l.slot(), d = l.data, t = now.time, hop = a.glad > 0 && !now.still ? Math.abs(Math.sin(t * 7 + a.seed * 6)) * .10 : 0, walk = a.walk && !(a.wait > 0); d[o] = a.x; d[o + 2] = a.z; ground.lay(d, o); if (d[o + 1] < -.03) d[o + 1] = -.03; if (me.deck) d[o + 1] = Math.max(d[o + 1], me.deck(a.x, a.z)); d[o + 1] += hop - (a.sit && !walk ? .13 : 0); d[o + 3] = a.dir; d[o + 4] = a.size * (a.k < 1 ? Math.max(.02, a.k) : 1); d[o + 5] = 1; d[o + 6] = a.seed;
             d[o + 7] = walk ? a.ph + .001 : a.glad > 0 || a.arms ? -((t * .8 + a.seed) % 1 + .001) : a.sit ? -11 : a.work ? -((t * .6 + a.seed) % 1 + .001) : 0; d[o + 8] = a.tint[0]; d[o + 9] = a.tint[1]; d[o + 10] = a.tint[2]; d[o + 11] = -2;
         }
         if (gone) for (let i = all.length - 1; i >= 0; i--) { const a = all[i]; if (!a.gone || a.k > 0) continue; all[i] = all[all.length - 1]; all.pop(); const l = sets.get(a.name), j = l.indexOf(a); l[j] = l[l.length - 1]; l.pop(); a.then = a.data = null; pool.push(a); }
@@ -47,5 +47,6 @@ export function createCast({ px, solid, ground }) {
         }
         for (const l of lots.values()) l.all();
     }
-    return { group, all, boats, add, go, set, drop, boat, step, colour(r, g, b) { team = [r, g, b]; }, dress(a) { age = a; }, clear() { for (const a of all) { a.gone = true; a.k = 0; } boats.length = 0; }, dispose() { for (const l of lots.values()) l.dispose(); lots.clear(); } };
+    // deck(x, z) → how high the planks are there, when there is a bridge
+    const me = { deck: null, group, all, boats, add, go, set, drop, boat, step, colour(r, g, b) { team = [r, g, b]; }, dress(a) { age = a; }, clear() { for (const a of all) { a.gone = true; a.k = 0; } boats.length = 0; }, dispose() { for (const l of lots.values()) l.dispose(); lots.clear(); } }; return me;
 }
