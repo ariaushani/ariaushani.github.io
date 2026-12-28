@@ -152,7 +152,7 @@
         for (let j = 0; j < (to - from) * S; j++) for (let i = 0; i < cols * S; i++) cover[(from + (j / S | 0)) * cols + (i / S | 0)] += img[(j * cols * S + i) * 4 + 3] / (S * S * 255);
 
         const g = 14 * unit;
-        const text = [...document.querySelectorAll('.nav a, .base p, .links li:not([hidden])')].map(box);
+        const text = [...document.querySelectorAll('.nav a, .links li:not([hidden])')].map(box);
         const gi = Math.round((Math.round(left) - x0) / pitch) % every, gj = Math.round((first - y0) / pitch) % every;
         // Straight edges snap to whole cells and stay crisp. On curves and diagonals,
         // cells the letter only partly covers are dimmer, which keeps them smooth.
