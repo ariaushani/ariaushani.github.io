@@ -2,7 +2,7 @@
   "name": "Aria Ushani",
   "short_name": "Aria Ushani",
   "start_url": "/",
-  "display": "browser",
+  "display": "standalone",
   "background_color": "#07090C",
   "theme_color": "#07090C",
   "icons": [
