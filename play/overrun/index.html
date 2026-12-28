@@ -26,12 +26,12 @@
 
     <main id="stage" tabindex="-1" data-mode="title">
         <canvas id="field" role="img" aria-label="The field"></canvas>
-        <p id="level" hidden></p>
+        <div id="top" hidden><p id="level"></p><p id="quick"></p></div>
         <p id="tip" aria-live="polite"></p>
         <p class="vh" id="say" aria-live="polite"></p>
 
         <div class="card" id="title">
-            <h1>Overrun</h1>
+            <h1><span class="vh">Overrun</span><span id="word" aria-hidden="true"></span></h1>
             <p class="lead">Drag your squares into theirs. Take it all.</p>
             <noscript><p>The game needs JavaScript to run.</p></noscript>
             <button class="btn" type="button" id="play" hidden>Play</button>
@@ -44,9 +44,11 @@
         </div>
         <div class="card" id="over" hidden>
             <h2 id="final">Overrun</h2>
+            <p class="lead" id="close"></p>
             <button class="btn" type="button" id="again">Again</button>
         </div>
         <button type="button" id="redo" aria-label="Start this level again" hidden>Restart</button>
+        <button type="button" id="rush" hidden><span>Overrun</span></button>
         <button type="button" id="sound">Sound on</button>
     </main>
 
