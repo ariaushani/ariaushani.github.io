@@ -3,7 +3,7 @@
 // moving the pointer drags them along, a click sends out a ring, and they glide home.
 // Tilting or turning a phone stirs all of them at once, as a swipe does.
 // Behind the name is a grid of dots. They glow around the pointer, and small signals
-// run along them, turning corners and passing behind the letters.
+// run along them, turning corners, bending where the dots are pushed and passing behind the letters.
 // Nothing runs once everything is at rest.
 (async () => {
     const root = document.documentElement, canvas = document.querySelector('canvas'), h1 = document.querySelector('h1');
@@ -89,8 +89,9 @@
 
     let W, H, unit, reach, speck, N = 0, home, off, vel, spring;
     // The dots as a grid of their own: how many across and down, where the first is, how far apart,
-    // which square each one is, how brightly it is lit, and what the letters cover.
-    let across, down, gx, gy, gap, dotAt, heat, hidden = () => false;
+    // which square each one is, which square it moves with (a letter stands in where there is no dot),
+    // how brightly it is lit, and what the letters cover.
+    let across, down, gx, gy, gap, dotAt, rides, heat, hidden = () => false;
     const box = el => {
         const c = canvas.getBoundingClientRect(), r = el.getBoundingClientRect();
         return [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top].map(v => v * unit);
@@ -166,7 +167,11 @@
             const e = Math.max(0, Math.min(1, (c - .22) / .6)), a = e * e * (3 - 2 * e);
             return a > .2 ? a : 0;
         };
-        const data = [], put = (i, j, size, a, lit) => data.push(x0 + i * pitch + size / 2, y0 + j * pitch + size / 2, size, a, lit, Math.random(), Math.random(), .001 + Math.random());
+        const data = [], square = new Int32Array(cols * rows).fill(-1);
+        const put = (i, j, size, a, lit) => {
+            square[j * cols + i] = data.length / 8;
+            data.push(x0 + i * pitch + size / 2, y0 + j * pitch + size / 2, size, a, lit, Math.random(), Math.random(), .001 + Math.random());
+        };
         across = Math.ceil((cols - gi) / every); down = Math.ceil((rows - gj) / every);
         gx = x0 + gi * pitch + speck / 2; gy = y0 + gj * pitch + speck / 2; gap = every * pitch;
         dotAt = new Int32Array(across * down).fill(-1); heat = new Float32Array(across * down);
@@ -182,6 +187,10 @@
             dotAt[(j - gj) / every * across + (i - gi) / every] = data.length / 8;
             put(i, j, speck, .3, behind ? .4 : 1);   // under text they glow less, so it stays easy to read
         }
+        rides = dotAt.map((k, n) => {
+            const at = (gj + (n / across | 0) * every) * cols + gi + n % across * every;
+            return k < 0 ? Math.max(...[0, -1, 1, -cols, cols].map(q => square[at + q] ?? -1)) : k;
+        });
         N = field.count = data.length / 8;
         home = new Float32Array(N * 2); off = new Float32Array(N * 2); vel = new Float32Array(N * 2); spring = new Float32Array(N);
         for (let i = 0; i < N; i++) {
@@ -297,22 +306,30 @@
         return moving || stirred || pulses.length > 0;
     }
 
+    // How far the grid is pushed, a fraction f of the way from b to c, on a smooth curve through four points in a row.
+    const bend = (a, b, c, d, f) => b + f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))) / 2;
+    const shift = ([a, b], axis) => {
+        const k = rides[Math.max(0, Math.min(down - 1, b)) * across + Math.max(0, Math.min(across - 1, a))];
+        return k < 0 ? 0 : off[k * 2 + axis];
+    };
+
     function draw() {
         const data = [], put = (x, y, size, a) => data.push(x, y, size, a, 0, 0, 0, 0);
         for (let i = 0; i < heat.length; i++) if (heat[i] && dotAt[i] >= 0) {
             const k = dotAt[i] * 2;
             put(home[k] + off[k], home[k + 1] + off[k + 1], speck + heat[i] * 1.6 * unit, heat[i]);
         }
-        // Each signal is a bright head and a fine tail, drawn back along the path it took.
+        // Each signal is a bright head and a fine tail, drawn back along the path it took, through the dots where they are now.
         for (const s of signals) {
             const done = s.far <= 0, last = s.path.length - 1, head = done ? last : last + s.u, end = Math.max(0, last + s.u - TAIL);
             for (let d = head; d >= end; d -= .25) {
-                const n = Math.min(last, Math.floor(d)), f = d - n, [a, b] = s.path[n], [c, e] = s.path[n + 1] || [a + s.dx, b + s.dy];
+                const n = Math.min(last, Math.floor(d)), f = d - n, p = s.path[n], q = s.path[n + 1] || [p[0] + s.dx, p[1] + s.dy], [a, b] = p, [c, e] = q;
                 const x = gx + (a + (c - a) * f) * gap, y = gy + (b + (e - b) * f) * gap;
-                if (hidden(x, y)) continue;
+                if (hidden(x, y)) continue;   // the letters are pushed along with the dots, so compare where both started
+                const o = s.path[n - 1] || p, r = s.path[n + 2] || q, [px, py] = [0, 1].map(i => bend(shift(o, i), shift(p, i), shift(q, i), shift(r, i), f));
                 const k = (d - last - s.u + TAIL) / TAIL;
-                if (d === head && !done) put(x, y, 4 * unit, 1);
-                else put(x, y, (1 + k) * unit, .75 * k * k);
+                if (d === head && !done) put(x + px, y + py, 4 * unit, 1);
+                else put(x + px, y + py, (1 + k) * unit, .75 * k * k);
             }
         }
         lights.count = data.length / 8;
