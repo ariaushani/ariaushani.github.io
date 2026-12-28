@@ -1,0 +1,31 @@
+// Everything one hears, made here from a few strings, drums and hisses. Nothing runs before the first touch.
+//   const s = createSound()   s.wake()   s.on = true   s.play(name, k)   s.beat({ hot, share })
+const SCALE = [0, 3, 5, 7, 10], hz = k => 110 * 2 ** ((SCALE[(k % 5 + 5) % 5] + 12 * Math.floor(k / 5)) / 12), rnd = (a, b) => a + (b - a) * Math.random();
+export function createSound(given = null) {
+    let c = null, out = null, wet = null, hiss = null, on = true, next = 0, step = 0; const last = {};
+    const wake = () => {
+        if (!c) {
+            const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!given && !A) return; c = given || new A(); out = c.createGain(); wet = c.createGain(); out.gain.value = on ? 1.5 : 0;
+            const press = c.createDynamicsCompressor(), soft = c.createWaveShaper(), delay = c.createDelay(1), again = c.createGain(), dark = c.createBiquadFilter(); press.threshold.value = -16; press.ratio.value = 4; soft.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.15) * .88);
+            delay.delayTime.value = .27; again.gain.value = .36; dark.type = 'lowpass'; dark.frequency.value = 2200; wet.gain.value = .5; wet.connect(delay); delay.connect(dark).connect(again).connect(delay); again.connect(out); out.connect(press).connect(soft).connect(c.destination);
+            hiss = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (!given && c.state !== 'running') c.resume();
+    };
+    const ready = () => c && on && (given || c.state === 'running');
+    function tone(at, from, to, long, loud, type = 'triangle', echo = 0) { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(from, at); if (to !== from) o.frequency.exponentialRampToValueAtTime(to, at + long); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + .005); g.gain.exponentialRampToValueAtTime(.0007, at + long); o.connect(g); g.connect(out); if (echo) g.connect(wet); o.start(at); o.stop(at + long + .02); }
+    function breath(at, from, to, long, loud, q = 1, type = 'bandpass') { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + long); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud * 2.4, at + Math.min(.04, long * .3)); g.gain.exponentialRampToValueAtTime(.0007, at + long); s.connect(f).connect(g).connect(out); s.start(at, Math.random() * .4, long + .05); }
+    const pluck = (at, f, loud, long = .4) => { tone(at, f, f, long, loud, 'triangle', 1); tone(at, f * 2, f * 2, long * .35, loud * .4, 'square'); }, drum = (at, f, loud) => { tone(at, f * 2.2, f, .16, loud, 'sine'); tone(at, f * 5, f * 3, .05, loud * .35); };
+    const S = {
+        pick: t => tone(t, 620, 620, .06, .15, 'square'), no: t => { tone(t, 150, 130, .12, .16, 'square'); tone(t + .1, 130, 110, .14, .16, 'square'); }, build: t => { drum(t, 70, .4); breath(t, 1800, 500, .14, .16); tone(t + .05, 220, 440, .18, .10, 'square'); }, done: t => { [0, 2, 4].forEach((n, i) => pluck(t + i * .05, hz(7 + n), .13, .4)); }, upgrade: t => { [0, 2, 4, 7].forEach((n, i) => pluck(t + i * .05, hz(8 + n), .16, .5)); drum(t, 64, .3); },
+        coin: (t, k) => { tone(t, hz(13 + k % 5), hz(13 + k % 5), .10, .11, 'square'); }, unit: t => { tone(t, 330, 440, .08, .14, 'square'); }, shot: t => { tone(t, rnd(900, 1300), 260, .07, .15, 'square'); }, gun: t => { tone(t, 1500, 420, .09, .16, 'square'); }, big: t => { drum(t, 60, .4); breath(t, 700, 200, .2, .16, .6); }, boom: t => { breath(t, 900, 90, .4, .30, .5, 'lowpass'); drum(t, 44, .45); }, kill: t => { tone(t, 500, 160, .11, .18, 'square'); breath(t, 3000, 900, .08, .2); }, dead: t => { tone(t, 260, 120, .18, .2, 'triangle'); },
+        order: t => { pluck(t, hz(5), .16, .3); pluck(t + .08, hz(8), .16, .4); }, attack: t => { [0, 0, 4].forEach((n, i) => pluck(t + i * .08, hz(5 + n), .18, .5)); drum(t, 60, .35); }, take: t => { drum(t, 50, .5); breath(t, 1200, 120, .5, .22, .5); [0, 2, 4].forEach((n, i) => pluck(t + .05 + i * .06, hz(8 + n), .18, .6)); }, lose: t => { drum(t, 44, .5); breath(t, 900, 90, .5, .24, .5); tone(t, 220, 82, .5, .16, 'sawtooth'); }, alarm: t => { for (let i = 0; i < 2; i++) { tone(t + i * .2, 740, 740, .11, .14, 'square'); tone(t + i * .2 + .1, 554, 554, .10, .14, 'square'); } },
+        won: t => { breath(t, 1000, 60, 1.2, .4, .4, 'lowpass'); drum(t, 40, .6); [0, 2, 4, 5, 7, 9, 10].forEach((n, i) => pluck(t + .25 + i * .07, hz(5 + n), .2, 1)); drum(t + .5, 52, .5); }, lost: t => { breath(t, 800, 60, 1.1, .4, .4, 'lowpass'); [7, 5, 3, 2, 0].forEach((n, i) => pluck(t + .2 + i * .17, hz(n), .2, 1)); drum(t, 40, .6); }, card: t => { [0, 4, 7].forEach((n, i) => pluck(t + i * .045, hz(10 + n), .15, .5)); }, square: t => { pluck(t, hz(14), .2, .7); drum(t, 70, .3); }, go: t => { pluck(t, hz(5), .14); pluck(t + .09, hz(9), .14); }
+    }, GAP = { coin: .11, shot: .05, gun: .06, kill: .05, dead: .1, unit: .18, boom: .06, big: .08, alarm: 4, done: .1 };
+    return {
+        wake, names: Object.keys(S), get on() { return on; }, set on(v) { on = v; if (out) out.gain.setTargetAtTime(v ? 1.5 : 0, c.currentTime, .02); }, get awake() { return !!ready(); }, rest() { if (c && !given) c.suspend(); },
+        play(name, k = 0) { if (!ready()) return; const t = c.currentTime; if (t - (last[name] ?? -9) < (GAP[name] ?? .02)) return; last[name] = t; S[name](t + .004, k); },
+        // A pulse under it all: softer or harder with what is going on, a tone lower when you are losing.
+        beat({ hot = 0, share = .5 }) { if (!ready()) { next = 0; return; } const t = c.currentTime; if (next < t) next = t + .04; while (next < t + .12) { const i = step++ % 16, low = share < .3 ? -1 : share > .65 ? 2 : 0; if (i % 4 === 0) drum(next, 50, .20 + hot * .18); if (hot > .25 && i % 4 === 2) breath(next, 7000, 6000, .03, .035); if (i === 0 || i === 6 || i === 10) tone(next, hz(low) / 2 * (i === 10 ? 1.5 : 1), hz(low) / 2 * (i === 10 ? 1.5 : 1), .22, .14, 'sawtooth'); if (hot > .5 && i % 8 === 7) breath(next, 1600, 1100, .05, .05); next += .132; } }
+    };
+}
