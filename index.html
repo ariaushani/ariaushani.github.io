@@ -38,6 +38,8 @@
     footer.base { display: flex; border: 0; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 40px; padding: 24px var(--gutter) 28px; pointer-events: none; }
     @media (max-height: 440px) { footer.base { gap: 4px 40px; padding-block: 8px 12px; } }
     .links { pointer-events: auto; }
+    /* On a phone the links share the full width: equal gaps, first and last on the margins. */
+    @media (max-width: 600px) { .links { flex: 1; justify-content: space-between; column-gap: 12px; } }
     </style>
 </head>
 <body>
