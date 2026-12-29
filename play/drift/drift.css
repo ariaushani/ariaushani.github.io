@@ -4,11 +4,17 @@ header { position: absolute; inset: 0 0 auto; z-index: 1; pointer-events: none; 
 header a { pointer-events: auto; }
 #stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #space { position: absolute; inset: 0; width: 100%; height: 100%; }
-#top { position: absolute; left: var(--gutter); top: 76px; pointer-events: none; font-variant-numeric: tabular-nums; line-height: 1.3; }
-#energy { display: flex; align-items: baseline; gap: 8px; }
-#energy i { width: 11px; height: 11px; background: var(--signal); }
-#energy b { font: 700 24px/1 var(--display); }
-#energy span, #fleet { color: var(--muted); font-size: 15px; }
+#top { position: absolute; left: calc(var(--gutter) - 6px); top: 74px; display: flex; align-items: center; gap: 8px; pointer-events: none; font-variant-numeric: tabular-nums; }
+#kind { pointer-events: auto; width: 52px; height: 52px; padding: 0; border: 0; background: none; }
+#kind img { width: 52px; height: 52px; image-rendering: pixelated; display: block; }
+#count { font: 700 22px/1 var(--display); }
+#dna { display: flex; gap: 2px; margin-top: 7px; }
+#dna i { width: 5px; height: 5px; background: var(--ink); opacity: .22; }
+#dna i.on { background: var(--signal); opacity: 1; }
+#dna.ready i { animation: ready .7s steps(2) infinite; }
+@keyframes ready { 50% { opacity: .35; } }
+#share { position: absolute; left: var(--gutter); right: var(--gutter); top: 134px; height: 4px; display: flex; gap: 3px; pointer-events: none; }
+#share i { min-width: 4px; transition: flex-grow .3s; }
 #rail { position: absolute; right: calc(var(--gutter) - 10px); top: 68px; display: flex; }
 #rail button { width: 44px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
 #rail svg { width: 24px; height: 24px; fill: currentColor; stroke: currentColor; stroke-width: 0; }
@@ -19,9 +25,9 @@ header a { pointer-events: auto; }
 #hint.on { opacity: 1; }
 #hint.go { pointer-events: auto; color: var(--signal); }
 #panel { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); width: min(100% - 20px, 460px); display: flex; gap: 6px; }
-#panel button { flex: 1 1 0; min-width: 0; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; padding: 6px 2px 7px; border: 1px solid var(--line); background: rgba(7, 9, 12, .82); color: var(--ink); font-size: 14px; line-height: 1.25; }
-#panel button img { width: 38px; height: 38px; image-rendering: pixelated; margin-bottom: auto; }
-#panel button small { font-size: 14px; color: var(--signal); font-variant-numeric: tabular-nums; }
+#panel > * { flex: 1 1 0; min-width: 0; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; padding: 6px 2px 7px; border: 1px solid var(--line); background: rgba(7, 9, 12, .82); color: var(--ink); font-size: 14px; line-height: 1.25; }
+#panel img { width: 46px; height: 46px; image-rendering: pixelated; margin-bottom: auto; }
+#panel small { font-size: 14px; line-height: 1.2; color: var(--muted); font-variant-numeric: tabular-nums; }
 #panel button:disabled { color: var(--muted); }
 #panel button:disabled img { opacity: .45; }
 #panel button:disabled small { color: var(--muted); }
@@ -38,3 +44,12 @@ header a { pointer-events: auto; }
 #sound { position: absolute; left: var(--gutter); bottom: max(10px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
 #panel:not([hidden]) ~ #sound { display: none; }
 @media (min-width: 900px) { #panel:not([hidden]) ~ #sound { display: block; } }
+#panel .info { border-color: transparent; background: rgba(7, 9, 12, .6); flex: 1.15 1 0; }
+#panel .card { min-height: 148px; font-size: 18px; font-weight: 600; }
+#panel .card img { width: 104px; height: 104px; margin: -4px 0 -6px; }
+#panel .card:hover, #panel .soon { border-color: var(--signal); }
+#panel .soon span { color: var(--signal); font-weight: 600; }
+#panel button.main.close { background: var(--ink); border-color: var(--ink); }
+#panel button.main.weak { background: rgba(7, 9, 12, .82); border-color: #FF5C4D; color: var(--ink); }
+#panel button.main.weak small { color: #FF5C4D; }
+#panel button.main:disabled small { color: var(--muted); }

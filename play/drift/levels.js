@@ -1,0 +1,4 @@
+// The rivals of the n-th galaxy: how evolved they already are beside you, how fast they breed, how well and how quickly they think. After every defeat they come a little weaker.
+import { ALL } from './mind.js'; import { GENES, none } from './rules.js';
+export function rivals(n, many, levels, falls = 0) { const ease = .9 ** falls, total = Math.round(levels * Math.min(.9, .46 + n * .04) * ease), genes = Array.from({ length: many }, (_, i) => { const q = none(), like = GENES[(n * 5 + i * 2 + falls) % 6]; for (let k = 0; k < total; k++) { const c = (k * 7 + n * 3 + i * 5) % 10 < 5 ? like : GENES[(k * 5 + n + i * 3) % 6]; q[q[c] < 8 ? c : GENES.reduce((a, b) => q[b] < q[a] ? b : a)]++; } return q; });
+    return { genes, breed: Math.min(.95, .42 + n * .055) * ease / (1 + (many - 1) * .17), mind: { know: ALL.slice(0, Math.min(ALL.length, 1 + Math.ceil(n * .9))), pace: Math.max(1.8, 6 - n * .5) } }; }

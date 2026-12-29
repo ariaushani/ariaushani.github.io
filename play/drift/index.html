@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>Deep Field · Aria Ushani</title>
-    <meta name="description" content="A space strategy game on one map, from a single planet to a field of galaxies.">
+    <title>Drift · Aria Ushani</title>
+    <meta name="description" content="A space strategy game about life: spread from world to world, evolve, survive.">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#07090C">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="/site.css">
-    <link rel="stylesheet" href="/play/deepfield/deepfield.css">
+    <link rel="stylesheet" href="/play/drift/drift.css">
 </head>
 <body>
     <header>
@@ -23,9 +23,10 @@
     </header>
 
     <main id="stage">
-        <h1 class="vh">Deep Field</h1>
+        <h1 class="vh">Drift</h1>
         <canvas id="space" role="img" aria-label="Space: planets, stars and galaxies"></canvas>
-        <div id="top"><p id="energy"><i></i><b>0</b><span></span></p><p id="fleet"></p></div>
+        <div id="top"><button type="button" id="kind" aria-label="Look at your kind"><img alt=""></button><div><p id="count">0</p><div id="dna" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+        <div id="share" aria-hidden="true"></div>
         <div id="rail" role="group" aria-label="Zoom">
             <button type="button" data-z="3" aria-label="All galaxies"><svg viewBox="0 0 24 24"><path d="M4 6h3v3H4zM15 4h4v4h-4zM9 13h4v4H9zM18 17h2v2h-2zM4 18h2v2H4z"/></svg></button>
             <button type="button" data-z="2" aria-label="This galaxy"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 12c2-3 6-1 5 3s-7 5-10 1M12 12c-2 3-6 1-5-3s7-5 10-1"/></svg></button>
@@ -38,6 +39,6 @@
         <noscript><p>The game needs JavaScript to run.</p></noscript>
     </main>
 
-    <script type="module" src="/play/deepfield/deepfield.js"></script>
+    <script type="module" src="/play/drift/drift.js"></script>
 </body>
 </html>

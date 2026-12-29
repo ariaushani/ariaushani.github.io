@@ -1,0 +1,60 @@
+// Drift: the rules, without any picture. Kinds of life spread from world to world. You become what you live on, and where two kinds meet, the fitter one stays.
+//   const g = createGalaxy({ n, seed, genes })     g.step()  one thirtieth of a second     g.over  0 | 1 won | 2 lost     kind 1 is you
+//   g.worlds { id, star, R, r, kind, cap, life: [ , how many of kind 1, 2, …] }     g.stars { id, x, y, r, worlds, belt, flare }     g.pos(w) → [x, y] now     g.swarms { own, n, x, y, a, to }
+//   g.kin[own] { genes: { teeth, shell, speed, young, size, wings }, dna, need, offer: [two genes to choose from] | null }
+//   g.send(own, world)  half of the nearest world that can spare some flies there; g.next(own, world) says which and how many     g.evolve(own, 0 | 1)  takes one of the two     g.odds(own, world)  0 … 1, how a fight there would end     g.news  what has just happened; whoever draws empties it
+export const STEP = 1 / 30, GENES = ['teeth', 'shell', 'speed', 'young', 'size', 'wings'];
+// What each kind of world makes of those who live there, and how many it feeds.
+export const WORLD = { lava: { gene: 'teeth', cap: 30, r: 2.1 }, rock: { gene: 'shell', cap: 26, r: 1.8 }, desert: { gene: 'speed', cap: 34, r: 2.4 }, ocean: { gene: 'young', cap: 44, r: 2.9 }, ice: { gene: 'size', cap: 30, r: 2.3 }, gas: { gene: 'wings', cap: 52, r: 4.4 } };
+export const RULE = { start: 14, breed: .085, young: .24, bite: .062, gene: .30, foil: .85, size: .13, v: 10, wings: .24, dna: 26, more: 15, kill: 1.3, min: 4, flare: [70, 100], warn: 24, keep: .08, tough: .10, ash: .6, most: 9 };
+const roll = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, far = (x, y) => Math.sqrt(x * x + y * y), TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const SHAPE = n => ({ stars: [4, 5, 7, 8, 9, 10, 11][Math.min(6, n - 1)], rivals: [1, 2, 2, 3, 3, 3][Math.min(5, n - 1)], arms: 2 + (n * 7 + 1) % 3, r: 1000 }), none = () => Object.fromEntries(GENES.map(k => [k, 0]));
+
+export function createGalaxy({ n = 1, seed = n, rule = {}, off = [], genes = [], pace = [], rivals = 0 } = {}) {
+    const rnd = roll(seed * 7919 + 101), Q = { ...RULE, ...rule }, S = SHAPE(n), sides = (rivals || S.rivals) + 1, no = k => off.includes(k), g = { n, t: 0, over: 0, stars: [], worlds: [], swarms: [], news: [], kin: [null], dead: [], arms: S.arms, r: S.r, Q, sides }, say = (type, o) => g.news.push({ type, ...o }), between = (a, b) => a + (b - a) * rnd(); let ids = 1;
+
+    /* ---------- the map ---------- */
+
+    const spots = []; for (let need = 330; spots.length < S.stars; need *= .97) { const arm = Math.floor(rnd() * S.arms) / S.arms * TAU, d = .22 + .62 * Math.sqrt(rnd()), a = arm + Math.log(d + .12) * 2.6 + between(-.4, .4), x = Math.cos(a) * d * S.r, y = Math.sin(a) * d * S.r; if (spots.every(s => far(s[0] - x, s[1] - y) > need)) spots.push([x, y]); }
+    const home = [spots.reduce((b, s, i) => s[1] > spots[b][1] ? i : b, 0)]; while (home.length < sides) { let k = -1, l = -1; spots.forEach((s, i) => { if (home.includes(i)) return; const d = Math.min(...home.map(h => far(spots[h][0] - s[0], spots[h][1] - s[1]))); if (d > l) { l = d; k = i; } }); home.push(k); }
+    const ALL = Object.keys(WORLD), START = ['ocean', 'lava', 'rock', 'desert']; spots.forEach(([x, y], i) => { const own = home.indexOf(i) + 1, s = { id: ids++, star: true, x, y, r: between(4, 6), worlds: [], belt: 0, flare: 0, seed: rnd() }; g.stars.push(s); const kinds = own ? ['ocean', ...START.slice(1).sort(() => rnd() - .5).slice(0, 2)] : Array.from({ length: 2 + Math.floor(rnd() * 2) }, () => ALL[Math.floor(rnd() * 6)]); if (!own && rnd() < .3 && !kinds.includes('gas')) kinds[kinds.length - 1] = 'gas'; let R = 7.5 + s.r; kinds.forEach((kind, k) => { if (k === kinds.length - 1 && rnd() < .6) { s.belt = R + 1; R += 5.5; } const r = WORLD[kind].r * between(.9, 1.12), w = { id: ids++, world: true, star: s, R: R + r, a: rnd() * TAU, w: .5 / (R + 6), r, kind, seed: rnd(), ring: kind === 'gas' && rnd() < .7, cap: Math.round(WORLD[kind].cap * between(.9, 1.1)), life: new Array(sides + 1).fill(0), spin: rnd() }; s.worlds.push(w); g.worlds.push(w); R += r * 2 + between(4.8, 6.6); }); s.size = R + 3; if (own) s.worlds[0].life[own] = Q.start; });
+    for (let own = 1; own <= sides; own++) g.kin[own] = { own, genes: { ...none(), ...genes[own - 1] }, dna: 0, times: 0, need: Q.dna, offer: null, pace: pace[own - 1] ?? 1, born: 0, killed: 0, evolved: 0 };
+    g.pos = w => w.star === true ? [w.x, w.y] : [w.star.x + Math.cos(w.a + w.w * g.t) * w.R, w.star.y + Math.sin(w.a + w.w * g.t) * w.R]; g.total = own => g.worlds.reduce((n, w) => n + w.life[own], 0) + g.swarms.reduce((n, s) => n + (s.own === own ? s.n : 0), 0); g.lead = w => { let b = 0; for (let k = 1; k <= sides; k++) if (w.life[k] > (b ? w.life[b] : .01)) b = k; return b; }; g.held = own => g.worlds.filter(w => g.lead(w) === own); g.level = k => GENES.reduce((n, q) => n + k.genes[q], 0);
+
+    /* ---------- who is fitter ---------- */
+
+    // Teeth are stopped by a shell, a shell is no use against the fast, and the fast do not survive a bite.
+    const gene = (own, k) => no(k) ? 0 : g.kin[own].genes[k], foil = (a, b) => no('foil') ? a : Math.max(0, a - b * Q.foil); g.power = (a, b) => (1 + Q.gene * foil(gene(a, 'teeth'), gene(b, 'shell'))) * (1 + Q.gene * foil(gene(a, 'speed'), gene(b, 'teeth'))) * (1 + Q.size * gene(a, 'size')); g.guard = (a, b) => (1 + Q.gene * foil(gene(a, 'shell'), gene(b, 'speed'))) * (1 + Q.size * gene(a, 'size'));
+    // How a fight would end for so many against so many: 0 lost for sure, .5 nobody knows, 1 won for sure.
+    g.fit = (a, b, na, nb) => { const x = na * na * g.power(a, b) * g.guard(a, b), y = nb * nb * g.power(b, a) * g.guard(b, a); return x + y ? x / (x + y) : 1; };
+    g.odds = (own, w) => { const s = g.next(own, w), there = w.life[own] + g.swarms.reduce((n, q) => n + (q.own === own && q.to === w ? q.n : 0), 0) + (s ? s.n : 0); let v = 1; for (let k = 1; k <= sides; k++) if (k !== own && w.life[k] > .5) v = Math.min(v, g.fit(own, k, there, w.life[k])); return v; };
+
+    /* ---------- what one can do ---------- */
+
+    // The nearest world with some to spare, and how many would go.
+    g.next = (own, to) => { const [x, y] = g.pos(to); let b = null, l = 1e9; for (const w of g.worlds) { if (w === to || w.life[own] < Q.min * 2 || g.lead(w) !== own) continue; const [a, c] = g.pos(w), d = far(a - x, c - y); if (d < l) { l = d; b = w; } } return b && { from: b, n: Math.floor(b.life[own] / 2) }; };
+    g.send = (own, to) => { const s = g.over ? null : g.next(own, to); if (!s) return null; s.from.life[own] -= s.n; const [x, y] = g.pos(s.from), [a, b] = g.pos(to), q = { id: ids++, own, n: s.n, x, y, a: Math.atan2(b - y, a - x), v: 3, to, from: s.from, born: g.t }; g.swarms.push(q); say('send', { own, q }); return q; };
+    g.evolve = (own, i) => { const k = g.kin[own], c = k.offer?.[i]; if (!c) return false; k.genes[c]++; k.evolved++; k.offer = null; k.times++; k.dna = 0; k.need = Q.dna + Q.more * k.times; say('evolve', { own, gene: c }); return true; };
+    // Two genes to choose from: those of the worlds one lives on, more likely the more live there.
+    function offer(own) { const k = g.kin[own], bag = {}; for (const w of g.worlds) if (w.life[own] > 1) bag[WORLD[w.kind].gene] = (bag[WORLD[w.kind].gene] || 0) + w.life[own]; const l = []; for (let t = 0; t < 2; t++) { const c = GENES.filter(q => bag[q] && !l.includes(q) && k.genes[q] < Q.most && !no(q)); if (!c.length) break; let s = rnd() * c.reduce((n, q) => n + bag[q], 0), p = c[c.length - 1]; for (const q of c) if ((s -= bag[q]) < 0) { p = q; break; } l.push(p); } while (l.length < 2) { const c = GENES.filter(q => !l.includes(q) && k.genes[q] < Q.most && !no(q)); if (!c.length) break; l.push(c[Math.floor(rnd() * c.length)]); } if (l.length) { k.offer = l; say('offer', { own }); } }
+    const learn = (own, v) => { const k = g.kin[own]; if (k.offer || no('evolve')) return; k.dna += v; if (k.dna >= k.need) offer(own); };
+
+    /* ---------- one step ---------- */
+
+    let next = no('flare') ? 1e9 : n > 1 ? between(...Q.flare) : 210;
+    g.step = () => {
+        g.t += STEP; if (g.over) return; const dt = STEP;
+        for (const w of g.worlds) {
+            const all = w.life.reduce((a, b) => a + b, 0); if (!all) continue; const lost = []; let fight = false; for (let k = 1; k <= sides; k++) { const m = w.life[k]; if (m <= 0) continue; const b = m * Q.breed * (1 + Q.young * gene(k, 'young')) * g.kin[k].pace * Math.max(-.6, 1 - all / w.cap) * dt; w.life[k] = m + b; if (b > 0) { g.kin[k].born += b; learn(k, b); } for (let j = 1; j <= sides; j++) if (j !== k && w.life[j] > 0) { fight = true; lost[j] = (lost[j] || 0) + m * Q.bite * g.power(k, j) / g.guard(j, k) * dt; lost['by' + j] = k; } }
+            if (fight) { w.war = g.t; for (let j = 1; j <= sides; j++) if (lost[j]) { const d = Math.min(w.life[j], lost[j]); w.life[j] -= d; const k = lost['by' + j]; g.kin[k].killed += d; learn(k, d * Q.kill); if (w.life[j] < .4) { w.life[j] = 0; say('gone', { own: j, w, by: k }); } } }
+            const now = g.lead(w); if (now !== (w.was || 0)) { if (now) say(w.was ? 'taken' : 'settled', { w, own: now, was: w.was || 0 }); w.was = now; }
+        }
+        for (const s of g.swarms) { const [x, y] = g.pos(s.to), dx = x - s.x, dy = y - s.y, d = far(dx, dy), v0 = Q.v * (1 + Q.wings * gene(s.own, 'wings')), want = Math.min(130 * (1 + .5 * Q.wings * gene(s.own, 'wings')), v0 + Math.max(0, d - 60) * 1.4); s.v += (want - s.v) * Math.min(1, dt * (s.v > v0 * 1.5 ? 4 : 2)); s.a = Math.atan2(dy, dx); if (d < s.to.r + 1.2) { s.done = true; s.to.life[s.own] += s.n; say('land', { s, w: s.to }); } else { const m = Math.min(d, s.v * dt); s.x += dx / d * m; s.y += dy / d * m; } } if (g.swarms.some(s => s.done)) g.swarms = g.swarms.filter(s => !s.done);
+        // A star flares up: a warning first, then all around it burn, but for the toughest.
+        if (g.t > next) { next = g.t + Math.max(Q.warn + 6, between(...Q.flare) * Math.max(.4, 1 - g.t / 500)); const l = g.stars.filter(s => !s.flare && !s.burnt && s.worlds.some(w => g.lead(w))); if (l.length > 1) { const s = l[Math.floor(rnd() * l.length)]; s.flare = g.t + Q.warn; say('warn', { s }); } } for (const s of g.stars) if (s.flare && g.t > s.flare) { s.flare = 0; s.burnt = true; for (const w of s.worlds) w.cap = Math.max(12, Math.round(w.cap * Q.ash)); for (const w of s.worlds) for (let k = 1; k <= sides; k++) if (w.life[k]) w.life[k] *= Math.min(.9, Q.keep + Q.tough * (gene(k, 'shell') + .5 * gene(k, 'size'))); say('flare', { s }); }
+        for (let own = 1; own <= sides; own++) if (!g.dead[own] && g.total(own) < .5) { g.dead[own] = true; g.swarms = g.swarms.filter(s => s.own !== own); say('extinct', { own }); if (own === 1) { g.over = 2; say('over', { won: false }); } } if (!g.over && Array.from({ length: sides - 1 }, (_, i) => g.dead[i + 2]).every(Boolean)) { g.over = 1; say('over', { won: true }); }
+    };
+    // What has to be kept so that a game can go on later: the map comes from its number.
+    g.pack = () => ({ n, seed, t: g.t, dead: g.dead, next, kin: g.kin.slice(1).map(k => ({ ...k })), worlds: g.worlds.map(w => w.life.map(v => +v.toFixed(2))), stars: g.stars.map(s => [s.flare, s.burnt ? 1 : 0]), caps: g.worlds.map(w => w.cap), swarms: g.swarms.map(s => [s.own, s.n, s.x, s.y, s.a, s.to.id, s.from.id]) }); g.unpack = o => { g.t = o.t; g.dead = o.dead; next = o.next ?? 1e9; o.kin.forEach((k, i) => { g.kin[i + 1] = k; }); g.worlds.forEach((w, i) => { w.life = o.worlds[i]; w.was = g.lead(w); }); g.stars.forEach((s, i) => { [s.flare, s.burnt] = o.stars[i]; }); g.worlds.forEach((w, i) => { w.cap = o.caps[i]; }); const by = new Map(g.worlds.map(w => [w.id, w])); g.swarms = o.swarms.map(([own, n, x, y, a, to, from]) => ({ id: ids++, own, n, x, y, a, v: 5, to: by.get(to), from: by.get(from), born: 0 })); return g; };
+    void clamp; return g;
+}
