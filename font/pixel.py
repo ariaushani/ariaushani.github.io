@@ -1,4 +1,4 @@
-"""Builds pixel.woff2, the font of the links: squares on a grid, like the name on the home page.
+"""Builds pixel.woff2, the font of the links and of the Work page: squares on a grid, like the name on the home page.
 
     pip install fonttools brotli && python3 font/pixel.py
 
@@ -10,7 +10,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
-# Seven rows down to the line, then up to two below it.
+# Seven rows down to the line, then up to two below it. +2 in front: the first two rows stand above the capitals.
 LETTERS = {
     'A': '..#.. .#.#. #...# #...# ##### #...# #...#',
     'B': '####. #...# #...# ####. #...# #...# ####.',
@@ -75,14 +75,40 @@ LETTERS = {
     '8': '.##. #..# #..# .##. #..# #..# .##.',
     '9': '.##. #..# #..# .### ...# ...# ###.',
     '-': '... ... ... ### ... ... ...',
+    '–': '.... .... .... #### .... .... ....',
+    '—': '...... ...... ...... ###### ...... ...... ......',
+    '+': '..... ..#.. ..#.. ##### ..#.. ..#.. .....',
+    '=': '.... .... #### .... #### .... ....',
+    '/': '..# ..# .#. .#. .#. #.. #..',
     '.': '. . . . . . #',
+    ',': '.. .. .. .. .. .. .# #.',
+    ':': '. . # . . . #',
+    ';': '.. .. .# .. .. .. .# #.',
+    '·': '. . . # . . .',
+    '!': '# # # # # . #',
+    '?': '.##. #..# ...# ..#. .#.. .... .#..',
+    '(': '.# #. #. #. #. #. .#',
+    ')': '#. .# .# .# .# .# #.',
+    "'": '# # . . . . .',
+    '’': '.# .# #. .. .. .. ..',
+    '‘': '.# #. #. .. .. .. ..',
+    '"': '#.# #.# ... ... ... ... ...',
+    '“': '..#.# .#.#. .#.#. ..... ..... ..... .....',
+    '”': '.#.#. .#.#. #.#.. ..... ..... ..... .....',
+    '#': '.#.#. .#.#. ##### .#.#. ##### .#.#. .#.#.',
+    '&': '.##.. #..#. #..#. .##.. #.#.# #..#. .##.#',
+    '@': '.###. #...# #.### #.#.# #.### #.... .###.',
+    '%': '#...# ...#. ...#. ..#.. .#... .#... #...#',
+    'é': '+2 ..#. .#.. .... .... .##. #..# #### #... .###',
 }
 CELL, GAP, MOST = 100, 20, 50
 
 glyphs, widths, shifts = {}, {}, {}
 for char, rows in LETTERS.items():
-    rows, pen, moves = rows.split(), TTGlyphPen(None), []
-    for j, row in enumerate(rows):
+    rows, pen, moves, above = rows.split(), TTGlyphPen(None), [], 0
+    if len(rows[0]) > 1 and rows[0][0] == '+':
+        above = int(rows.pop(0))
+    for j, row in enumerate(rows, -above):
         for i, on in enumerate(row):
             if on == '#':
                 x, y = i * CELL, (6 - j) * CELL

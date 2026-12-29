@@ -10,8 +10,11 @@
     --line: #20262E;
     --signal: #C8FF3E;   /* the one accent: whatever needs attention */
     --gutter: max(5vw, 20px);
-    --square: 2px;       /* the squares of the links and the gaps between them, in hundredths: */
-    --gaps: 20;          /* site.js fits both to the screen */
+    --square: 2px;       /* the squares of the pixel letters and the gaps between them, in hundredths, */
+    --gaps: 20;          /* and the larger ones of headings: site.js fits them to the screen */
+    --square-large: 3px;
+    --gaps-large: 20;
+    --grid-x: 0px; --grid-y: 0px; --grid-gap: 16px; --grid-dot: 1px;       /* the dots behind a page: field.js lines them up with its own */
     --display: 'Saira Expanded', 'Eurostile Extended', sans-serif;
 }
 
@@ -43,8 +46,14 @@ button { font: inherit; cursor: pointer; }
 .links a:hover, .links button:hover { color: var(--signal); }
 .links a, .links button, .btn, a { transition: color .15s, background-color .15s, text-decoration-color .15s; }
 
-/* The links are spelled in squares, as the name is on the home page. A letter ends in an empty column, which the last one gives back. */
-.nav li a, .links a, .links button { position: relative; margin-right: calc(-1 * var(--square)); font: 400 calc(10 * var(--square))/1 'Aria Pixel', 'Geist', system-ui, sans-serif; font-variation-settings: 'GAPS' var(--gaps); -webkit-font-smoothing: antialiased; }
+/* The links are spelled in squares, as the name is on the home page, and so is all the text of a page with the class pixels. */
+.nav li a, .links a, .links button, .pixels { font: 400 calc(10 * var(--square))/1 'Aria Pixel', 'Geist', system-ui, sans-serif; font-variation-settings: 'GAPS' var(--gaps); -webkit-font-smoothing: antialiased; }
+.nav li a, .links a, .links button { position: relative; margin-right: calc(-1 * var(--square)); }       /* a letter ends in an empty column, which the last one gives back */
+.pixels { --muted: #B4BDC7; line-height: calc(16 * var(--square)); background: conic-gradient(from 270deg at var(--grid-dot) var(--grid-dot), rgb(242 245 247 / .3) 90deg, transparent 0) var(--grid-x) var(--grid-y) / var(--grid-gap) var(--grid-gap) var(--bg); }
+.pixels :is(h2, h3) { font: inherit; font-size: calc(10 * var(--square-large)); line-height: calc(20 * var(--square)); letter-spacing: 0; text-wrap: balance; font-variation-settings: 'GAPS' var(--gaps-large); }
+.pixels h4 { font: inherit; letter-spacing: 0; }
+.pixels .btn { font: inherit; font-variation-settings: 'GAPS' 0; }       /* solid, for dark letters on a bright ground */
+.pixels p a, .pixels .actions a { text-decoration-thickness: var(--square); text-underline-offset: calc(3 * var(--square)); }
 /* On a phone the links at the bottom share the full width: equal gaps, first and last on the margins. */
 @media (max-width: 600px) and (min-height: 441px) { .links { justify-content: space-between; column-gap: 10px; } }
 footer { padding: 28px var(--gutter); border-top: 1px solid var(--line); }
@@ -64,5 +73,12 @@ footer { padding: 28px var(--gutter); border-top: 1px solid var(--line); }
 /* On paper: dark text on white, without the menu. */
 @media print {
     :root { --bg: #fff; --ink: #000; --muted: #444; --line: #bbb; color-scheme: light; }
-    .nav, .btn { display: none; }
+    .nav, .btn, canvas { display: none; }
+    .js h1 { opacity: 1 !important; }
+    /* Plain letters are easier to read on paper, and take less of it. */
+    .pixels { --muted: #444; background: none; }
+    .pixels, .links a, .links button { font: 17px/1.6 'Geist', system-ui, sans-serif; }
+    .pixels h2 { font: 600 22px/1.35 var(--display); }
+    .pixels h3 { font: 500 22px/1.35 'Geist', system-ui, sans-serif; }
+    .pixels h4 { font-weight: 600; }
 }

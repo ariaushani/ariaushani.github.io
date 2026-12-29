@@ -1,8 +1,8 @@
-// The home page field: thousands of small squares that spell the name, drawn with WebGL.
+// The field of the home page and of the top of the Work page: thousands of small squares that spell the heading, drawn with WebGL.
 // They stream into place on load. After that each square has momentum and a spring:
 // moving the pointer drags them along, a click sends out a ring, and they glide home.
 // Tilting or turning a phone stirs all of them at once, as a swipe does.
-// Behind the name is a grid of dots. They glow around the pointer, and small signals
+// Behind the letters is a grid of dots. They glow around the pointer, and small signals
 // run along them, turning corners and passing behind the letters.
 // Pointing at a link at the bottom, or touching it, turns its word into its logo.
 // Nothing runs once everything is at rest.
@@ -100,24 +100,37 @@
         return [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top].map(v => v * unit);
     };
 
+    // The heading as it is broken into lines on the page.
+    function lined(el) {
+        const out = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), part = document.createRange(), upper = getComputedStyle(el).textTransform === 'uppercase';
+        let was = -1e9;
+        for (let node; node = walk.nextNode();) for (const word of node.data.matchAll(/\S+/g)) {
+            part.setStart(node, word.index); part.setEnd(node, word.index + word[0].length);
+            const { top, height } = part.getBoundingClientRect(), text = upper ? word[0].toUpperCase() : word[0];
+            if (top > was + height / 2) { out.push(text); was = top; } else out[out.length - 1] += ' ' + text;
+        }
+        return out;
+    }
+
     function build() {
         unit = Math.min(devicePixelRatio || 1, 3);
         W = canvas.clientWidth; H = canvas.clientHeight;
         const w = canvas.width = Math.round(W * unit), h = canvas.height = Math.round(H * unit);
         gl.viewport(0, 0, w, h);
-        // Whole device pixels only, so the grid stays even.
-        const pitch = Math.max(4, Math.round(Math.max(2.6, Math.min(5, W / 400)) * unit));
+        const m = document.createElement('canvas'), mc = m.getContext('2d', { willReadFrequently: true });
+        const cs = getComputedStyle(h1), [left, top, , bottom] = box(h1), words = lined(h1), capitals = words.join('') === words.join('').toUpperCase();
+        const font = px => { mc.font = `${cs.fontWeight} ${px}px ${cs.fontFamily}`; };
+        let px = parseFloat(cs.fontSize) * unit;
+        font(px);
+        const cap = mc.measureText('H').actualBoundingBoxAscent;
+        // Whole device pixels only, so the grid stays even. A heading in small letters has finer squares than the name.
+        const normal = Math.max(4, Math.round(Math.max(2.6, Math.min(5, W / 400)) * unit)), pitch = capitals ? normal : Math.max(3, Math.min(normal, Math.floor(cap / 20)));
         const dot = pitch - Math.max(1, Math.round(pitch * .2)), every = Math.round(16 * unit / pitch), S = 3;
         speck = Math.max(1, Math.round(unit));
         reach = Math.max(46, Math.min(96, W * .062)) * unit;
 
         // Fit the lettering to the grid: flat tops, baselines and the left margin all land on a grid line.
-        const m = document.createElement('canvas'), mc = m.getContext('2d', { willReadFrequently: true });
-        const cs = getComputedStyle(h1), [left, top, , bottom] = box(h1), words = h1.innerText.trim().toUpperCase().split(/\s+/);
-        const font = px => { mc.font = `${cs.fontWeight} ${px}px ${cs.fontFamily}`; };
-        let px = parseFloat(cs.fontSize) * unit;
-        font(px);
-        const cap = mc.measureText('H').actualBoundingBoxAscent, tall = Math.round(cap / pitch);
+        const tall = Math.round(cap / pitch);
         font(px *= tall * pitch / cap);
         const line = (bottom - top) / words.length, first = Math.round(top + line / 2 + tall * pitch / 2), lead = Math.round(line / pitch) * pitch;
         // Where the ink of each word really starts and how wide it is. Browsers report this loosely, so look at the pixels.
@@ -139,7 +152,7 @@
             const a = edge(0, 1), b = edge(m.width - strip, -1);
             return [pad - a, b - a + 1];
         });
-        const wide = Math.max(...ink.map(b => b[1])), room = w - 2 * left, fit = Math.abs(room / wide - 1) < .04 ? room / wide : 1;
+        const wide = Math.max(...ink.map(b => b[1])), room = w - 2 * left, fit = capitals && Math.abs(room / wide - 1) < .04 ? room / wide : 1;
         const x0 = Math.round(left) % pitch - pitch, y0 = first % pitch - pitch;
         base = first + lead * (words.length - 1);
         const cols = Math.ceil((w - x0) / pitch), rows = Math.ceil((h - y0) / pitch);
@@ -152,12 +165,13 @@
             mc.fillText(word, ink[i][0], 0);
         });
         const cover = new Float32Array(cols * rows), lines = words.map((s, i) => Math.round((first + lead * i - y0) / pitch));
-        const from = Math.max(0, lines[0] - tall - 1), to = Math.min(rows, lines[lines.length - 1] + 1);
+        const spare = capitals ? 1 : Math.ceil(tall * .5);       // small letters reach above the capitals and below the line
+        const from = Math.max(0, lines[0] - tall - spare), to = Math.min(rows, lines[lines.length - 1] + spare);
         const img = mc.getImageData(0, from * S, m.width, (to - from) * S).data;
         for (let j = 0; j < (to - from) * S; j++) for (let i = 0; i < cols * S; i++) cover[(from + (j / S | 0)) * cols + (i / S | 0)] += img[(j * cols * S + i) * 4 + 3] / (S * S * 255);
 
         const g = 14 * unit;
-        const text = [...document.querySelectorAll('.nav a, .links li:not([hidden])')].map(box);
+        const text = [...document.querySelectorAll('.nav a, .links li:not([hidden]), .top p, .actions a')].map(box);
         const gi = Math.round((Math.round(left) - x0) / pitch) % every, gj = Math.round((first - y0) / pitch) % every;
         // Straight edges snap to whole cells and stay crisp. On curves and diagonals,
         // cells the letter only partly covers are dimmer, which keeps them smooth.
@@ -166,7 +180,7 @@
         const shade = k => {
             const c = cover[k], row = k / cols | 0;
             // Round letters dip slightly past the line. On a grid that reads as a stray row, so trim it.
-            if (!c || !lines.some(b => row < b && row >= b - tall)) return 0;
+            if (!c || capitals && !lines.some(b => row < b && row >= b - tall)) return 0;
             if (flat(k, 1) || flat(k, cols)) return c >= .5 ? 1 : 0;
             const e = Math.max(0, Math.min(1, (c - .22) / .6)), a = e * e * (3 - 2 * e);
             return a > .2 ? a : 0;
@@ -174,6 +188,8 @@
         const data = [], put = (i, j, size, a, lit) => data.push(x0 + i * pitch + size / 2, y0 + j * pitch + size / 2, size, a, lit, Math.random(), Math.random(), .001 + Math.random());
         across = Math.ceil((cols - gi) / every); down = Math.ceil((rows - gj) / every);
         gx = x0 + gi * pitch + speck / 2; gy = y0 + gj * pitch + speck / 2; gap = every * pitch;
+        // Where the page goes on below the canvas, its own background continues the grid.
+        for (const [k, v] of Object.entries({ x: gx - speck / 2, y: gy - speck / 2, gap, dot: speck })) root.style.setProperty('--grid-' + k, v / unit + 'px');
         dotAt = new Int32Array(across * down).fill(-1); heat = new Float32Array(across * down);
         hidden = (x, y) => cover[Math.floor((y - y0) / pitch) * cols + Math.floor((x - x0) / pitch)] > .2;
         for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -523,7 +539,8 @@
         return { place, step, layers: flocks.map(f => f.swarm) };
     })();
 
-    await document.fonts.load(`800 100px 'Saira Expanded'`).catch(() => {});
+    // Both fonts first: the text around the heading decides how tall the field is.
+    await Promise.all([`800 100px 'Saira Expanded'`, `20px 'Aria Pixel'`].map(f => document.fonts.load(f).catch(() => {})));
     // The canvas can have no size for a moment, for example in a tab that opens in the background.
     while (!canvas.clientWidth || !canvas.clientHeight) await new Promise(r => setTimeout(r, 100));
     await new Promise(r => setTimeout(r));   // let the page breathe between setup steps
@@ -542,8 +559,11 @@
     if (still) return settle();
     run();
 
+    // Further down a longer page the pointer leaves the squares alone.
+    const beyond = e => e.clientY > canvas.getBoundingClientRect().bottom + 80;
     const at = e => { const c = canvas.getBoundingClientRect(); return { x: (e.clientX - c.left) * unit, y: (e.clientY - c.top) * unit }; };
     addEventListener('pointermove', e => {
+        if (beyond(e)) { if (mouse) { mouse = null; run(); } return; }
         const p = at(e), mx = mouse ? p.x - mouse.x : 0, my = mouse ? p.y - mouse.y : 0;
         mouse = p;
         // Moving sets a signal off every so often, ahead or to one side.
@@ -555,6 +575,7 @@
         run();
     }, { passive: true });
     addEventListener('pointerdown', e => {
+        if (beyond(e)) return;
         mouse = at(e);
         if (pulses.length < 6) {
             pulses.push({ ...mouse, age: 0, power: 1 });
@@ -569,6 +590,7 @@
         if (!Sensor || !matchMedia('(pointer: coarse)').matches) return;
         let was = null, at = 0, pace = [0, 0, 0], gone = 0;
         const feel = e => {
+            if (canvas.getBoundingClientRect().bottom < 0) { was = null; return; }       // scrolled out of sight
             if (e.beta === null || e.gamma === null) return;               // a computer without the sensor
             const [a, b, c] = [e.alpha || 0, e.beta, e.gamma].map(v => v * D), [ca, sa, cb, sb, cc, sc] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b), Math.cos(c), Math.sin(c)];
             const now = [ca * cc - sa * sb * sc, -cb * sa, cc * sa * sb + ca * sc, cc * sa + ca * sb * sc, ca * cb, sa * sc - ca * cc * sb, -cb * sc, sb, cb * cc];
