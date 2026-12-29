@@ -371,8 +371,8 @@
             // word sets the size: in the row its logo is as wide as the word. Above the row it may also take half of the gap to
             // the next word, no more, so that it stays clear of that one. A word ends in an empty column, which doesn't count.
             const first = Math.min(...marks.map(m => m.word[0])), last = Math.max(...marks.map(m => m.word[2])) - square;
-            const short = Math.min(...marks.map(m => m.word[2] - m.word[0])) - square, gap = Math.min(...marks.slice(1).map((m, i) => m.word[0] - marks[i].word[2] + square).filter(v => v > 0));
-            const large = Math.min(short + (gap < 1e4 ? gap / 2 : 0), 72 * unit), foot = Math.min(...marks.map(m => box(m.el)[1])) - 18 * unit;
+            const short = Math.min(...marks.map(m => m.word[2] - m.word[0])) - square, between = Math.min(...marks.slice(1).map((m, i) => m.word[0] - marks[i].word[2] + square).filter(v => v > 0));
+            const large = Math.min(short + (between < 1e4 ? between / 2 : 0), 72 * unit), foot = Math.min(...marks.map(m => box(m.el)[1])) - 18 * unit;
             above = finger && foot - base >= large * 7 / 6;                                    // a sixth of its size stays clear below the name
             const n = Math.floor((above ? large : short) / square + .01), size = n * square;
             for (const m of marks) {
@@ -402,15 +402,19 @@
                     const a = sum[q * 4 + 3], full = Math.sqrt(a / (S * S));
                     if (full > .1) m.cells.push([x + q % cols * square + dot / 2, y + (q / cols | 0) * square + dot / 2, dot, full, sum[q * 4] / a, sum[q * 4 + 1] / a, sum[q * 4 + 2] / a]);
                 }
-                // The ground that is cleared for it: all it encloses, and a sixth of its size around. Its squares are twice as large, nobody sees them.
-                const edge = Math.ceil(n / 6), pad = edge + edge % 2, gw = cols + 2 * pad, gh = n + 2 * pad, ink = (i, j) => i >= 0 && j >= 0 && i < cols && j < n && sum[(j * cols + i) * 4 + 3] > .1 * S * S;
+                // The ground that is cleared for it: what its body encloses. The dots around it stay, except those that touch it and would
+                // stick out from behind its edge. A dot stays whole or goes whole.
+                const ink = (i, j) => sum[(j * cols + i) * 4 + 3] > .1 * S * S, solid = i => i >= body[0] && i <= body[body.length - 1];
                 const span = (count, long, at) => [...Array(count).keys()].map(a => { let lo = 1e9, hi = -1; for (let b = 0; b < long; b++) if (at(a, b)) { lo = Math.min(lo, b); hi = b; } return [lo, hi]; });
-                const across = span(n, cols, (j, i) => ink(i, j)), upright = span(cols, n, ink), ground = new Uint8Array(gw * gh);
-                for (let j = 0; j < n; j++) for (let i = 0; i < cols; i++) if (i >= across[j][0] && i <= across[j][1] || j >= upright[i][0] && j <= upright[i][1])
-                    for (let b = -edge; b <= edge; b++) { const a = Math.floor(Math.sqrt(edge * edge - b * b)), o = (j + pad + b) * gw + i + pad; ground.fill(1, o - a, o + a + 1); }
+                const level = span(n, cols, (j, i) => solid(i) && ink(i, j)), upright = span(cols, n, (i, j) => solid(i) && ink(i, j));
+                const dark = (cx, cy, side) => m.ground.push([cx, cy, side, 1, .027, .035, .047]);
                 m.ground = [];
-                for (let j = 0; j < gh; j += 2) for (let i = 0; i < gw; i += 2) if (ground[j * gw + i] || ground[j * gw + i + 1] || ground[(j + 1) * gw + i] || ground[(j + 1) * gw + i + 1])
-                    m.ground.push([x + (i - pad + 1) * square, y + (j - pad + 1) * square, 2 * square, 1, .027, .035, .047]);
+                for (let j = 0; j < n; j++) for (let i = 0; i < cols; i++) if (ink(i, j) || i >= level[j][0] && i <= level[j][1] || j >= upright[i][0] && j <= upright[i][1]) dark(x + (i + .5) * square, y + (j + .5) * square, square);
+                const cells = m.ground.slice(), touch = square / 2 + speck / 2 + 1.5 * unit;     // dots grow a little near the finger
+                for (let j = Math.floor((y - gy) / gap); j <= (y + size - gy) / gap + 1; j++) for (let i = Math.floor((x - gx) / gap); i <= (x + wide - gx) / gap + 1; i++) {
+                    const cx = gx + i * gap, cy = gy + j * gap;
+                    if (cells.some(q => Math.abs(q[0] - cx) < touch && Math.abs(q[1] - cy) < touch)) dark(cx, cy, speck + 3 * unit);
+                }
                 // The squares of the word, read off its font: ten to the em, seven to a capital, which stands in the middle of its line.
                 const long = Math.round((r - l) / square), top = Math.round((t + b) / 2 - 3.5 * square);
                 c.width = long * 5; c.height = 45;
