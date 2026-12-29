@@ -449,15 +449,15 @@
         }
 
         // A mouse or the keyboard shows a logo while the link is pointed at or focused. The wait bridges the gap to the next link.
-        let leaving = 0, press = null, opening = 0, through = false;
+        let leaving = 0, over = null, press = null, opening = 0, through = false;
         const see = m => { clearTimeout(leaving); show(m); }, leave = wait => { clearTimeout(leaving); leaving = setTimeout(show, wait, null); };
         const list = document.querySelector('.links');
         for (const m of marks) {
             m.el.draggable = false;
-            m.el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') see(m); });
-            m.el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') leave(160); });
+            m.el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { over = m; see(m); } });
+            m.el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { over = null; leave(160); } });
             m.el.addEventListener('focus', () => { if (m.el.matches(':focus-visible')) see(m); });
-            m.el.addEventListener('blur', () => { if (!press && shown === m) leave(160); });
+            m.el.addEventListener('blur', () => { if (!press && over !== m && shown === m) leave(160); });
             // A finger shows it at once. Holding only looks, and sliding along the row goes from logo to logo.
             m.el.addEventListener('pointerdown', e => {
                 if (e.pointerType === 'mouse') return;
