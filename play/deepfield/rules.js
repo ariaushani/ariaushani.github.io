@@ -5,11 +5,11 @@
 // What a ship does by itself: a scout looks at stars nobody of its side has seen; a miner carries ore from rocks and gas planets to its nearest planet; an ark settles where it is sent; the others fight whatever comes near.
 export const STEP = 1 / 30, KINDS = ['scout', 'ark', 'miner', 'fighter', 'cruiser', 'bomber'], WAR = { fighter: 1, cruiser: 1, bomber: 1 };
 export const UNIT = {
-    scout: { cost: 25, time: 3, hp: 14, v: 16, size: .8 }, ark: { cost: 75, time: 6, hp: 60, v: 9, size: 1.5 }, miner: { cost: 35, time: 4, hp: 30, v: 10, size: 1.1 },
-    fighter: { cost: 35, time: 2.5, hp: 26, v: 14, dps: 6, range: 7, size: .8, vs: { bomber: 3, miner: 1.6, scout: 2, cruiser: .35 } }, cruiser: { cost: 110, time: 7, hp: 130, v: 9, dps: 13, range: 9, size: 1.8, vs: { fighter: 1.9, scout: 2, bomber: .6 } }, bomber: { cost: 95, time: 6, hp: 70, v: 10, dps: 12, range: 8, size: 1.4, vs: { cruiser: 3, planet: 2.6, fighter: .15, scout: .3 } }
+    scout: { cost: 25, time: 3, hp: 14, v: 16, size: .8 }, ark: { cost: 70, time: 6, hp: 60, v: 9, size: 1.5 }, miner: { cost: 35, time: 4, hp: 30, v: 10, size: 1.1 },
+    fighter: { cost: 35, time: 2.5, hp: 26, v: 14, dps: 6, range: 7, size: .8, vs: { bomber: 3.2, miner: 1.6, scout: 2, cruiser: .5 } }, cruiser: { cost: 100, time: 7, hp: 130, v: 9, dps: 13, range: 9, size: 1.8, vs: { fighter: 1.9, scout: 2, bomber: .6 } }, bomber: { cost: 95, time: 6, hp: 70, v: 10, dps: 12, range: 8, size: 1.4, vs: { cruiser: 3, planet: 2.6, fighter: .25, scout: .3 } }
 };
 export const PLANET = { ocean: { cap: 10, r: 2.9 }, desert: { cap: 7, r: 2.4 }, ice: { cap: 5, r: 2.2 }, lava: { cap: 6, r: 2 }, rock: { cap: 4, r: 1.6 }, gas: { cap: 0, r: 4.6 } };
-export const RULE = { start: 150, yield: .2, birth: .05, load: 22, dig: 2, grow: [45, 80, 130], guard: [50, 90, 150], more: .4, room: [6, 5], hp: 200, wall: 110, guns: [8, 18, 30, 44], reach: 10, heal: 2, homehp: 200, homeguns: 4 };
+export const RULE = { start: 150, yield: .2, birth: .05, load: 26, dig: 2, grow: [40, 70, 110], guard: [50, 90, 150], more: .4, room: [6, 5], hp: 200, wall: 90, guns: [8, 18, 30, 44], reach: 10, heal: 2, homehp: 200, homeguns: 8 };
 const roll = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, far = (x, y) => Math.sqrt(x * x + y * y), TAU = Math.PI * 2;
 export const SHAPE = n => ({ stars: [5, 6, 8, 9, 10, 11, 12][Math.min(6, n - 1)], rivals: [1, 1, 2, 2, 3][Math.min(4, n - 1)], arms: 2 + (n * 7 + 1) % 3, r: 1000 });
 
@@ -56,5 +56,9 @@ export function createGalaxy({ n = 1, seed = n, rule = {}, off = [], rate = [1, 
             const dx = tx - u.x, dy = ty - u.y, d = far(dx, dy), v = Math.min(120, U.v + Math.max(0, d - 60) * 1.4), want = Math.min(v, Math.max(1.5, (d - r) * 2.2)); u.v += (want - u.v) * Math.min(1, dt * (u.v > U.v * 1.5 ? 4 : 2)); if (d > .15) { let da = Math.atan2(dy, dx) - u.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const turn = (u.k === 'fighter' ? 6 : u.k === 'scout' ? 5 : 3) * dt; u.a += Math.max(-turn, Math.min(turn, da)); const m = Math.min(d, u.v * dt), k = u.v > 30 ? 1 : .55; u.x += (dx / d * k + Math.cos(u.a) * (1 - k)) * m; u.y += (dy / d * k + Math.sin(u.a) * (1 - k)) * m; }
         } if (g.ships.some(u => u.hp <= 0)) g.ships = g.ships.filter(u => u.hp > 0);
         for (let own = 1; own <= sides; own++) if (!g.dead[own] && !g.planets.some(p => p.own === own) && !g.ships.some(u => u.own === own && u.k === 'ark')) { g.dead[own] = true; say('dead', { own }); for (const u of g.ships) if (u.own === own) u.hp = 0; g.ships = g.ships.filter(u => u.hp > 0); if (own === 1) { g.over = 2; say('over', { won: false }); } else if ([...Array(sides - 1).keys()].every(i => g.dead[i + 2])) { g.over = 1; say('over', { won: true }); } }
-    }; g.sides = sides; return g;
+    };
+    // Everything that has to be kept so that a game can go on later: the map comes from its number.
+    g.pack = () => ({ n, seed, t: g.t, dead: g.dead, side: g.side.slice(1).map(s => [Math.round(s.energy), Object.keys(s.known).map(Number), s.mined]), made: g.made, planets: g.planets.map(p => [p.own, +p.pop.toFixed(2), Math.round(p.hp), p.grow, p.guard, p.line]), ships: g.ships.map(u => [u.own, u.k, +u.x.toFixed(1), +u.y.toFixed(1), +u.a.toFixed(2), Math.round(u.hp), u.at.id, u.load, u.auto ? 1 : 0]) });
+    g.unpack = o => { g.t = o.t; g.dead = o.dead; g.made = o.made; o.side.forEach(([e, k, m], i) => { const s = g.side[i + 1]; s.energy = e; s.mined = m; s.known = Object.fromEntries(k.map(v => [v, true])); }); o.planets.forEach(([own, pop, hp, grow, guard, line], i) => Object.assign(g.planets[i], { own, pop, grow, guard, line })); g.planets.forEach((p, i) => { p.full = full(p); p.hp = Math.min(p.full, o.planets[i][2]); }); const place = new Map([...g.stars, ...g.planets].map(v => [v.id, v])); for (const [own, k, x, y, a, hp, to, load, auto] of o.ships) g.ships.push({ id: ids++, own, k, x, y, a, v: 5, hp, at: place.get(to), cd: rnd(), slot: rnd(), hit: -9, load, dig: 0, auto: !!auto, born: 0, sent: g.t }); return g; };
+    g.sides = sides; return g;
 }
