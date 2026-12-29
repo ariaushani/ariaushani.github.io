@@ -365,12 +365,14 @@
                 m.word = box(text);
                 m.wide = m.img.naturalWidth / m.img.naturalHeight || 1;
             }
-            // They are all as tall as the shortest word is long, so that each fits over its own word: none reaches past the margin
-            // or towards the next link. Each keeps its own proportions, and their squares are as big as the letters'.
-            const n = Math.round(Math.min(...marks.map(m => m.word[2] - m.word[0])) / square) - 1, size = n * square;      // a word ends in an empty column
-            // Above the words there must be room, with a sixth of its size clear between a logo and the name.
-            const foot = Math.min(...marks.map(m => box(m.el)[1])) - 18 * unit;
-            above = finger && foot - base >= size * 7 / 6;
+            // They are all equally tall, each keeps its own proportions, and their squares are as big as the letters'. The shortest
+            // word sets the size: in the row its logo is as wide as the word. Above the row it may also take half of the gap to
+            // the next word, no more, so that it stays clear of that one. A word ends in an empty column, which doesn't count.
+            const first = Math.min(...marks.map(m => m.word[0])), last = Math.max(...marks.map(m => m.word[2])) - square;
+            const short = Math.min(...marks.map(m => m.word[2] - m.word[0])) - square, gap = Math.min(...marks.slice(1).map((m, i) => m.word[0] - marks[i].word[2] + square).filter(v => v > 0));
+            const large = Math.min(short + (gap < 1e4 ? gap / 2 : 0), 72 * unit), foot = Math.min(...marks.map(m => box(m.el)[1])) - 18 * unit;
+            above = finger && foot - base >= large * 7 / 6;                                    // a sixth of its size stays clear below the name
+            const n = Math.floor((above ? large : short) / square + .01), size = n * square;
             for (const m of marks) {
                 const cols = Math.round(n * m.wide), wide = size * m.wide, [l, t, r, b] = m.word, y = Math.round(above ? foot - size : (t + b - size) / 2);
                 // How much of each cell the picture covers, and in which colour.
@@ -383,9 +385,9 @@
                     for (let v = 0; v < 3; v++) sum[q + v] += d[o + v] / 255 * a;
                     sum[q + 3] += a;
                 }
-                // Centred on the word by its body. A small sign beside it, like the one LinkedIn's has, doesn't count.
+                // Centred on the word, as far as the margins allow, by its body. A small sign beside it, like the one LinkedIn's has, doesn't count.
                 const body = [...Array(cols).keys()].filter(i => { let a = 0; for (let j = 0; j < n; j++) a += sum[(j * cols + i) * 4 + 3]; return a > .15 * n * S * S; });
-                const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.round((l + r - square) / 2 - middle);
+                const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.round(clamp((l + r - square) / 2 - middle, first, last - wide));
                 Object.assign(m.img.style, { left: x / unit + 'px', top: y / unit + 'px', width: wide / unit + 'px', height: size / unit + 'px' });
                 m.cells = [];
                 for (let q = 0; q < cols * n; q++) {
