@@ -40,8 +40,8 @@
     @media (max-height: 440px) { footer.base { gap: 4px 40px; padding-block: 8px 12px; } }
     .links { pointer-events: auto; }
     @media (max-width: 600px) and (min-height: 441px) { .links { flex: 1; } }
-    /* The logos of the links. field.js puts each one in its place and shows it. */
-    .mark { position: absolute; width: 0; height: 0; object-fit: contain; opacity: 0; pointer-events: none; transition: opacity .1s; }
+    /* The logos of the links. field.js puts each one in its place and shows it. Behind it the page is plain: the owners don't want patterns there. */
+    .mark { position: absolute; width: 0; height: 0; object-fit: contain; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .1s; }
     .mark.on { opacity: 1; transition-duration: .18s; }
     /* The word turns into its logo: the squares on the canvas take the place of its letters. */
     .links a, .links button { transition: none; }
@@ -71,9 +71,9 @@
     <footer class="base">
         <ul class="links">
             <li><a href="mailto:ariaushani@proton.me" data-logo="/image/brand/email.svg">Email</a></li>
-            <li><a href="https://www.linkedin.com/in/ariaushani" data-logo="/image/brand/linkedin.png">LinkedIn</a></li>
-            <li><a href="https://github.com/ariaushani" data-logo="/image/brand/github.svg">GitHub</a></li>
-            <li hidden><button type="button" data-wa="NDI4NjU3OTE4NzE=" data-logo="/image/brand/whatsapp.svg">WhatsApp</button></li>
+            <li><a href="https://www.linkedin.com/in/ariaushani" data-logo="/image/brand/linkedin.png" data-company>LinkedIn</a></li>
+            <li><a href="https://github.com/ariaushani" data-logo="/image/brand/github.svg" data-company>GitHub</a></li>
+            <li hidden><button type="button" data-wa="NDI4NjU3OTE4NzE=" data-logo="/image/brand/whatsapp.svg" data-company>WhatsApp</button></li>
         </ul>
     </footer>
 
