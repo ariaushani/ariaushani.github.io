@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>Landfall · Aria Ushani</title>
+    <meta name="description" content="Settle the real Solar System: land by hand, build bases, reach the stars.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#07090C">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/site.css">
+    <link rel="stylesheet" href="/play/landfall/landfall.css">
+</head>
+<body>
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home" aria-current="page"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage">
+        <h1 class="vh">Landfall</h1>
+        <canvas id="space" role="img" aria-label="The Solar System, its worlds and your bases"></canvas>
+        <div id="names" aria-hidden="true"></div>
+        <div id="top"><p><b id="count">0</b> <span id="year">2050</span></p><button type="button" id="aim"></button></div>
+        <div id="rail" role="group" aria-label="View">
+            <button type="button" id="fast" aria-label="Fast forward" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5l7 7-7 7zM12 5l7 7-7 7z"/></svg></button>
+            <button type="button" data-z="3" aria-label="Solar System"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><path d="M11 11h2v2h-2zM18 5h2v2h-2z"/></svg></button>
+            <button type="button" data-z="1" aria-label="This world"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></button>
+            <button type="button" data-z="0" aria-label="The base"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 0 1 16 0zM2 19h20v2H2z"/></svg></button>
+        </div>
+        <div id="gauge" hidden><b id="speed">0</b><small>m/s</small><div id="tank" aria-hidden="true"></div></div>
+        <p id="hint" aria-live="polite"></p>
+        <div id="stats" hidden></div>
+        <section id="panel" aria-label="What to do here" hidden></section>
+        <button type="button" id="sound">Sound on</button>
+        <noscript><p>The game needs JavaScript to run.</p></noscript>
+    </main>
+
+    <script type="module" src="/play/landfall/landfall.js"></script>
+</body>
+</html>
