@@ -359,7 +359,7 @@
             img.src = el.dataset.logo;
             return m;
         });
-        let ready = false, above = false, square = 0, dot = 0;
+        let ready = false, above = false, square = 0, dot = 0, grain = 1;
         const put = (el, x, y, w, h) => Object.assign(el.style, { left: x / unit + 'px', top: y / unit + 'px', width: w / unit + 'px', height: h / unit + 'px' });
 
         // Draws a sheet and reads how much of each cell is covered, and in which colour. Returns that for the cells, row by row.
@@ -389,6 +389,7 @@
         function place() {
             if (!ready) return;
             square = Math.max(2, Math.round(2 * unit)); dot = square < 4 ? square : square - 1;
+            grain = Number.isInteger(unit) ? unit : 1;       // sheets start and end on whole pixels of the page, or a browser may shift or stretch them
             for (const m of marks) {
                 const text = document.createRange();
                 text.selectNodeContents(m.el);
@@ -403,11 +404,11 @@
             above = finger && foot - base >= large * 7 / 6;                                    // a sixth of its size stays clear below the name
             const size = Math.floor((above ? large : short) / square) * square;
             for (const m of marks) {
-                const [l, t, r, b] = m.at, ratio = m.img.naturalWidth / m.img.naturalHeight || 1, wide = Math.ceil(size * ratio - .01), y = Math.round(above ? foot - size : (t + b - size) / 2);
+                const [l, t, r, b] = m.at, ratio = m.img.naturalWidth / m.img.naturalHeight || 1, wide = Math.ceil((size * ratio - .01) / grain) * grain, y = Math.round((above ? foot - size : (t + b - size) / 2) / grain) * grain;
                 const { cols, rows, ink } = draft(m.logo, 0, y, wide, size, c => c.drawImage(m.img, (wide - size * ratio) / 2, 0, size * ratio, size));
                 // Centred on the word, as far as the margins allow, by its body. A small sign beside it, like the one LinkedIn's has, doesn't count.
                 const body = [...Array(cols).keys()].filter(i => { let a = 0; for (let j = 0; j < rows; j++) a += ink(i, j); return a > .15 * rows; });
-                const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.round(clamp((l + r) / 2 - middle, first, last - wide));
+                const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.floor(clamp((l + r) / 2 - middle, first, last - wide) / grain + .01) * grain;
                 m.logo.x = x;
                 for (const q of m.logo.cells) q[0] += x;
                 put(m.logo.part, x, y, wide, size);
@@ -425,8 +426,8 @@
                     if (cells.some(q => Math.abs(q[0] - cx) < touch && Math.abs(q[1] - cy) < touch)) dark(cx, cy, speck + 3 * unit);
                 }
                 // The word, drawn as the page would show it, on a whole pixel of the screen.
-                const style = getComputedStyle(m.el), wx = Math.floor(l) - 2, wy = Math.floor(t) - 2;
-                draft(m.word, wx, wy, Math.ceil(r) + 2 - wx, Math.ceil(b) + 2 - wy, c => {
+                const style = getComputedStyle(m.el), wx = (Math.floor(l / grain) - 2) * grain, wy = (Math.floor(t / grain) - 2) * grain;
+                draft(m.word, wx, wy, (Math.ceil(r / grain) + 2) * grain - wx, (Math.ceil(b / grain) + 2) * grain - wy, c => {
                     c.font = `${style.fontWeight} ${parseFloat(style.fontSize) * unit}px ${style.fontFamily}`; c.fillStyle = getComputedStyle(root).getPropertyValue('--ink');
                     c.fillText(m.el.textContent, l - wx, Math.round(t + Math.round(c.measureText('H').fontBoundingBoxAscent / unit) * unit) - wy);
                 });
