@@ -9,7 +9,7 @@
 //   g.own[i] 0 | 1 | 2     g.hp[i] 0 … 64     g.land[i] 0 nothing, 1 star, 2 rock     g.lit[i]  joined to the core     g.group[i]  the gun or hangar it is part of     g.bank[own]  squares waiting     g.ships  fighters { own, x, y, a, hp }
 //   g.news  what has just happened; whoever draws empties it     own: 1 you, 2 the other. Dots are counted row by row, you are at the end of the board, the other at its beginning.
 export const STEP = 1 / 30, FULL = 64;
-export const RULE = { core: .42, star: .2, cap: 12, start: 5, corehp: 640, heal: 2.5, dark: 7, back: .5, gun: { every: .9, power: 3.2, range: 2, long: 1 }, hangar: { every: 5, most: 3 }, ship: { hp: 9, v: 2.6, range: 1.7, every: .45, power: 2.4, see: 2.6 } };
+export const RULE = { core: .35, star: .08, cap: 12, start: 5, corehp: 640, heal: 4, dark: 7, back: .8, gun: { every: .9, power: 3.2, range: 1, long: 1 }, hangar: { every: 3.5, most: 4 }, ship: { hp: 18, v: 2.6, range: 1.7, every: .45, power: 2, see: 2.6 } };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, roll = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 // A fair board: what one side has, the other has too, turned half round.

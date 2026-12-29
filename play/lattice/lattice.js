@@ -1,23 +1,22 @@
 // Lattice: what one sees and touches. The rules are in rules.js, the other side in mind.js, the levels in levels.js.
 import { createGame, board, STEP, FULL } from './rules.js'; import { createMind } from './mind.js'; import { createPaint, INK, LIME } from './paint.js'; import { createSound } from './sound.js'; import { level as spec, HINTS } from './levels.js';
 const $ = id => document.getElementById(id), stage = $('stage'), canvas = $('board'), clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t), rnd = (a, b) => a + (b - a) * Math.random(), store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
-let P; try { P = createPaint(canvas); } catch (e) { $('hint').textContent = 'This device cannot draw the game: it needs WebGL 2.'; $('hint').style.top = '45%'; $('hint').className = 'on'; throw e; }
-const sound = createSound(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, query = new URLSearchParams(location.search); let g, mind, at = clamp(+(query.get('level') || store.get('lattice') || 1) || 1, 1, 999), state = 'play', since = 0, plan = [], fly = [], sparks = [], arrive = new Map(), clock = 0, seen = {}, shown = null, S = null, pointer = null, orbit = 0, heat = null, flash = [0, 0, 0], rowsWant = 21;
+let P; try { P = createPaint(canvas); } catch (e) { $('hint').textContent = 'This device cannot draw the game: it needs WebGL 2.'; $('hint').className = 'on'; throw e; }
+const sound = createSound(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, query = new URLSearchParams(location.search); let g, mind, at = clamp(+(query.get('level') || store.get('lattice') || 1) || 1, 1, 999), state = 'play', since = 0, plan = [], fly = [], sparks = [], arrive = new Map(), clock = 0, seen = {}, shown = null, S = null, pointer = null, orbit = 0, heat = null, flash = [0, 0, 0];
 
 /* ---------- places: you are below (or, on a wide screen, on the left) ---------- */
 
 function fit() {
-    const w = stage.clientWidth, h = stage.clientHeight, unit = Math.min(devicePixelRatio || 1, 3), wide = w > h * 1.05, u = Math.max(3, Math.round(Math.max(2.6, Math.min(5, w / 400)) * unit)), top = 72, foot = 58, hw = w * unit, hh = (h - top - foot) * unit, across = wide ? g.R : g.C, down = wide ? g.C : g.R, cu = clamp(Math.floor(Math.min((hw - 8 * unit) / across, hh / down) / u), 7, 15);
+    const w = stage.clientWidth, h = stage.clientHeight, unit = Math.min(devicePixelRatio || 1, 3), wide = w > h * 1.05, u = Math.max(3, Math.round(Math.max(2.6, Math.min(5, w / 400)) * unit)), top = wide ? 72 : 76, foot = wide ? 64 : 92, hw = w * unit, hh = (h - top - foot) * unit, across = wide ? g.R : g.C, down = wide ? g.C : g.R, cu = clamp(Math.floor(Math.min((hw - 8 * unit) / across, hh / down) / u), 7, 15);
     P.size(Math.round(hw), Math.round(h * unit)); const cell = cu * u, X = Math.round((hw - across * cell) / 2 + cell / 2), Y = Math.round(top * unit + (hh - down * cell) / 2 + cell / 2); S = { w, h, unit, wide, u, dot: u - Math.max(1, Math.round(u * .2)), cu, cell, X, Y, patch: cu - 2, speck: Math.max(1, Math.round(unit)) };
-    const e = place(g.C >> 1, wide ? 3.6 : g.R / 2 + 2.6); $('hint').style.top = (wide ? h - 54 : e[1] / unit) + 'px'; heat = new Float32Array(g.N);
+    heat = new Float32Array(g.N);
 }
 const place = (c, r) => S.wide ? [S.X + (g.R - 1 - r) * S.cell, S.Y + c * S.cell] : [S.X + c * S.cell, S.Y + r * S.cell], where = (x, y) => { const px = (x * S.unit - S.X) / S.cell, py = (y * S.unit - S.Y) / S.cell; return S.wide ? [py, g.R - 1 - px] : [px, py]; }, of = i => place(g.col(i), g.row(i)), COLOR = [null, LIME, INK];
 
 /* ---------- a level ---------- */
 
-const live = f => rowsWant = f;
 function begin(n) {
-    at = n; const w = stage.clientWidth, h = stage.clientHeight, L = spec(n); rowsWant = w > h * 1.05 ? 21 : clamp(Math.floor((h - 130) / (w / 13.4)) | 1, 19, 23) - (Math.floor((h - 130) / (w / 13.4)) % 2 ? 0 : 1) | 1; const map = L.map ? L.map(13, rowsWant) : board(L.seed, 13, rowsWant, L.board); g = createGame({ map, seed: L.seed, ...L.game }); mind = L.mind ? createMind(g, 2, L.mind) : { step() {} }; for (const f of L.start || []) f(g);
+    at = n; const w = stage.clientWidth, h = stage.clientHeight, L = spec(n); const rows = w > h * 1.05 ? 21 : (n => n - (n % 2 ? 0 : 1))(clamp(Math.floor((h - 168) / (w / 13.3)), 19, 23)); const map = L.map ? L.map(13, rows) : board(L.seed, 13, rows, L.board); g = createGame({ map, seed: L.seed, ...L.game }); mind = L.mind ? createMind(g, 2, L.mind) : { step() {} }; for (const f of L.start || []) f(g);
     state = 'play'; since = 0; plan = []; sparks = []; arrive.clear(); fit(); g.news.length = 0; for (let i = 0; i < g.N; i++) if (g.own[i] || g.land[i]) arrive.set(i, { t: -.15 - .5 * Math.random(), from: null }); $('level').textContent = `Level ${n}`; shown = null; hint(); store.set('lattice', n);
 }
 // One short line at a time, and only while it helps.
