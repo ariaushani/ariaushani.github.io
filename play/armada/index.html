@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <title>Armada · Aria Ushani</title>
+    <meta name="description" content="A space strategy game in fine pixels. Build fleets, take planets, reach the core of the galaxy.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#07090C">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/site.css">
+    <link rel="stylesheet" href="/play/play.css">
+    <link rel="stylesheet" href="/play/armada/armada.css">
+</head>
+<body>
+
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage" tabindex="-1" data-mode="title">
+        <canvas id="field" role="img" aria-label="Space"></canvas>
+        <div id="veil" aria-hidden="true"></div>
+        <div id="top" hidden><p id="level"></p><p id="fleet"></p><p id="quick"></p></div>
+        <p id="tip" aria-live="polite"></p>
+        <p class="vh" id="say" aria-live="polite"></p>
+        <div id="menu" role="group" aria-label="What this planet builds" hidden></div>
+
+        <div class="card" id="title">
+            <h1>Armada</h1>
+            <p class="lead">Drag your fleets from planet to planet. Take them all.</p>
+            <noscript><p>The game needs JavaScript to run.</p></noscript>
+            <button class="btn" type="button" id="play" hidden>Play</button>
+            <button type="button" id="reset" hidden>Start over</button>
+        </div>
+        <div id="won" hidden>
+            <canvas id="map" width="1" height="1" aria-hidden="true"></canvas>
+            <p id="pickone">Pick one</p>
+            <div id="cards"></div>
+        </div>
+        <div class="card" id="over" hidden>
+            <h2 id="final">Fleet lost</h2>
+            <p class="lead" id="close"></p>
+            <button class="btn" type="button" id="again">Again</button>
+        </div>
+        <button type="button" id="redo" aria-label="Start this level again" hidden>Restart</button>
+        <button type="button" id="rush" hidden><span>Strike</span></button>
+        <button type="button" id="sound">Sound on</button>
+    </main>
+
+    <script type="module" src="/play/armada/armada.js"></script>
+</body>
+</html>
