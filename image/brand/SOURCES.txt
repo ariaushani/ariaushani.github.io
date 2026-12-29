@@ -1,0 +1,7 @@
+The company logos are the owners' own files, unchanged, downloaded on 2026-12-29. Replace a file only with a newer one from the same place.
+
+github.svg     GitHub_Invertocat_White.svg         https://brand.github.com/foundations/logo
+linkedin.png   LI-In-Bug.png                       https://brand.linkedin.com/in-logo
+whatsapp.svg   Digital_Glyph_Green_RGB_2026.svg    https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/
+
+email.svg is no company's logo. It is the @ of the font Geist (see font/OFL-geist.txt) in the site's accent colour.

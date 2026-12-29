@@ -39,7 +39,14 @@
     @media (max-height: 440px) { footer.base { gap: 4px 40px; padding-block: 8px 12px; } }
     .links { pointer-events: auto; }
     /* On a phone the links share the full width: equal gaps, first and last on the margins. */
-    @media (max-width: 600px) { .links { flex: 1; justify-content: space-between; column-gap: 12px; } }
+    @media (max-width: 600px) and (min-height: 441px) { .links { flex: 1; justify-content: space-between; column-gap: 12px; } }
+    /* The logos of the links. field.js puts each one in its place and shows it. */
+    .mark { position: absolute; object-fit: contain; opacity: 0; pointer-events: none; transition: opacity .1s; }
+    .mark.on { opacity: 1; transition-duration: .18s; }
+    .links .on { color: var(--signal); }
+    /* Holding a link looks at its logo, so the phone must not select the word or open a menu of its own. */
+    .links a, .links button { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    @media (hover: none) { .links a:hover:not(.on), .links button:hover:not(.on) { color: var(--ink); } }
     </style>
 </head>
 <body>
@@ -61,10 +68,10 @@
 
     <footer class="base">
         <ul class="links">
-            <li><a href="mailto:ariaushani@proton.me">Email</a></li>
-            <li><a href="https://www.linkedin.com/in/ariaushani">LinkedIn</a></li>
-            <li><a href="https://github.com/ariaushani">GitHub</a></li>
-            <li hidden><button type="button" data-wa="NDI4NjU3OTE4NzE=">WhatsApp</button></li>
+            <li><a href="mailto:ariaushani@proton.me" data-logo="/image/brand/email.svg">Email</a></li>
+            <li><a href="https://www.linkedin.com/in/ariaushani" data-logo="/image/brand/linkedin.png">LinkedIn</a></li>
+            <li><a href="https://github.com/ariaushani" data-logo="/image/brand/github.svg">GitHub</a></li>
+            <li hidden><button type="button" data-wa="NDI4NjU3OTE4NzE=" data-logo="/image/brand/whatsapp.svg">WhatsApp</button></li>
         </ul>
     </footer>
 
