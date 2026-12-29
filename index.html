@@ -25,7 +25,6 @@
 
     <link rel="preload" href="/font/saira-expanded.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/font/geist.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/font/pixel.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/site.css">
     <script>document.documentElement.classList.add('js');</script>
 
@@ -41,11 +40,12 @@
     .links { pointer-events: auto; }
     @media (max-width: 600px) and (min-height: 441px) { .links { flex: 1; } }
     /* The logos of the links. field.js puts each one in its place and shows it. Behind it the page is plain: the owners don't want patterns there. */
-    .mark { position: absolute; width: 0; height: 0; object-fit: contain; visibility: hidden; pointer-events: none; }
+    .mark { position: absolute; width: 0; height: 0; visibility: hidden; pointer-events: none; }
     .mark.on { visibility: visible; }
-    /* The word turns into its logo: the squares on the canvas take the place of its letters. */
+    /* The word turns into its logo and back. field.js draws both, as it does the name; the text stays here for everything else. */
     .links a, .links button { transition: none; }
     .links .gone.gone { color: transparent; }
+    @media print { canvas { display: none; } .js h1 { opacity: 1; } .links .gone.gone { color: inherit; } }
     /* Holding a link looks at its logo, so the phone must not select the word or open a menu of its own. */
     .links a, .links button { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     @media (hover: none) { .links a:hover, .links button:hover { color: var(--ink); } }
