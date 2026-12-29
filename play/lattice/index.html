@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>Lattice · Aria Ushani</title>
+    <meta name="description" content="A space strategy game with one piece: the square. What it does depends on where you put it.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#07090C">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/site.css">
+    <link rel="stylesheet" href="/play/lattice/lattice.css">
+</head>
+<body>
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home" aria-current="page"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage">
+        <h1 class="vh">Lattice</h1>
+        <canvas id="board" role="img" aria-label="A grid of dots with your station at one end and the other one opposite"></canvas>
+        <p id="hint" aria-live="polite"></p>
+        <p id="level"></p>
+        <button type="button" id="sound">Sound on</button>
+        <noscript><p>The game needs JavaScript to run.</p></noscript>
+    </main>
+
+    <script type="module" src="/play/lattice/lattice.js"></script>
+</body>
+</html>
