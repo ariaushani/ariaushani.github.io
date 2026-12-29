@@ -72,3 +72,6 @@ header a { pointer-events: auto; }
 .landing #top, .landing #names { visibility: hidden; }
 #panel button.only { flex: 0 1 180px; min-height: 52px; margin: 0 auto; }
 #rail button.want { color: var(--signal); animation: want 1s steps(2) infinite; }
+#motion { position: absolute; left: calc(var(--gutter) + 98px); bottom: max(10px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
+#panel:not([hidden]) ~ #motion { display: none; }
+@media (min-width: 900px) { #panel:not([hidden]) ~ #motion { display: block; } }
