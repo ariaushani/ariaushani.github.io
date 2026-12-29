@@ -15,7 +15,7 @@ document.querySelectorAll('[data-wa]').forEach(function (b) {
         root.style.setProperty('--square', square / dots + 'px');
         root.style.setProperty('--gaps', square < 4 ? 0 : 100 / square);
         for (const w of words) w.style.left = w.style.top = '';
-        const at = words.map(w => w.getBoundingClientRect());
+        const at = words.map(w => { const text = document.createRange(); text.selectNodeContents(w); return text.getBoundingClientRect(); });
         words.forEach((w, i) => {
             const off = v => (Math.round(v * dots) - v * dots) / dots;
             w.style.left = off(at[i].left + scrollX) + 'px';

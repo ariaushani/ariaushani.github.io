@@ -4,7 +4,7 @@
 // Tilting or turning a phone stirs all of them at once, as a swipe does.
 // Behind the name is a grid of dots. They glow around the pointer, and small signals
 // run along them, turning corners and passing behind the letters.
-// Pointing at a link at the bottom, or touching it, makes squares rise out of the word and gather into its logo.
+// Pointing at a link at the bottom, or touching it, turns its word into its logo.
 // Nothing runs once everything is at rest.
 (async () => {
     const root = document.documentElement, canvas = document.querySelector('canvas'), h1 = document.querySelector('h1');
@@ -87,7 +87,7 @@
         if (tinted) { gl.bindBuffer(gl.ARRAY_BUFFER, l.tint); attrs([[4, 3, 12, 0]]); }
         return l;
     };
-    const field = layer(true), lights = layer(false), swarm = layer(false, true);
+    const field = layer(true), lights = layer(false);
     gl.vertexAttrib3f(4, .949, .961, .969);   // everything else is off-white
     const send = (buf, data, use) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, use); };
 
@@ -326,7 +326,7 @@
         gl.uniform2f(uni.res, canvas.width, canvas.height);
         gl.uniform1f(uni.t, clock); gl.uniform1f(uni.unit, unit); gl.uniform3f(uni.glow, glow.x, glow.y, glow.s);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        for (const l of [field, lights, swarm]) { gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.count); }
+        for (const l of [field, lights, ...logos.layers]) { gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.count); }
     }
 
     function run() {
@@ -339,43 +339,47 @@
     }
     const settle = () => { clock = INTRO + 1; opening = 7; pulses = []; signals = []; glow.s = 0; draw(); };
 
-    // The logos of the links. Each is its owner's own picture, shown as it is: squares in its colours rise out of
-    // the word, gather where the picture belongs and then make way for it.
+    // The logos of the links. The squares of a word break up, take the logo's colours and gather into it. Then they make way
+    // for the owner's own picture, shown as it is, and afterwards they turn back into the word. With a mouse the logo takes
+    // the place of the word. A finger would cover it there, so for a finger it is larger and just above.
     const logos = (() => {
-        const RISE = .6, LATE = .18, SWAP = .18;   // seconds: a square's way up, how much later the last one leaves, the change to the picture
+        const TRAVEL = .6, LATE = .18, SWAP = .18;   // seconds: a square's way, how much later the last one leaves, the change to the picture
         const finger = matchMedia('(pointer: coarse)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
-        const marks = [...document.querySelectorAll('.links li:not([hidden]) [data-logo]')].map(el => {
-            const img = new Image();
+        const list = document.querySelector('.links'), loading = [document.fonts.load(`20px 'Aria Pixel'`).catch(() => {}), document.fonts.ready];
+        const marks = [...list.querySelectorAll('li:not([hidden]) [data-logo]')].map(el => {
+            const img = new Image(), m = { el, img, ok: false, wide: 1, cells: [], letters: [] };
+            loading.push(new Promise(done => { img.onload = () => { m.ok = true; done(); }; img.onerror = done; }));
             img.src = el.dataset.logo; img.alt = ''; img.className = 'mark';
             canvas.after(img);
-            return { el, img, wide: 1, cells: [] };
+            return m;
         });
-        // Every square is seven numbers: x, y, size, alpha, red, green, blue.
-        let P = 0, now, from, to, chance, ready = false, shown = null, settled = false, busy = false, t = 0;
+        let ready = false, above = false;
 
+        // Where the pictures go, and how each is made of squares: x, y, size, alpha, red, green, blue.
         function place() {
-            if (!ready || !marks.length) return;
-            const words = marks.map(m => box(m.el)), side = box(h1)[0], foot = Math.min(...words.map(r => r[1])), right = Math.max(...words.map(r => r[2]));
-            const gap = (finger ? 18 : 4) * unit, room = foot - gap - base;                  // a finger covers more than a pointer does
-            // They are all equally tall, and each keeps its own proportions.
-            for (const m of marks) m.wide = m.img.naturalWidth / m.img.naturalHeight || 1;
-            const widest = Math.max(...marks.map(m => m.wide)), air = 1 + widest / 6;       // a sixth of its size stays clear above it
-            let size = clamp(W * .215, 60, 88) * unit;
-            const above = room >= size * air || right + 44 * unit + size * widest > canvas.width - side;
-            if (above) size = clamp(room / air, 40 * unit, size);
-            else if (right + 44 * unit < box(h1)[2]) size = clamp((canvas.height - base - 20 * unit) / air, 40 * unit, size);
-            const p = Math.max(3, Math.round(size / 32)), n = Math.round(size / p), dot = p - Math.max(1, Math.round(p * .2)), S = 4;
-            size = n * p;
-            marks.forEach((m, k) => {
-                const cols = Math.round(n * m.wide), wide = size * m.wide;
-                const x = Math.round(above ? clamp((words[k][0] + words[k][2] - wide) / 2, side, canvas.width - side - wide) : right + 44 * unit);
-                const y = Math.round(above ? foot - gap - size : canvas.height - 20 * unit - size);
+            if (!ready) return;
+            const square = parseFloat(getComputedStyle(marks[0].el).fontSize) / 10 * unit, dot = square < 3.5 ? square : square - 1, S = 4;
+            for (const m of marks) {
+                const text = document.createRange();
+                text.selectNodeContents(m.el);
+                m.word = box(text);
+                m.wide = m.img.naturalWidth / m.img.naturalHeight || 1;
+            }
+            // They are all equally tall, each keeps its own proportions, and their squares are as big as the letters'.
+            // Above the words there must be room for one, with a sixth of its size clear between it and the name.
+            const large = clamp(W * .215, 60, 88) * unit, foot = Math.min(...marks.map(m => box(m.el)[1])) - 18 * unit;
+            above = finger && foot - base >= large * (1 + Math.max(...marks.map(m => m.wide)) / 6);
+            const n = Math.round((above ? large : 40 * unit) / square), size = n * square;
+            const first = Math.min(...marks.map(m => m.word[0])), last = Math.max(...marks.map(m => m.word[2])) - square;      // a word ends in an empty column
+            for (const m of marks) {
+                const cols = Math.round(n * m.wide), wide = size * m.wide, [l, t, r, b] = m.word, middle = (l + r - square - wide) / 2;
+                const x = Math.round(above ? clamp(middle, first, last - wide) : middle), y = Math.round(above ? foot - size : (t + b - size) / 2);
                 Object.assign(m.img.style, { left: x / unit + 'px', top: y / unit + 'px', width: wide / unit + 'px', height: size / unit + 'px' });
                 // How much of each cell the picture covers, and in which colour.
                 const c = document.createElement('canvas'), cc = c.getContext('2d', { willReadFrequently: true }), sum = new Float32Array(cols * n * 4);
                 c.width = cols * S; c.height = n * S;
                 let d = null;
-                try { cc.drawImage(m.img, 0, 0, wide / p * S, n * S); d = cc.getImageData(0, 0, cols * S, n * S).data; } catch { /* it didn't load, or can't be read: then it shows without squares */ }
+                try { cc.drawImage(m.img, 0, 0, wide / square * S, n * S); d = cc.getImageData(0, 0, cols * S, n * S).data; } catch { /* it can't be read: then it shows without squares */ }
                 for (let j = 0; d && j < n * S; j++) for (let i = 0; i < cols * S; i++) {
                     const o = (j * cols * S + i) * 4, q = ((j / S | 0) * cols + (i / S | 0)) * 4, a = d[o + 3] / 255;
                     for (let v = 0; v < 3; v++) sum[q + v] += d[o + v] / 255 * a;
@@ -384,43 +388,20 @@
                 m.cells = [];
                 for (let q = 0; q < cols * n; q++) {
                     const a = sum[q * 4 + 3], full = smooth((a / (S * S) - .28) / .5);
-                    if (full > .3) m.cells.push([x + q % cols * p + dot / 2, y + (q / cols | 0) * p + dot / 2, dot, full, sum[q * 4] / a, sum[q * 4 + 1] / a, sum[q * 4 + 2] / a]);
+                    if (full > .3) m.cells.push([x + q % cols * square + dot / 2, y + (q / cols | 0) * square + dot / 2, dot, full, sum[q * 4] / a, sum[q * 4 + 1] / a, sum[q * 4 + 2] / a]);
                 }
+                // The squares of the word, read off its font: ten to the em, seven to a capital, which stands in the middle of its line.
+                const long = Math.round((r - l) / square), top = Math.round((t + b) / 2 - 3.5 * square);
+                c.width = long * 5; c.height = 45;
+                cc.font = `50px 'Aria Pixel'`; cc.fillText(m.el.textContent, 0, 35);
+                const f = cc.getImageData(0, 0, long * 5, 45).data;
+                m.letters = [];
+                for (let j = 0; j < 9; j++) for (let i = 0; i < long; i++)
+                    if (f[((j * 5 + 3) * long * 5 + i * 5 + 1) * 4 + 3] > 127) m.letters.push([l + i * square + dot / 2, top + (j + 1) * square - dot / 2, dot, 1, .949, .961, .969]);
                 // Dealt out from left to right, so that the streams don't cross.
-                m.cells = m.cells.map(v => [v[0] + Math.random() * 12 * unit, v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
-            });
-            P = Math.max(...marks.map(m => m.cells.length));
-            now = new Float32Array(P * 7); from = new Float32Array(P * 7); to = new Float32Array(P * 7);
-            chance = Float32Array.from({ length: P * 3 }, Math.random);
-            busy = false; swarm.count = 0; settled = !!shown;
-            if (shown) aim(shown, shown);
-        }
-
-        // Where every square goes: to its cell of a logo, or back into the word, where it goes out.
-        function aim(m, near) {
-            const [l, a, r, b] = box(near.el);
-            for (let i = 0, was = -1; i < P; i++) {
-                const n = m ? Math.floor(i * m.cells.length / P) : 0;
-                if (m) { to.set(m.cells[n], i * 7); if (n === was) to[i * 7 + 3] = 0; }     // more squares than cells: the rest hide behind others
-                else { to[i * 7] = l + (r - l) * chance[i * 3]; to[i * 7 + 1] = (a + b) / 2 + 6 * unit * (chance[i * 3 + 1] * 2 - 1); to[i * 7 + 3] = 0; }
-                was = n;
+                for (const v of ['cells', 'letters']) m[v] = m[v].map(q => [q[0] + Math.random() * 12 * unit, q]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
             }
-        }
-        function show(m) {
-            if (!ready || m === shown) return;
-            const was = shown, plain = still || [m, was].some(k => k && !k.cells.length);
-            shown = m;
-            for (const k of marks) { k.img.classList.toggle('on', plain && k === m); k.el.classList.toggle('on', k === m); }
-            if (plain) { busy = settled = false; swarm.count = 0; now.fill(0); return; }
-            if (settled) now.set(to);                                    // the squares take over from the picture
-            settled = false; from.set(now);
-            if (m) {
-                // The ones that are out wait inside the word.
-                const [l, a, r, b] = box(m.el);
-                for (let i = 0; i < P; i++) if (from[i * 7 + 3] < .02) from.set([l + (r - l) * Math.random(), (a + b) / 2 + 6 * unit * (Math.random() * 2 - 1), 2 * unit, 0, .784, 1, .243], i * 7);
-            }
-            aim(m, m || was);
-            t = 0; busy = true; run();
+            for (const f of flocks) f.settle(size);
         }
 
         const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -428,30 +409,73 @@
             const i = Math.floor(x), j = Math.floor(y), u = smooth(x - i), v = smooth(y - j);
             return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
         };
-        function step(dt) {
-            if (!busy) return false;
-            t += dt;
-            const end = RISE + LATE, data = new Float32Array(P * 8), tint = new Float32Array(P * 3), gone = shown ? smooth((t - end - .04) / SWAP) : 0;
-            if (shown && t > end - .08) shown.img.classList.add('on');
-            for (let i = 0; i < P; i++) {
-                const o = i * 7, k = clamp((t - chance[i * 3 + 2] * LATE) / RISE, 0, 1), go = smooth(k * 1.25);
-                for (let v = 0; v < 7; v++) now[o + v] = from[o + v] + (to[o + v] - from[o + v]) * go;
-                // They ride the same currents as the squares of the name do when the page opens.
-                const away = (1 - k) ** 3 * smooth(k / .32) * 1.9, dir = noise(to[o] / (210 * unit), to[o + 1] / (210 * unit)) * 12.6 + chance[i * 3] * .9 + away * 1.5, far = away * (18 + 66 * chance[i * 3 + 1]) * unit;
-                now[o] += Math.cos(dir) * far; now[o + 1] += Math.sin(dir) * far;
-                data.set([now[o], now[o + 1], now[o + 2], now[o + 3] * (1 - gone)], i * 8);
-                tint.set([now[o + 4], now[o + 5], now[o + 6]], i * 3);
+
+        // The squares of one link.
+        function flock(m) {
+            const swarm = layer(false, true);
+            let P = 0, wild = 0, now, from, to, chance, shown = false, settled = false, busy = false, t = 0;
+
+            // Spreads the squares over the letters or the logo. Where there are more squares than cells, the rest hide behind others.
+            function deal(into, cells) {
+                for (let i = 0, was = -1; i < P; i++) {
+                    const n = Math.floor(i * cells.length / P);
+                    into.set(cells[n], i * 7);
+                    if (n === was) into[i * 7 + 3] = 0;
+                    was = n;
+                }
             }
-            send(swarm.buf, data, gl.DYNAMIC_DRAW); send(swarm.tint, tint, gl.DYNAMIC_DRAW);
-            swarm.count = P;
-            if (t >= end + (shown ? .04 + SWAP : 0)) { busy = false; settled = !!shown; swarm.count = 0; if (!shown) now.fill(0); }
-            return true;
+            // As it is once everything has arrived: either the picture or the word.
+            function settle(size = wild) {
+                wild = size;                                 // larger logos have wider currents
+                P = Math.max(m.cells.length, m.letters.length);
+                now = new Float32Array(P * 7); from = new Float32Array(P * 7); to = new Float32Array(P * 7);
+                chance = Float32Array.from({ length: P * 3 }, Math.random);
+                busy = false; swarm.count = 0; settled = shown;
+                m.img.classList.toggle('on', shown); m.el.classList.toggle('gone', shown);
+                if (shown && m.cells.length) deal(to, m.cells);
+            }
+            function show(yes) {
+                if (yes === shown || yes && !m.ok) return;
+                shown = yes;
+                if (still || !m.cells.length || !m.letters.length) return settle();
+                if (settled) now.set(to);                    // the squares take over from the picture
+                else if (!busy) deal(now, m.letters);        // or from the word
+                m.img.classList.remove('on'); m.el.classList.add('gone');
+                from.set(now); deal(to, yes ? m.cells : m.letters);
+                settled = false; busy = true; t = 0; run();
+            }
+            function step(dt) {
+                if (!busy) return false;
+                t += dt;
+                const end = TRAVEL + LATE, data = new Float32Array(P * 8), tint = new Float32Array(P * 3), gone = shown ? smooth((t - end - .04) / SWAP) : 0;
+                if (shown && t > end - .08) m.img.classList.add('on');
+                for (let i = 0; i < P; i++) {
+                    const o = i * 7, k = clamp((t - chance[i * 3 + 2] * LATE) / TRAVEL, 0, 1), go = smooth(k * 1.25);
+                    for (let v = 0; v < 7; v++) now[o + v] = from[o + v] + (to[o + v] - from[o + v]) * go;
+                    // They ride the same currents as the squares of the name do when the page opens.
+                    const away = (1 - k) ** 3 * smooth(k / .32) * 1.9, dir = noise(to[o] / (210 * unit), to[o + 1] / (210 * unit)) * 12.6 + chance[i * 3] * .9 + away * 1.5, out = away * (.25 + .85 * chance[i * 3 + 1]) * wild;
+                    now[o] += Math.cos(dir) * out; now[o + 1] += Math.sin(dir) * out;
+                    data.set([now[o], now[o + 1], now[o + 2], now[o + 3] * (1 - gone)], i * 8);
+                    tint.set([now[o + 4], now[o + 5], now[o + 6]], i * 3);
+                }
+                send(swarm.buf, data, gl.DYNAMIC_DRAW); send(swarm.tint, tint, gl.DYNAMIC_DRAW);
+                swarm.count = P;
+                if (t >= end + (shown ? .04 + SWAP : 0)) {
+                    busy = false; settled = shown; swarm.count = 0;
+                    if (!shown) m.el.classList.remove('gone');
+                }
+                return true;
+            }
+            return { m, swarm, show, step, settle };
         }
+        const flocks = marks.map(flock);
+        let shown = null;                    // the link whose logo is out, or on its way
+        const show = m => { shown = m; if (ready) for (const f of flocks) f.show(f.m === m); };
+        const step = dt => flocks.map(f => f.step(dt)).some(v => v);
 
         // A mouse or the keyboard shows a logo while the link is pointed at or focused. The wait bridges the gap to the next link.
         let leaving = 0, over = null, press = null, opening = 0, through = false;
         const see = m => { clearTimeout(leaving); show(m); }, leave = wait => { clearTimeout(leaving); leaving = setTimeout(show, wait, null); };
-        const list = document.querySelector('.links');
         for (const m of marks) {
             m.el.draggable = false;
             m.el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { over = m; see(m); } });
@@ -477,7 +501,7 @@
             if (!press || press.id !== e.pointerId) return;
             last = { look: press.look || e.timeStamp - press.at > 350 || e.type === 'pointercancel', at: e.timeStamp };
             press = null;
-            leave(last.look ? 120 : 2600);
+            leave(!last.look ? 2600 : above ? 120 : 1000);         // where the finger was in the way, leave a moment to see it
         };
         addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
         // A quick tap lets the logo finish, then opens the link. Safari counts that as the visitor's own doing for one second.
@@ -491,8 +515,8 @@
         }, true);
         addEventListener('pageshow', e => { if (e.persisted) { clearTimeout(leaving); show(null); } });
 
-        Promise.all(marks.map(m => m.img.decode().catch(() => {}))).then(() => { ready = true; if (W) place(); });
-        return { place, step };
+        Promise.all(loading).then(() => { ready = marks.length > 0; if (W) place(); });
+        return { place, step, layers: flocks.map(f => f.swarm) };
     })();
 
     await document.fonts.load(`800 100px 'Saira Expanded'`).catch(() => {});

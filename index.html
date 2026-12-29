@@ -43,10 +43,12 @@
     /* The logos of the links. field.js puts each one in its place and shows it. */
     .mark { position: absolute; object-fit: contain; opacity: 0; pointer-events: none; transition: opacity .1s; }
     .mark.on { opacity: 1; transition-duration: .18s; }
-    .links .on { color: var(--signal); }
+    /* The word turns into its logo: the squares on the canvas take the place of its letters. */
+    .links a, .links button { transition: none; }
+    .links .gone.gone { color: transparent; }
     /* Holding a link looks at its logo, so the phone must not select the word or open a menu of its own. */
     .links a, .links button { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-    @media (hover: none) { .links a:hover:not(.on), .links button:hover:not(.on) { color: var(--ink); } }
+    @media (hover: none) { .links a:hover, .links button:hover { color: var(--ink); } }
     </style>
 </head>
 <body>
