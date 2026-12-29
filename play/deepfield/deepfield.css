@@ -9,8 +9,8 @@ header a { pointer-events: auto; }
 #energy i { width: 11px; height: 11px; background: var(--signal); }
 #energy b { font: 700 24px/1 var(--display); }
 #energy span, #fleet { color: var(--muted); font-size: 15px; }
-#rail { position: absolute; right: 8px; top: 50%; transform: translateY(-62%); display: grid; }
-#rail button { width: 48px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
+#rail { position: absolute; right: calc(var(--gutter) - 10px); top: 68px; display: flex; }
+#rail button { width: 44px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
 #rail svg { width: 24px; height: 24px; fill: currentColor; stroke: currentColor; stroke-width: 0; }
 #rail svg[fill="none"] { fill: none; stroke-width: 2; }
 #rail svg[fill="none"] path + path { fill: currentColor; }
@@ -25,6 +25,9 @@ header a { pointer-events: auto; }
 #panel button:disabled { color: var(--muted); }
 #panel button:disabled img { opacity: .45; }
 #panel button:disabled small { color: var(--muted); }
+#panel button span { white-space: nowrap; }
+#panel button.main span { white-space: normal; }
+@media (max-width: 380px) { #panel { gap: 4px; } #panel button { font-size: 13px; } }
 #panel button.main { flex: 2.2 1 0; justify-content: center; background: var(--signal); border-color: var(--signal); color: var(--bg); font-weight: 600; font-size: 17px; }
 #panel button.main:only-child { flex: 0 1 250px; margin: 0 auto; }
 #panel button.main small { color: var(--bg); }
