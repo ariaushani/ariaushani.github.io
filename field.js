@@ -341,7 +341,7 @@
 
     // The logos of the links. The squares of a word break up, take the logo's colours and gather into it. Then they make way
     // for the owner's own picture, shown as it is, and afterwards they turn back into the word. With a mouse the logo takes
-    // the place of the word. A finger would cover it there, so for a finger it is larger and just above.
+    // the place of the word. A finger would cover it there, so for a finger it is just above.
     const logos = (() => {
         const TRAVEL = .6, LATE = .18, SWAP = .18;   // seconds: a square's way, how much later the last one leaves, the change to the picture
         const finger = matchMedia('(pointer: coarse)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
@@ -365,16 +365,14 @@
                 m.word = box(text);
                 m.wide = m.img.naturalWidth / m.img.naturalHeight || 1;
             }
-            // They are all equally tall, each keeps its own proportions, and their squares are as big as the letters'.
-            // Above the words there must be room for one, with a sixth of its size clear between it and the name.
-            const large = clamp(W * .215, 60, 88) * unit, foot = Math.min(...marks.map(m => box(m.el)[1])) - 18 * unit;
-            above = finger && foot - base >= large * (1 + Math.max(...marks.map(m => m.wide)) / 6);
-            const n = Math.round((above ? large : 40 * unit) / square), size = n * square;
-            const first = Math.min(...marks.map(m => m.word[0])), last = Math.max(...marks.map(m => m.word[2])) - square;      // a word ends in an empty column
+            // They are all as tall as the shortest word is long, so that each fits over its own word: none reaches past the margin
+            // or towards the next link. Each keeps its own proportions, and their squares are as big as the letters'.
+            const n = Math.round(Math.min(...marks.map(m => m.word[2] - m.word[0])) / square) - 1, size = n * square;      // a word ends in an empty column
+            // Above the words there must be room, with a sixth of its size clear between a logo and the name.
+            const foot = Math.min(...marks.map(m => box(m.el)[1])) - 18 * unit;
+            above = finger && foot - base >= size * 7 / 6;
             for (const m of marks) {
-                const cols = Math.round(n * m.wide), wide = size * m.wide, [l, t, r, b] = m.word, middle = (l + r - square - wide) / 2;
-                const x = Math.round(above ? clamp(middle, first, last - wide) : middle), y = Math.round(above ? foot - size : (t + b - size) / 2);
-                Object.assign(m.img.style, { left: x / unit + 'px', top: y / unit + 'px', width: wide / unit + 'px', height: size / unit + 'px' });
+                const cols = Math.round(n * m.wide), wide = size * m.wide, [l, t, r, b] = m.word, y = Math.round(above ? foot - size : (t + b - size) / 2);
                 // How much of each cell the picture covers, and in which colour.
                 const c = document.createElement('canvas'), cc = c.getContext('2d', { willReadFrequently: true }), sum = new Float32Array(cols * n * 4);
                 c.width = cols * S; c.height = n * S;
@@ -385,6 +383,10 @@
                     for (let v = 0; v < 3; v++) sum[q + v] += d[o + v] / 255 * a;
                     sum[q + 3] += a;
                 }
+                // Centred on the word by its body. A small sign beside it, like the one LinkedIn's has, doesn't count.
+                const body = [...Array(cols).keys()].filter(i => { let a = 0; for (let j = 0; j < n; j++) a += sum[(j * cols + i) * 4 + 3]; return a > .15 * n * S * S; });
+                const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.round((l + r - square) / 2 - middle);
+                Object.assign(m.img.style, { left: x / unit + 'px', top: y / unit + 'px', width: wide / unit + 'px', height: size / unit + 'px' });
                 m.cells = [];
                 for (let q = 0; q < cols * n; q++) {
                     const a = sum[q * 4 + 3], full = smooth((a / (S * S) - .28) / .5);

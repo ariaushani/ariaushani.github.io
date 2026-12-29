@@ -11,7 +11,7 @@ document.querySelectorAll('[data-wa]').forEach(function (b) {
 (function () {
     const root = document.documentElement, words = [...document.querySelectorAll('.nav li a, .links a, .links button')];
     function fit() {
-        const dots = devicePixelRatio || 1, square = Math.max(1, Math.floor((innerWidth < 320 ? 1.7 : 2) * dots + .25));
+        const dots = devicePixelRatio || 1, square = Math.max(1, Math.floor((root.clientWidth < 320 ? 1.7 : 2) * dots + .25));
         root.style.setProperty('--square', square / dots + 'px');
         root.style.setProperty('--gaps', square < 4 ? 0 : 100 / square);
         for (const w of words) w.style.left = w.style.top = '';

@@ -41,7 +41,7 @@
     .links { pointer-events: auto; }
     @media (max-width: 600px) and (min-height: 441px) { .links { flex: 1; } }
     /* The logos of the links. field.js puts each one in its place and shows it. */
-    .mark { position: absolute; object-fit: contain; opacity: 0; pointer-events: none; transition: opacity .1s; }
+    .mark { position: absolute; width: 0; height: 0; object-fit: contain; opacity: 0; pointer-events: none; transition: opacity .1s; }
     .mark.on { opacity: 1; transition-duration: .18s; }
     /* The word turns into its logo: the squares on the canvas take the place of its letters. */
     .links a, .links button { transition: none; }
