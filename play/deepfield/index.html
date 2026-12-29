@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>Deep Field · Aria Ushani</title>
+    <meta name="description" content="A space strategy game on one map, from a single planet to a field of galaxies.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#07090C">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/site.css">
+    <link rel="stylesheet" href="/play/deepfield/deepfield.css">
+</head>
+<body>
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home" aria-current="page"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage">
+        <h1 class="vh">Deep Field</h1>
+        <canvas id="space" role="img" aria-label="Space: planets, stars and galaxies"></canvas>
+        <div id="top"><p id="energy"><i></i><b>0</b><span></span></p><p id="fleet"></p></div>
+        <div id="rail" role="group" aria-label="Zoom">
+            <button type="button" data-z="3" aria-label="All galaxies"><svg viewBox="0 0 24 24"><path d="M4 6h3v3H4zM15 4h4v4h-4zM9 13h4v4H9zM18 17h2v2h-2zM4 18h2v2H4z"/></svg></button>
+            <button type="button" data-z="2" aria-label="This galaxy"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 12c2-3 6-1 5 3s-7 5-10 1M12 12c-2 3-6 1-5-3s7-5 10-1"/></svg></button>
+            <button type="button" data-z="1" aria-label="This star"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 10h4v4h-4zM18 6h2v2h-2z"/></svg></button>
+            <button type="button" data-z="0" aria-label="This planet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></button>
+        </div>
+        <p id="hint" aria-live="polite"></p>
+        <section id="panel" aria-label="What to do here" hidden></section>
+        <button type="button" id="sound">Sound on</button>
+        <noscript><p>The game needs JavaScript to run.</p></noscript>
+    </main>
+
+    <script type="module" src="/play/deepfield/deepfield.js"></script>
+</body>
+</html>
