@@ -355,19 +355,19 @@
     }
     const settle = () => { clock = INTRO + 1; opening = 7; pulses = []; signals = []; glow.s = 0; draw(); };
 
-    // The logos of the links. The squares of a word break up, take the logo's colour and gather where it belongs. Then they make
-    // way for the owner's own picture, shown as it is, and afterwards they turn back into the word. No company's logo is ever
-    // drawn in squares, because the owners don't allow them to be altered: there the squares only make a plain disc. With a mouse the logo takes
+    // The logos of the links. The squares of a word break up, take the logo's colours and fly to where it belongs. Where one lands,
+    // that piece of the owner's own picture appears, so the real logo is put together square by square. It is never drawn in
+    // squares, because the owners don't allow it to be altered. Afterwards it comes apart into the word again. With a mouse it takes
     // the place of the word. A finger would cover it there, so for a finger it is just above.
     const logos = (() => {
-        const TRAVEL = .6, LATE = .18, SWAP = .18;   // seconds: a square's way, how much later the last one leaves, the change to the picture
+        const TRAVEL = .6, LATE = .28;   // seconds: a square's way, and how much later the last one leaves
         const finger = matchMedia('(pointer: coarse)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
         const list = document.querySelector('.links'), loading = [document.fonts.load(`20px 'Aria Pixel'`).catch(() => {}), document.fonts.ready];
         const marks = [...list.querySelectorAll('li:not([hidden]) [data-logo]')].map(el => {
-            const img = new Image(), m = { el, img, company: 'company' in el.dataset, ok: false, wide: 1, cells: [], letters: [] };
+            const img = new Image(), part = document.createElement('canvas'), m = { el, img, part, whole: document.createElement('canvas'), ok: false, wide: 1, cells: [], letters: [] };
             loading.push(new Promise(done => { img.onload = () => { m.ok = true; done(); }; img.onerror = done; }));
-            img.src = el.dataset.logo; img.alt = ''; img.className = 'mark';
-            canvas.after(img);
+            img.src = el.dataset.logo; img.alt = ''; img.className = part.className = 'mark';
+            canvas.after(part, img);
             return m;
         });
         let ready = false, above = false;
@@ -405,17 +405,17 @@
                 // Centred on the word, as far as the margins allow, by its body. A small sign beside it, like the one LinkedIn's has, doesn't count.
                 const body = [...Array(cols).keys()].filter(i => { let a = 0; for (let j = 0; j < n; j++) a += sum[(j * cols + i) * 4 + 3]; return a > .15 * n * S * S; });
                 const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.round(clamp((l + r - square) / 2 - middle, first, last - wide));
-                Object.assign(m.img.style, { left: x / unit + 'px', top: y / unit + 'px', width: wide / unit + 'px', height: size / unit + 'px' });
+                for (const v of [m.img, m.part]) Object.assign(v.style, { left: x / unit + 'px', top: y / unit + 'px', width: wide / unit + 'px', height: size / unit + 'px' });
+                // The picture as large as it is shown, to take the pieces from.
+                m.x = x; m.y = y;
+                for (const v of [m.whole, m.part]) { v.width = Math.round(wide); v.height = Math.round(size); }
+                const real = Math.min(wide / m.wide, size), whole = m.whole.getContext('2d');
+                whole.imageSmoothingQuality = 'high';
+                try { whole.drawImage(m.img, (wide - real * m.wide) / 2, (size - real) / 2, real * m.wide, real); } catch { /* as above */ }
                 m.cells = [];
                 for (let q = 0; q < cols * n; q++) {
-                    const a = sum[q * 4 + 3], full = smooth((a / (S * S) - .28) / .5);
-                    if (full > .3) m.cells.push([x + q % cols * square + dot / 2, y + (q / cols | 0) * square + dot / 2, dot, full, sum[q * 4] / a, sum[q * 4 + 1] / a, sum[q * 4 + 2] / a]);
-                }
-                if (m.company && m.cells.length) {
-                    const tone = [4, 5, 6].map(v => m.cells.reduce((all, q) => all + q[v], 0) / m.cells.length), disc = [], r2 = (n * .4) ** 2, mid = n / 2 - .5;
-                    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++)
-                        if ((i - mid) ** 2 + (j - mid) ** 2 < r2) disc.push([x + middle - size / 2 + i * square + dot / 2, y + j * square + dot / 2, dot, 1, ...tone]);
-                    m.cells = disc;
+                    const a = sum[q * 4 + 3], full = Math.sqrt(a / (S * S));
+                    if (full > .1) m.cells.push([x + q % cols * square + dot / 2, y + (q / cols | 0) * square + dot / 2, dot, full, sum[q * 4] / a, sum[q * 4 + 1] / a, sum[q * 4 + 2] / a]);
                 }
                 // The squares of the word, read off its font: ten to the em, seven to a capital, which stands in the middle of its line.
                 const long = Math.round((r - l) / square), top = Math.round((t + b) / 2 - 3.5 * square);
@@ -428,6 +428,7 @@
                 // Dealt out from left to right, so that the streams don't cross.
                 for (const v of ['cells', 'letters']) m[v] = m[v].map(q => [q[0] + Math.random() * 12 * unit, q]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
             }
+            for (const m of marks) m.cell = Math.round(square);
             for (const f of flocks) f.settle(size);
         }
 
@@ -439,17 +440,25 @@
 
         // The squares of one link.
         function flock(m) {
-            const swarm = layer(false, true);
-            let P = 0, wild = 0, now, from, to, chance, shown = false, settled = false, busy = false, t = 0;
+            const swarm = layer(false, true), pieces = m.part.getContext('2d');
+            let P = 0, wild = 0, now, from, to, chance, first, down, shown = false, settled = false, busy = false, t = 0;
 
             // Spreads the squares over the letters or the logo. Where there are more squares than cells, the rest hide behind others.
-            function deal(into, cells) {
+            function deal(into, cells, seen) {
                 for (let i = 0, was = -1; i < P; i++) {
                     const n = Math.floor(i * cells.length / P);
                     into.set(cells[n], i * 7);
                     if (n === was) into[i * 7 + 3] = 0;
+                    if (seen) seen[i] = n !== was;
                     was = n;
                 }
+            }
+            // The piece of the picture in the cell of square i, there or gone.
+            function piece(i, there) {
+                const [x, y, dot] = m.cells[Math.floor(i * m.cells.length / P)], l = Math.round(x - dot / 2 - m.x), a = Math.round(y - dot / 2 - m.y);
+                pieces.clearRect(l, a, m.cell, m.cell);
+                if (there) { pieces.fillRect(l, a, m.cell, m.cell); pieces.drawImage(m.whole, l, a, m.cell, m.cell, l, a, m.cell, m.cell); }
+                down[i] = there;
             }
             // As it is once everything has arrived: either the picture or the word.
             function settle(size = wild) {
@@ -457,39 +466,45 @@
                 P = Math.max(m.cells.length, m.letters.length);
                 now = new Float32Array(P * 7); from = new Float32Array(P * 7); to = new Float32Array(P * 7);
                 chance = Float32Array.from({ length: P * 3 }, Math.random);
+                first = new Uint8Array(P); down = new Uint8Array(P);
+                pieces.fillStyle = getComputedStyle(root).getPropertyValue('--bg');        // the page is plain behind a logo
                 busy = false; swarm.count = 0; settled = shown;
-                m.img.classList.toggle('on', shown); m.el.classList.toggle('gone', shown);
-                if (shown && m.cells.length) deal(to, m.cells);
+                m.img.classList.toggle('on', shown); m.part.classList.toggle('on', shown); m.el.classList.toggle('gone', shown);
+                if (m.cells.length && m.letters.length) {
+                    deal(to, m.cells, first);
+                    if (shown) for (let i = 0; i < P; i++) if (first[i]) piece(i, true);
+                }
             }
             function show(yes) {
                 if (yes === shown || yes && !m.ok) return;
                 shown = yes;
                 if (still || !m.cells.length || !m.letters.length) return settle();
-                if (settled) now.set(to);                    // the squares take over from the picture
-                else if (!busy) deal(now, m.letters);        // or from the word
-                m.img.classList.remove('on'); m.el.classList.add('gone');
+                if (settled) deal(now, m.cells);             // the picture comes apart
+                else if (!busy) deal(now, m.letters);        // or the word does
+                m.img.classList.remove('on'); m.part.classList.add('on'); m.el.classList.add('gone');
                 from.set(now); deal(to, yes ? m.cells : m.letters);
                 settled = false; busy = true; t = 0; run();
             }
             function step(dt) {
                 if (!busy) return false;
                 t += dt;
-                const end = TRAVEL + LATE, data = new Float32Array(P * 8), tint = new Float32Array(P * 3), gone = !shown ? 0 : m.company ? smooth((t - end + .2) / .2) : smooth((t - end - .04) / SWAP);
-                if (shown && t > end - (m.company ? .03 : .08)) m.img.classList.add('on');
+                const data = new Float32Array(P * 8), tint = new Float32Array(P * 3), done = t >= TRAVEL + LATE;
                 for (let i = 0; i < P; i++) {
-                    const o = i * 7, k = clamp((t - chance[i * 3 + 2] * LATE) / TRAVEL, 0, 1), go = smooth(k * 1.25);
+                    const o = i * 7, k = done ? 1 : clamp((t - chance[i * 3 + 2] * LATE) / TRAVEL, 0, 1), go = smooth(k * 1.25);
                     for (let v = 0; v < 7; v++) now[o + v] = from[o + v] + (to[o + v] - from[o + v]) * go;
                     // They ride the same currents as the squares of the name do when the page opens.
                     const away = (1 - k) ** 3 * smooth(k / .32) * 1.9, dir = noise(to[o] / (210 * unit), to[o + 1] / (210 * unit)) * 12.6 + chance[i * 3] * .9 + away * 1.5, out = away * (.25 + .85 * chance[i * 3 + 1]) * wild;
                     now[o] += Math.cos(dir) * out; now[o + 1] += Math.sin(dir) * out;
-                    data.set([now[o], now[o + 1], now[o + 2], now[o + 3] * (1 - gone)], i * 8);
+                    if (first[i] && (shown ? !down[i] && k > .82 : down[i] && k > 0)) piece(i, shown);
+                    data.set([now[o], now[o + 1], now[o + 2], down[i] ? 0 : now[o + 3]], i * 8);
                     tint.set([now[o + 4], now[o + 5], now[o + 6]], i * 3);
                 }
                 send(swarm.buf, data, gl.DYNAMIC_DRAW); send(swarm.tint, tint, gl.DYNAMIC_DRAW);
                 swarm.count = P;
-                if (t >= end + (shown ? .04 + SWAP : 0)) {
+                if (done) {
                     busy = false; settled = shown; swarm.count = 0;
-                    if (!shown) m.el.classList.remove('gone');
+                    m.img.classList.toggle('on', shown);
+                    if (!shown) { m.el.classList.remove('gone'); m.part.classList.remove('on'); }
                 }
                 return true;
             }
