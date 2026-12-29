@@ -355,15 +355,16 @@
     }
     const settle = () => { clock = INTRO + 1; opening = 7; pulses = []; signals = []; glow.s = 0; draw(); };
 
-    // The logos of the links. The squares of a word break up, take the logo's colours and gather into it. Then they make way
-    // for the owner's own picture, shown as it is, and afterwards they turn back into the word. With a mouse the logo takes
+    // The logos of the links. The squares of a word break up, take the logo's colour and gather where it belongs. Then they make
+    // way for the owner's own picture, shown as it is, and afterwards they turn back into the word. No company's logo is ever
+    // drawn in squares, because the owners don't allow them to be altered: there the squares only make a plain disc. With a mouse the logo takes
     // the place of the word. A finger would cover it there, so for a finger it is just above.
     const logos = (() => {
         const TRAVEL = .6, LATE = .18, SWAP = .18;   // seconds: a square's way, how much later the last one leaves, the change to the picture
         const finger = matchMedia('(pointer: coarse)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
         const list = document.querySelector('.links'), loading = [document.fonts.load(`20px 'Aria Pixel'`).catch(() => {}), document.fonts.ready];
         const marks = [...list.querySelectorAll('li:not([hidden]) [data-logo]')].map(el => {
-            const img = new Image(), m = { el, img, ok: false, wide: 1, cells: [], letters: [] };
+            const img = new Image(), m = { el, img, company: 'company' in el.dataset, ok: false, wide: 1, cells: [], letters: [] };
             loading.push(new Promise(done => { img.onload = () => { m.ok = true; done(); }; img.onerror = done; }));
             img.src = el.dataset.logo; img.alt = ''; img.className = 'mark';
             canvas.after(img);
@@ -390,7 +391,7 @@
             above = finger && foot - base >= large * 7 / 6;                                    // a sixth of its size stays clear below the name
             const n = Math.floor((above ? large : short) / square + .01), size = n * square;
             for (const m of marks) {
-                const cols = Math.round(n * m.wide), wide = size * m.wide, [l, t, r, b] = m.word, y = Math.round(above ? foot - size : (t + b - size) / 2);
+                const cols = Math.round(n * m.wide), wide = Math.ceil(size * m.wide - .01), [l, t, r, b] = m.word, y = Math.round(above ? foot - size : (t + b - size) / 2);
                 // How much of each cell the picture covers, and in which colour.
                 const c = document.createElement('canvas'), cc = c.getContext('2d', { willReadFrequently: true }), sum = new Float32Array(cols * n * 4);
                 c.width = cols * S; c.height = n * S;
@@ -409,6 +410,12 @@
                 for (let q = 0; q < cols * n; q++) {
                     const a = sum[q * 4 + 3], full = smooth((a / (S * S) - .28) / .5);
                     if (full > .3) m.cells.push([x + q % cols * square + dot / 2, y + (q / cols | 0) * square + dot / 2, dot, full, sum[q * 4] / a, sum[q * 4 + 1] / a, sum[q * 4 + 2] / a]);
+                }
+                if (m.company && m.cells.length) {
+                    const tone = [4, 5, 6].map(v => m.cells.reduce((all, q) => all + q[v], 0) / m.cells.length), disc = [], r2 = (n * .4) ** 2, mid = n / 2 - .5;
+                    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++)
+                        if ((i - mid) ** 2 + (j - mid) ** 2 < r2) disc.push([x + middle - size / 2 + i * square + dot / 2, y + j * square + dot / 2, dot, 1, ...tone]);
+                    m.cells = disc;
                 }
                 // The squares of the word, read off its font: ten to the em, seven to a capital, which stands in the middle of its line.
                 const long = Math.round((r - l) / square), top = Math.round((t + b) / 2 - 3.5 * square);
@@ -467,8 +474,8 @@
             function step(dt) {
                 if (!busy) return false;
                 t += dt;
-                const end = TRAVEL + LATE, data = new Float32Array(P * 8), tint = new Float32Array(P * 3), gone = shown ? smooth((t - end - .04) / SWAP) : 0;
-                if (shown && t > end - .08) m.img.classList.add('on');
+                const end = TRAVEL + LATE, data = new Float32Array(P * 8), tint = new Float32Array(P * 3), gone = !shown ? 0 : m.company ? smooth((t - end + .2) / .2) : smooth((t - end - .04) / SWAP);
+                if (shown && t > end - (m.company ? .03 : .08)) m.img.classList.add('on');
                 for (let i = 0; i < P; i++) {
                     const o = i * 7, k = clamp((t - chance[i * 3 + 2] * LATE) / TRAVEL, 0, 1), go = smooth(k * 1.25);
                     for (let v = 0; v < 7; v++) now[o + v] = from[o + v] + (to[o + v] - from[o + v]) * go;
