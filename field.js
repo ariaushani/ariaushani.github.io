@@ -10,7 +10,8 @@
     const root = document.documentElement, canvas = document.querySelector('canvas'), h1 = document.querySelector('h1');
     const gl = canvas.getContext('webgl2', { antialias: false });
     const giveUp = () => { root.classList.remove('js'); canvas.hidden = true; };   // shows the plain heading
-    if (!gl) return giveUp();
+    // A high-contrast theme brings its own colours, which a canvas doesn't follow: the name would be white on white.
+    if (!gl || matchMedia('(forced-colors: active)').matches) return giveUp();
     canvas.addEventListener('webglcontextlost', giveUp);
 
     const INTRO = 2.7, TAIL = 11, STEP = 1 / 60;
@@ -470,8 +471,11 @@
             }
             // Dealt out from left to right, so that the streams don't cross.
             s.cells = s.cells.map(q => [q[0] + Math.random() * 12 * unit, q]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
-            return { cols, rows, ink: (i, j) => sum[(j * cols + i) * 4 + 3] / (square * square) };
+            return { cols, rows, ink: (i, j) => sum[(j * cols + i) * 4 + 3] / (square * square), blank: !!d && !s.cells.length };
         }
+
+        // Whether a link can turn into its logo: it is in place, there is something to see, and the field is still running.
+        const able = m => !!m.at && m.ok && !m.blank && root.classList.contains('js');
 
         // Where everything goes.
         function place() {
@@ -493,11 +497,11 @@
             const size = Math.floor((above ? large : short) / square) * square;
             for (const m of marks) {
                 const [l, t, r, b] = m.at, ratio = m.img.naturalWidth / m.img.naturalHeight || 1, wide = Math.ceil((size * ratio - .01) / grain) * grain, y = Math.round((above ? foot - size : (t + b - size) / 2) / grain) * grain;
-                const { cols, rows, ink } = draft(m.logo, 0, y, wide, size, c => c.drawImage(m.img, (wide - size * ratio) / 2, 0, size * ratio, size));
+                const { cols, rows, ink, blank } = draft(m.logo, 0, y, wide, size, c => c.drawImage(m.img, (wide - size * ratio) / 2, 0, size * ratio, size));
                 // Centred on the word, as far as the margins allow, by its body. A small sign beside it, like the one LinkedIn's has, doesn't count.
                 const body = [...Array(cols).keys()].filter(i => { let a = 0; for (let j = 0; j < rows; j++) a += ink(i, j); return a > .15 * rows; });
                 const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.floor(clamp((l + r) / 2 - middle, first, last - wide) / grain + .01) * grain;
-                m.logo.x = x;
+                m.logo.x = x; m.blank = blank;
                 for (const q of m.logo.cells) q[0] += x;
                 put(m.logo.part, x, y, wide, size);
                 // Its colour, from the squares that it fills.
@@ -525,7 +529,7 @@
                 });
             }
             currents.clear();
-            for (const f of flocks) f.settle(size);
+            for (const f of flocks) { f.settle(size); if (f.m === shown) f.show(true); }      // a link may have been pointed at before its logo was here
         }
 
         const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -606,7 +610,7 @@
                 rest();
             }
             function show(yes) {
-                if (yes === shown || yes && !m.ok) return;
+                if (yes === shown || yes && !able(m)) return;
                 shown = yes;
                 if (still || !P) { settle(); return draw(); }
                 if (!busy) {
@@ -684,12 +688,15 @@
         // A quick tap lets the logo finish, then opens the link. Safari counts that as the visitor's own doing for one second.
         list.addEventListener('click', e => {
             const m = marks.find(m => m.el.contains(e.target)), touch = last && e.timeStamp - last.at < 700 && last;
-            if (!m || through || !touch) return;
+            if (!m || through || !touch || !able(m)) return;       // without a logo to wait for, the link just opens
             last = null;
             if (!touch.look && still) return;
             e.preventDefault(); e.stopPropagation();
             if (!touch.look) opening = setTimeout(() => { through = true; m.el.click(); through = false; }, 800);
         }, true);
+        // Whoever goes somewhere else in the meantime has changed their mind.
+        addEventListener('click', e => { if (!through && e.target.closest('a, button')) clearTimeout(opening); }, true);
+        addEventListener('pagehide', () => clearTimeout(opening));
         addEventListener('pageshow', e => { if (e.persisted) { clearTimeout(leaving); show(null); } });
 
         Promise.all(loading).then(() => { ready = marks.length > 0; if (W) place(); });
@@ -708,7 +715,11 @@
     const refit = () => {
         if (!canvas.clientWidth || !canvas.clientHeight) return;
         if (canvas.clientWidth === W && canvas.clientHeight === H && Math.min(devicePixelRatio || 1, 3) === unit) return;
-        build(); settle(); touch();
+        build();
+        // The size often changes just as the page opens: a keyboard goes away, a phone's bars move. The name is still on its way
+        // in then, and carries on at the new size.
+        if (still || clock >= INTRO) settle(); else draw();
+        touch();
     };
     new ResizeObserver(refit).observe(canvas);
     // Moving the window to a sharper screen changes the pixels but not the size.
@@ -773,7 +784,7 @@
             run();
         };
         // Android just starts. An iPhone has to ask its owner, and lets a page put the question only when it is touched,
-        // so the first touch that isn't on a link does. Whoever says no is left alone for a month.
+        // so the first touch that isn't on a link does, while the field is in sight. Whoever says no is left alone for a month.
         const refused = () => { try { return Date.now() - localStorage.getItem('tilt-no') < 30 * 864e5; } catch { return false; } };
         const refuse = () => { try { localStorage.setItem('tilt-no', Date.now()); } catch { /* private window */ } };
         const ask = async () => {
@@ -783,7 +794,7 @@
         };
         const listen = on => { for (const type of ['touchend', 'click']) (on ? addEventListener : removeEventListener)(type, touched); };
         const touched = e => {
-            if (e.target.closest('a, button')) return;
+            if (e.target.closest('a, button') || canvas.getBoundingClientRect().bottom <= 0) return;
             listen(false);
             ask().then(answer => { if (answer === 'denied') refuse(); }, () => listen(true));       // it didn't count as a touch: the next one may
         };
