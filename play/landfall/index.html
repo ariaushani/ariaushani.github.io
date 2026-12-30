@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
     <title>Landfall · Aria Ushani</title>
-    <meta name="description" content="Settle the real Solar System: land by hand, build bases, reach the stars.">
+    <meta name="description" content="From one world to a galactic empire: land on the Moon, settle the planets, meet others, rule the galaxy.">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#07090C">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -24,21 +24,24 @@
 
     <main id="stage">
         <h1 class="vh">Landfall</h1>
-        <canvas id="space" role="img" aria-label="The Solar System, its worlds and your bases"></canvas>
+        <canvas id="space" role="img" aria-label="Your worlds, their stars and the galaxy"></canvas>
         <div id="names" aria-hidden="true"></div>
-        <div id="top"><p><b id="count">0</b> <span id="year">2050</span></p><button type="button" id="aim"></button></div>
-        <div id="rail" role="group" aria-label="View">
-            <button type="button" id="fast" aria-label="Fast forward" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5l7 7-7 7zM12 5l7 7-7 7z"/></svg></button>
-            <button type="button" data-z="3" aria-label="Solar System"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><path d="M11 11h2v2h-2zM18 5h2v2h-2z"/></svg></button>
-            <button type="button" data-z="1" aria-label="This world"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></button>
-            <button type="button" data-z="0" aria-label="The base"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 0 1 16 0zM2 19h20v2H2z"/></svg></button>
+        <div id="top">
+            <p id="energy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 13h5l-1 9 9-12h-6z"/></svg><b></b><small></small></p>
+            <div id="know" title="Science"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v2h-1v5l5 9v2H5v-2l5-9V5H9z"/></svg><i></i></div>
+            <button type="button" id="fleet" aria-label="Go to your fleet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 9 7 6v3l-7-3v3l2 2v1H7v-1l2-2v-3l-7 3v-3l7-6z"/></svg><b></b></button>
         </div>
+        <button type="button" id="aim"></button>
         <div id="gauge" hidden><b id="speed">0</b><small>m/s</small><div id="tank" aria-hidden="true"></div></div>
-        <p id="hint" aria-live="polite"></p>
-        <div id="stats" hidden></div>
-        <section id="panel" aria-label="What to do here" hidden></section>
-        <button type="button" id="sound">Sound on</button>
-        <button type="button" id="motion">Effects: medium</button>
+        <div id="title" aria-live="assertive"><b></b><span></span></div>
+        <button type="button" id="meet" hidden><img alt=""><span></span><small></small></button>
+        <div id="foot">
+            <p id="hint" aria-live="polite"></p>
+            <button type="button" id="next" hidden></button>
+            <section id="panel" aria-label="What to do here" hidden></section>
+            <nav id="strip" aria-label="Worlds"></nav>
+        </div>
+        <div id="set"><button type="button" id="sound">Sound on</button><button type="button" id="motion">Effects: medium</button></div>
         <noscript><p>The game needs JavaScript to run.</p></noscript>
     </main>
 
