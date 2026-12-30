@@ -1,7 +1,7 @@
 // The field of the home page and of the top of the Work page, drawn with WebGL. The heading is one sharp drawing, cut into
 // thousands of small squares. They stream into place on load and close up into smooth letters. After that each square has
 // momentum and a spring: moving the pointer breaks them out and drags them along, a click sends out a ring, and they glide home.
-// Tilting or turning a phone stirs all of them at once, as a swipe does.
+// Tilting or turning a phone stirs all of them at once, as a swipe does, and the words of the links with them.
 // Behind the letters is a grid of dots. They glow around the pointer, and small signals
 // run along them, turning corners, cutting across diagonally and passing behind the letters.
 // Pointing at a link at the bottom, or touching it, turns its word into its logo and sends currents out along the grid.
@@ -10,7 +10,8 @@
     const root = document.documentElement, canvas = document.querySelector('canvas'), h1 = document.querySelector('h1');
     const gl = canvas.getContext('webgl2', { antialias: false });
     const giveUp = () => { root.classList.remove('js'); canvas.hidden = true; };   // shows the plain heading
-    if (!gl) return giveUp();
+    // A high-contrast theme brings its own colours, which a canvas doesn't follow: the name would be white on white.
+    if (!gl || matchMedia('(forced-colors: active)').matches) return giveUp();
     canvas.addEventListener('webglcontextlost', giveUp);
 
     const INTRO = 2.7, TAIL = 11, STEP = 1 / 60;
@@ -84,7 +85,7 @@
 
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());        // the heading, as sharp as the screen can show it
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    let whole = 1;
+    let whole = 1, lettering;
 
     // Eight floats per square (home, look, seed), plus an offset for the ones that move and a colour for the ones that make a logo.
     const attrs = list => list.forEach(([i, n, stride, at]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, at); });
@@ -97,7 +98,7 @@
         return l;
     };
     const field = layer(true), lights = layer(false);
-    gl.vertexAttrib3f(4, .949, .961, .969);   // everything else is off-white
+    const WHITE = [.949, .961, .969];         // everything without a colour of its own
     const send = (buf, data, use) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, use); };
 
     let W, H, unit, reach, speck, N = 0, home, off, vel, spring, base;   // base: the line the name stands on
@@ -164,6 +165,7 @@
         m.width = w; m.height = h;
         font(mc);
         words.forEach((word, i) => { mc.setTransform(fit, 0, 0, 1, Math.round(left), first + lead * i); mc.fillText(word, ink[i][0], 0); });
+        lettering = m;
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m);
         const cover = new Float32Array(cols * rows), up = Math.max(0, Math.floor(first - px)), img = mc.getImageData(0, up, w, Math.min(h, Math.ceil(base + px * .4)) - up);
         for (let y = 0; y < img.height; y++) for (let x = 0; x < w; x++) cover[Math.floor((y + up - y0) / pitch) * cols + Math.floor((x - x0) / pitch)] += img.data[(y * w + x) * 4 + 3] / (pitch * pitch * 255);
@@ -215,14 +217,14 @@
     let lean = [0, 0, 0], drift = 0;       // how the phone has turned since the last picture: across, down, round
     let mouse = null, hand = null, glow = { x: 0, y: 0, s: 0 }, signals = [], walked = 0, opening = 0, pulses = [], clock = 0, last = 0, running = false, awake = false;
 
-    // One small slice of time for every square. Returns whether any is still moving.
-    function step(dt, from, to, tilt) {
+    // One small slice of time for a set of squares: the field, or the word of a link. Returns whether any is still moving.
+    function step({ home, off, vel, spring }, dt, from, to, tilt, pulses = []) {
         const mx = to ? to.x - from.x : 0, my = to ? to.y - from.y : 0, len = Math.hypot(mx, my);
         const soft = len ? 1 / (1 + len / (reach * .35)) : 0, r2 = reach * reach, far = r2 * 5;
         const rings = pulses.map(p => ({ x: p.x, y: p.y, front: (1 - (1 - p.age) ** 2) * 640 * unit, push: 5200 * unit * p.power * (1 - p.age) ** 1.6 * dt }));
         const band = 44 * unit, wave = 120 * unit, cx = canvas.width / 2, cy = canvas.height / 2;
         let moving = false;
-        for (let i = 0; i < N; i++) {
+        for (let i = 0; i < spring.length; i++) {
             const a = i * 2, b = a + 1, hx = home[a], hy = home[b];
             let vx = vel[a], vy = vel[b], ox = off[a], oy = off[b];
             if (len) {
@@ -261,7 +263,7 @@
         const dt = Math.min(.05, last ? (now - last) / 1000 : 0), n = Math.max(1, Math.round(dt / STEP));
         last = now; clock += dt;
         const flowing = currents.step(dt);
-        let moving = logos.step(dt) || flowing || clock < INTRO, stirred = false;
+        let moving = logos.pass(dt) || flowing || clock < INTRO, stirred = false;
         const tilt = lean.some(v => v) && lean.map(v => v / n);
         lean = [0, 0, 0]; drift += dt * .4;
 
@@ -276,7 +278,8 @@
             } else hand = from = null;
             for (const p of pulses) p.age += dt / n / 1.2;
             pulses = pulses.filter(p => p.age < 1);
-            stirred = step(dt / n, from, hand, tilt);
+            stirred = step({ home, off, vel, spring }, dt / n, from, hand, tilt, pulses);
+            if (logos.stir(dt / n, tilt)) moving = true;
         }
 
         // A few signals cross the grid while the name forms.
@@ -333,9 +336,13 @@
         lights.count = data.length / 8;
         send(lights.buf, new Float32Array(data), gl.DYNAMIC_DRAW);
         gl.uniform2f(uni.res, canvas.width, canvas.height);
-        gl.uniform1f(uni.t, clock); gl.uniform1f(uni.unit, unit); gl.uniform1f(uni.whole, whole); gl.uniform3f(uni.glow, glow.x, glow.y, glow.s);
+        gl.uniform1f(uni.t, clock); gl.uniform1f(uni.unit, unit); gl.uniform3f(uni.glow, glow.x, glow.y, glow.s);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        for (const l of [field, lights, ...logos.layers, currents.layer]) { gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.count); }
+        for (const l of [field, lights, ...logos.layers, currents.layer]) {
+            if (!l.count) continue;
+            gl.vertexAttrib3f(4, ...(l.ink || WHITE)); gl.uniform1f(uni.whole, l.whole || whole);
+            gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.count);
+        }
     }
 
     function run() {
@@ -435,7 +442,6 @@
     // With a mouse the logo takes the place of the word. A finger would cover it there, so for a finger it is just above.
     const logos = (() => {
         const TRAVEL = .6, LATE = .28, FADE = .4;   // seconds: a square's way, how much later the last one leaves, and how long the word takes to turn white
-        const WHITE = [.949, .961, .969];
         const finger = matchMedia('(pointer: coarse)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
         const list = document.querySelector('.links'), loading = [document.fonts.load(`500 17px 'Geist'`).catch(() => {}), document.fonts.ready];
         // Something that is put together from pieces: what it looks like whole, what of it is there, and its cells,
@@ -470,8 +476,11 @@
             }
             // Dealt out from left to right, so that the streams don't cross.
             s.cells = s.cells.map(q => [q[0] + Math.random() * 12 * unit, q]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
-            return { cols, rows, ink: (i, j) => sum[(j * cols + i) * 4 + 3] / (square * square) };
+            return { cols, rows, ink: (i, j) => sum[(j * cols + i) * 4 + 3] / (square * square), blank: !!d && !s.cells.length };
         }
+
+        // Whether a link can turn into its logo: it is in place, there is something to see, and the field is still running.
+        const able = m => !!m.at && m.ok && !m.blank && root.classList.contains('js');
 
         // Where everything goes.
         function place() {
@@ -493,11 +502,11 @@
             const size = Math.floor((above ? large : short) / square) * square;
             for (const m of marks) {
                 const [l, t, r, b] = m.at, ratio = m.img.naturalWidth / m.img.naturalHeight || 1, wide = Math.ceil((size * ratio - .01) / grain) * grain, y = Math.round((above ? foot - size : (t + b - size) / 2) / grain) * grain;
-                const { cols, rows, ink } = draft(m.logo, 0, y, wide, size, c => c.drawImage(m.img, (wide - size * ratio) / 2, 0, size * ratio, size));
+                const { cols, rows, ink, blank } = draft(m.logo, 0, y, wide, size, c => c.drawImage(m.img, (wide - size * ratio) / 2, 0, size * ratio, size));
                 // Centred on the word, as far as the margins allow, by its body. A small sign beside it, like the one LinkedIn's has, doesn't count.
                 const body = [...Array(cols).keys()].filter(i => { let a = 0; for (let j = 0; j < rows; j++) a += ink(i, j); return a > .15 * rows; });
                 const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.floor(clamp((l + r) / 2 - middle, first, last - wide) / grain + .01) * grain;
-                m.logo.x = x;
+                m.logo.x = x; m.blank = blank;
                 for (const q of m.logo.cells) q[0] += x;
                 put(m.logo.part, x, y, wide, size);
                 // Its colour, from the squares that it fills.
@@ -524,8 +533,13 @@
                     c.fillText(m.el.textContent, l - wx, Math.round(t + Math.round(c.measureText('H').fontBoundingBoxAscent / unit) * unit) - wy);
                 });
             }
+            // Tilting a phone breaks the words up like the name, so their squares need to carry pieces of them too.
+            const all = lettering.getContext('2d');
+            all.setTransform(1, 0, 0, 1, 0, 0);
+            for (const m of marks) all.drawImage(m.word.whole, m.word.x, m.word.y);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lettering);
             currents.clear();
-            for (const f of flocks) f.settle(size);
+            for (const f of flocks) { f.settle(size); if (f.m === shown) f.show(true); }      // a link may have been pointed at before its logo was here
         }
 
         const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -536,7 +550,8 @@
 
         // The squares of one link: first the dark ones, then those of the word and the logo.
         function flock(m) {
-            const swarm = layer(false, true), WORD = 1, LOGO = 2;
+            const swarm = layer(false, true), loose = layer(true), WORD = 1, LOGO = 2;      // loose: the word while a tilt has it in pieces
+            let body = null;
             let D = 0, P = 0, wild = 0, now, from, to, chance, late, at, shown = false, busy = false, t = 0, warm = 0;   // warm: how much the word has of the logo's colour. at: the word or the logo a square has landed in, or 0
 
             // Which cell of a sheet square i belongs to. Where there are more squares than cells, only the first one counts.
@@ -560,6 +575,24 @@
                 c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgb(${colour().map(v => Math.round(v * 255))})`;
                 c.fillRect(0, 0, m.word.part.width, m.word.part.height);
                 c.globalCompositeOperation = 'source-over';
+            }
+            // A phone is tilted: the word goes with the name. Its squares move by the same rules and carry pieces of it in the same way.
+            // The further they get, the more they take the logo's colour, and they keep it until the word is whole again.
+            function stir(dt, tilt) {
+                if (!loose.count) {
+                    if (!tilt || busy || shown || !P) return false;
+                    body.off.fill(0); body.vel.fill(0);
+                    loose.count = body.spring.length; loose.whole = square / dot;
+                    m.word.part.classList.remove('on');
+                }
+                const moving = step(body, dt, null, null, tilt);
+                let far = 0;
+                for (const v of body.off) far = Math.max(far, Math.abs(v));
+                warm = Math.max(warm, Math.min(1, far / (5 * unit), warm + dt / .12));
+                loose.ink = colour();
+                send(loose.off, body.off, gl.DYNAMIC_DRAW);
+                if (!moving) { loose.count = 0; rest(); }                      // whole again: from here on it turns white
+                return true;
             }
             // The piece of a sheet where square i belongs, there or gone.
             function piece(s, i, there) {
@@ -593,11 +626,15 @@
             }
             function settle(size = wild) {
                 const plain = !m.word.cells.length || !m.logo.cells.length;
-                wild = size; warm = 0;                       // larger logos have wider currents
+                wild = size; warm = 0; loose.count = 0;      // larger logos have wider currents
                 D = plain ? 0 : m.ground.length; P = plain ? 0 : D + Math.max(m.word.cells.length, m.logo.cells.length);
                 now = new Float32Array(P * 7); from = new Float32Array(P * 7); to = new Float32Array(P * 7);
                 chance = Float32Array.from({ length: P * 3 }, Math.random); late = new Float32Array(P); at = new Uint8Array(P);
                 if (!plain) {
+                    const cells = m.word.cells, n = cells.length, middle = (square - dot) / 2;
+                    body = { home: new Float32Array(n * 2), off: new Float32Array(n * 2), vel: new Float32Array(n * 2), spring: Float32Array.from({ length: n }, () => 34 + 44 * Math.random()) };
+                    cells.forEach((q, i) => body.home.set([q[0] + middle, q[1] + middle], i * 2));
+                    send(loose.buf, new Float32Array(cells.flatMap((q, i) => [body.home[i * 2], body.home[i * 2 + 1], dot, 1, -1, Math.random(), Math.random(), 0])), gl.STATIC_DRAW);
                     deal(now, m.logo);
                     // It builds up in one sweep, from the lower left to the upper right, a little uneven like the heading when the page opens.
                     for (let i = 0; i < P; i++) late[i] = .72 * clamp(.62 * (now[i * 7] - m.logo.x) / size + .38 * (1 - (now[i * 7 + 1] - m.logo.y) / size), 0, 1) + .28 * chance[i * 3 + 2];
@@ -606,20 +643,26 @@
                 rest();
             }
             function show(yes) {
-                if (yes === shown || yes && !m.ok) return;
+                if (yes === shown || yes && !able(m)) return;
                 shown = yes;
                 if (still || !P) { settle(); return draw(); }
                 if (!busy) {
                     at.fill(yes ? WORD : LOGO, D); deal(now, yes ? m.word : m.logo);
                     for (const s of [m.word, m.logo]) s.part.classList.add('on');
+                    if (loose.count) {
+                        // A tilt has the word in pieces: they go on from where they are.
+                        for (let i = D; i < P; i++) { const c = cell(m.word, i) * 2; now[i * 7] += body.off[c]; now[i * 7 + 1] += body.off[c + 1]; }
+                        at.fill(0, D); m.word.part.getContext('2d').clearRect(0, 0, m.word.part.width, m.word.part.height);
+                        loose.count = 0;
+                    }
                     if (!yes) warm = 1;
                 }
                 from.set(now); deal(to, yes ? m.logo : m.word);
                 busy = true; t = 0; currents[yes ? 'start' : 'stop'](m); run();
             }
-            function step(dt) {
+            function pass(dt) {
                 if (!busy) {
-                    if (!warm || shown) return false;
+                    if (!warm || shown || loose.count) return false;
                     warm = Math.max(0, warm - dt / FADE); rest();             // the word is whole: now it turns white
                     return true;
                 }
@@ -643,12 +686,12 @@
                 if (done) rest();
                 return true;
             }
-            return { m, swarm, show, step, settle };
+            return { m, swarm, loose, show, pass, stir, settle };
         }
         const flocks = marks.map(flock);
         let shown = null;                    // the link whose logo is out, or on its way
         const show = m => { shown = m; if (ready) for (const f of flocks) f.show(f.m === m); };
-        const step = dt => flocks.map(f => f.step(dt)).some(v => v);
+        const pass = dt => flocks.map(f => f.pass(dt)).some(v => v), stir = (dt, tilt) => flocks.map(f => f.stir(dt, tilt)).some(v => v);
 
         // A mouse or the keyboard shows a logo while the link is pointed at or focused. The wait bridges the gap to the next link.
         let leaving = 0, over = null, press = null, opening = 0, through = false;
@@ -684,16 +727,19 @@
         // A quick tap lets the logo finish, then opens the link. Safari counts that as the visitor's own doing for one second.
         list.addEventListener('click', e => {
             const m = marks.find(m => m.el.contains(e.target)), touch = last && e.timeStamp - last.at < 700 && last;
-            if (!m || through || !touch) return;
+            if (!m || through || !touch || !able(m)) return;       // without a logo to wait for, the link just opens
             last = null;
             if (!touch.look && still) return;
             e.preventDefault(); e.stopPropagation();
             if (!touch.look) opening = setTimeout(() => { through = true; m.el.click(); through = false; }, 800);
         }, true);
+        // Whoever goes somewhere else in the meantime has changed their mind.
+        addEventListener('click', e => { if (!through && e.target.closest('a, button')) clearTimeout(opening); }, true);
+        addEventListener('pagehide', () => clearTimeout(opening));
         addEventListener('pageshow', e => { if (e.persisted) { clearTimeout(leaving); show(null); } });
 
         Promise.all(loading).then(() => { ready = marks.length > 0; if (W) place(); });
-        return { place, step, layers: flocks.map(f => f.swarm) };
+        return { place, pass, stir, layers: [...flocks.map(f => f.loose), ...flocks.map(f => f.swarm)] };
     })();
 
     // Both fonts first: the text around the heading decides how tall the field is.
@@ -708,7 +754,11 @@
     const refit = () => {
         if (!canvas.clientWidth || !canvas.clientHeight) return;
         if (canvas.clientWidth === W && canvas.clientHeight === H && Math.min(devicePixelRatio || 1, 3) === unit) return;
-        build(); settle(); touch();
+        build();
+        // The size often changes just as the page opens: a keyboard goes away, a phone's bars move. The name is still on its way
+        // in then, and carries on at the new size.
+        if (still || clock >= INTRO) settle(); else draw();
+        touch();
     };
     new ResizeObserver(refit).observe(canvas);
     // Moving the window to a sharper screen changes the pixels but not the size.
@@ -773,7 +823,7 @@
             run();
         };
         // Android just starts. An iPhone has to ask its owner, and lets a page put the question only when it is touched,
-        // so the first touch that isn't on a link does. Whoever says no is left alone for a month.
+        // so the first touch that isn't on a link does, while the field is in sight. Whoever says no is left alone for a month.
         const refused = () => { try { return Date.now() - localStorage.getItem('tilt-no') < 30 * 864e5; } catch { return false; } };
         const refuse = () => { try { localStorage.setItem('tilt-no', Date.now()); } catch { /* private window */ } };
         const ask = async () => {
@@ -783,7 +833,7 @@
         };
         const listen = on => { for (const type of ['touchend', 'click']) (on ? addEventListener : removeEventListener)(type, touched); };
         const touched = e => {
-            if (e.target.closest('a, button')) return;
+            if (e.target.closest('a, button') || canvas.getBoundingClientRect().bottom <= 0) return;
             listen(false);
             ask().then(answer => { if (answer === 'denied') refuse(); }, () => listen(true));       // it didn't count as a touch: the next one may
         };
