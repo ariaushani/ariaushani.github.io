@@ -3,7 +3,7 @@
 // momentum and a spring: moving the pointer breaks them out and drags them along, a click sends out a ring, and they glide home.
 // Tilting or turning a phone stirs all of them at once, as a swipe does.
 // Behind the letters is a grid of dots. They glow around the pointer, and small signals
-// run along them, turning corners and passing behind the letters.
+// run along them, turning corners, cutting across diagonally and passing behind the letters.
 // Pointing at a link at the bottom, or touching it, turns its word into its logo and sends currents out along the grid.
 // Nothing runs once everything is at rest.
 (async () => {
@@ -200,7 +200,12 @@
         logos.place();
     }
 
-    // Send a signal out from the dot nearest to a point. It runs along the grid and now and then turns a corner.
+    // The eight ways from a dot to the next. Turning is mostly by an eighth, onto a diagonal or off it again, and now and then a full corner.
+    const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    const turned = (x, y, eighths) => WAYS[(WAYS.findIndex(w => w[0] === x && w[1] === y) + eighths + 8) % 8];
+    const bend = () => side() * (Math.random() < .75 ? 1 : 2);
+
+    // Send a signal out from the dot nearest to a point. It runs along the grid and now and then turns.
     function launch(x, y, dx, dy, far) {
         const a = Math.round((x - gx) / gap), b = Math.round((y - gy) / gap);
         if (signals.length < 18 && a >= 0 && b >= 0 && a < across && b < down) signals.push({ a, b, dx, dy, u: 0, far, path: [[a, b]], pace: 28 + 14 * Math.random() });
@@ -288,13 +293,13 @@
         const cool = Math.exp(-dt / .34);
         for (let i = 0; i < heat.length; i++) if (heat[i]) heat[i] = heat[i] < .02 ? 0 : heat[i] * cool;
         for (const s of signals) {
-            s.u += s.pace * dt;
+            s.u += s.pace * dt / Math.hypot(s.dx, s.dy);
             while (s.u >= 1 && s.far > 0) {
                 if (s.a >= 0 && s.b >= 0 && s.a < across && s.b < down) heat[s.b * across + s.a] = 1;
                 s.a += s.dx; s.b += s.dy; s.u--; s.far--;
                 s.path.push([s.a, s.b]);
                 if (s.a < 0 || s.b < 0 || s.a >= across || s.b >= down) s.far = 0;
-                else if (Math.random() < .13) [s.dx, s.dy] = side() > 0 ? [s.dy, s.dx] : [-s.dy, -s.dx];
+                else if (Math.random() < (s.dx && s.dy ? .24 : .16)) [s.dx, s.dy] = turned(s.dx, s.dy, bend());
             }
         }
         // One that has arrived waits for its tail to run in behind it.
@@ -315,8 +320,9 @@
         // Each signal is a bright head and a fine tail, drawn back along the path it took.
         for (const s of signals) {
             const done = s.far <= 0, last = s.path.length - 1, head = done ? last : last + s.u, end = Math.max(0, last + s.u - TAIL);
-            for (let d = head; d >= end; d -= .25) {
+            for (let d = head, fine; d >= end; d -= fine) {
                 const n = Math.min(last, Math.floor(d)), f = d - n, [a, b] = s.path[n], [c, e] = s.path[n + 1] || [a + s.dx, b + s.dy];
+                fine = .25 / (Math.hypot(c - a, e - b) || 1);
                 const x = gx + (a + (c - a) * f) * gap, y = gy + (b + (e - b) * f) * gap;
                 if (hidden(x, y)) continue;
                 const k = (d - last - s.u + TAIL) / TAIL;
@@ -342,8 +348,10 @@
     }
     const settle = () => { clock = INTRO + 1; opening = 7; pulses = []; signals = []; glow.s = 0; draw(); };
 
-    // Currents: when a word breaks up, lines in the colour of its logo run out from it along the grid, turning corners. They are gone
-    // before the first piece of the logo lands, because the owners don't want anything added to their logos.
+    // Currents: when a word breaks up, lines in the colour of its logo run out from it along the grid, turning and cutting across.
+    // They are gone before the first piece of the logo lands, because the owners don't want anything added to their logos.
+    // A link with data-black sends out pure black ones too. On this page they show by what they cross: they put out the dots,
+    // cut through the other lines and run over the letters of the name, which everything else passes behind.
     const currents = (() => {
         const l = layer(false, true), FIRST = .475, TRAIL = 5, COOL = .2;      // seconds until all are gone, dots a tail is long, seconds a dot stays lit
         let now = 0, runs = [], lit = [];
@@ -353,28 +361,35 @@
             const a0 = Math.floor((l - gx) / gap), a1 = Math.ceil((r - gx) / gap), b0 = Math.floor((t - gy) / gap), b1 = Math.ceil((b - gy) / gap), out = [];
             for (let a = a0 + 1; a < a1; a++) out.push([a, b0, 0, -1], [a, b1, 0, 1]);
             for (let b = b0 + 1; b < b1; b++) out.push([a0, b, -1, 0], [a1, b, 1, 0]);
+            out.push([a0, b0, -1, -1], [a1, b0, 1, -1], [a0, b1, -1, 1], [a1, b1, 1, 1]);
             return { out, inside: (a, b) => a > a0 && a < a1 && b > b0 && b < b1 };
         }
         // From dot to dot, turning now and then, but never through the word or across another line.
-        function walk({ inside }, taken, [a, b, dx, dy], length) {
-            const path = [[a, b]], free = (a, b) => !taken.has(a + ',' + b) && !inside(a, b);
-            taken.add(a + ',' + b);
+        function walk({ inside }, taken, [a, b, dx, dy], length, rising) {
+            const path = [[a, b]], key = (a, b) => a + ',' + b;
+            const free = ([x, y]) => !taken.has(key(a + x, b + y)) && !taken.has(key(a + x / 2, b + y / 2)) && !inside(a + x, b + y) && !(rising && y > 0);
+            taken.add(key(a, b));
             for (let i = 0; i < length; i++) {
-                const s = side(), ways = [[dx, dy], [dy * s, dx * s], [-dy * s, -dx * s]];
-                if (i && Math.random() < .3) ways.push(ways.shift());
-                const way = ways.find(([x, y]) => free(a + x, b + y));
+                const e = bend(), ways = [0, e, -e, e > 0 ? 3 - e : -3 - e].map(v => turned(dx, dy, v));
+                if (i && Math.random() < (!rising ? .36 : dy ? .12 : .6)) ways.push(ways.shift());
+                const way = ways.find(free);
                 if (!way) break;
-                [dx, dy] = way; a += dx; b += dy;
-                path.push([a, b]); taken.add(a + ',' + b);
+                [dx, dy] = way;
+                taken.add(key(a + dx / 2, b + dy / 2));          // two diagonals can cross between the dots
+                a += dx; b += dy;
+                path.push([a, b]); taken.add(key(a, b));
             }
             return path;
         }
         function start(m) {
             const around = ring(m.at), taken = new Set(), end = now + FIRST;
-            for (const [, from] of around.out.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, 14)) {
-                const path = walk(around, taken, from, Math.floor(pick(5, 10))), wait = pick(.02, .1);
-                if (path.length > 1) runs.push({ m, path, end, from: now + wait, time: FIRST - wait - pick(.02, .1), seen: 0 });
-            }
+            const shoot = (ways, count, black, least, most) => ways.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, count).forEach(([, from]) => {
+                const path = walk(around, black || taken, from, Math.floor(pick(least, most)), !!black), wait = black ? 0 : pick(.02, .1);
+                if (path.length > 1) runs.push({ m, path, end, from: now + wait, time: FIRST - wait - pick(.02, .1), seen: 0, black: !!black });
+            });
+            const dark = 'black' in m.el.dataset;
+            shoot(around.out, dark ? 11 : 16, null, 5, 10);
+            if (dark) shoot(around.out.filter(v => v[3] < 0), 7, new Set(), 18, 27);         // upwards, far enough to reach the name
         }
         // The visitor has changed their mind: what is there fades at once, and nothing more comes.
         function stop(m) {
@@ -383,22 +398,28 @@
         }
         function step(dt) {
             now += dt;
-            const data = [], tint = [], put = (a, b, size, alpha, v) => {
-                const x = gx + a * gap, y = gy + b * gap;
-                if (hidden(x, y)) return;
-                data.push(x, y, size * unit, alpha * Math.min(1, (v.end - now) / .08), 0, 0, 0, 0); tint.push(...v.m.ink);
+            const data = [], tint = [], black = [], put = (a, b, size, alpha, v) => {
+                const x = gx + a * gap, y = gy + b * gap, seen = alpha * Math.min(1, (v.end - now) / .08);
+                if (v.black) black.push(x, y, (size * 1.3 + 1.6) * Math.sqrt(seen) * unit, 1, 0, 0, 0, 0);       // these shrink instead of fading, so they stay black
+                else if (!hidden(x, y)) { data.push(x, y, size * unit, seen, 0, 0, 0, 0); tint.push(...v.m.ink); }
             };
             runs = runs.filter(r => now < r.end && now < r.from + r.time);
             for (const r of runs) {
                 if (now < r.from) continue;
                 const last = r.path.length - 1, u = (1 - (1 - (now - r.from) / r.time) ** 1.5) * (last + TRAIL), head = Math.min(u, last);
                 const at = d => { const n = Math.min(last - 1, Math.floor(d)), [a, b] = r.path[n], [c, e] = r.path[n + 1]; return [a + (c - a) * (d - n), b + (e - b) * (d - n)]; };
-                for (; r.seen <= head; r.seen++) lit.push({ m: r.m, spot: r.path[r.seen], from: now, end: r.end });
-                for (let d = Math.max(0, u - TRAIL); d < head; d += .2) { const k = (d - u + TRAIL) / TRAIL; put(...at(d), 1.2 + 1.4 * k, k * k, r); }
+                for (; r.seen <= head; r.seen++) lit.push({ m: r.m, spot: r.path[r.seen], from: now, end: r.end, black: r.black });
+                for (let d = Math.max(0, u - TRAIL), fine; d < head; d += fine) {
+                    const k = (d - u + TRAIL) / TRAIL, n = Math.min(last - 1, Math.floor(d)), [a, b] = r.path[n], [c, e] = r.path[n + 1];
+                    fine = .2 / Math.hypot(c - a, e - b);
+                    put(...at(d), 1.2 + 1.4 * k, k * k, r);
+                }
                 if (u < last) put(...at(head), 4.4, 1, r);
             }
             lit = lit.filter(d => now < d.end && now < d.from + COOL);
             for (const d of lit) { const k = 1 - (now - d.from) / COOL; put(...d.spot, 1 + 2.2 * k, .9 * k, d); }
+            for (const v of black) data.push(v);                 // over all others
+            while (tint.length < data.length / 8 * 3) tint.push(0);
             l.count = data.length / 8;
             send(l.buf, new Float32Array(data), gl.DYNAMIC_DRAW); send(l.tint, new Float32Array(tint), gl.DYNAMIC_DRAW);
             return runs.length + lit.length > 0;
