@@ -4,7 +4,7 @@
 // Tilting or turning a phone stirs all of them at once, as a swipe does.
 // Behind the letters is a grid of dots. They glow around the pointer, and small signals
 // run along them, turning corners and passing behind the letters.
-// Pointing at a link at the bottom, or touching it, turns its word into its logo.
+// Pointing at a link at the bottom, or touching it, turns its word into its logo and sends currents out along the grid.
 // Nothing runs once everything is at rest.
 (async () => {
     const root = document.documentElement, canvas = document.querySelector('canvas'), h1 = document.querySelector('h1');
@@ -255,7 +255,8 @@
     function frame(now) {
         const dt = Math.min(.05, last ? (now - last) / 1000 : 0), n = Math.max(1, Math.round(dt / STEP));
         last = now; clock += dt;
-        let moving = logos.step(dt) || clock < INTRO, stirred = false;
+        const flowing = currents.step(dt);
+        let moving = logos.step(dt) || flowing || clock < INTRO, stirred = false;
         const tilt = lean.some(v => v) && lean.map(v => v / n);
         lean = [0, 0, 0]; drift += dt * .4;
 
@@ -328,7 +329,7 @@
         gl.uniform2f(uni.res, canvas.width, canvas.height);
         gl.uniform1f(uni.t, clock); gl.uniform1f(uni.unit, unit); gl.uniform1f(uni.whole, whole); gl.uniform3f(uni.glow, glow.x, glow.y, glow.s);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        for (const l of [field, lights, ...logos.layers]) { gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.count); }
+        for (const l of [field, lights, ...logos.layers, currents.layer]) { gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.count); }
     }
 
     function run() {
@@ -341,20 +342,86 @@
     }
     const settle = () => { clock = INTRO + 1; opening = 7; pulses = []; signals = []; glow.s = 0; draw(); };
 
+    // Currents: when a word breaks up, lines in the colour of its logo run out from it along the grid, turning corners. They are gone
+    // before the first piece of the logo lands, because the owners don't want anything added to their logos.
+    const currents = (() => {
+        const l = layer(false, true), FIRST = .475, TRAIL = 5, COOL = .2;      // seconds until all are gone, dots a tail is long, seconds a dot stays lit
+        let now = 0, runs = [], lit = [];
+
+        // The dots just outside a word, each with its way out.
+        function ring([l, t, r, b]) {
+            const a0 = Math.floor((l - gx) / gap), a1 = Math.ceil((r - gx) / gap), b0 = Math.floor((t - gy) / gap), b1 = Math.ceil((b - gy) / gap), out = [];
+            for (let a = a0 + 1; a < a1; a++) out.push([a, b0, 0, -1], [a, b1, 0, 1]);
+            for (let b = b0 + 1; b < b1; b++) out.push([a0, b, -1, 0], [a1, b, 1, 0]);
+            return { out, inside: (a, b) => a > a0 && a < a1 && b > b0 && b < b1 };
+        }
+        // From dot to dot, turning now and then, but never through the word or across another line.
+        function walk({ inside }, taken, [a, b, dx, dy], length) {
+            const path = [[a, b]], free = (a, b) => !taken.has(a + ',' + b) && !inside(a, b);
+            taken.add(a + ',' + b);
+            for (let i = 0; i < length; i++) {
+                const s = side(), ways = [[dx, dy], [dy * s, dx * s], [-dy * s, -dx * s]];
+                if (i && Math.random() < .3) ways.push(ways.shift());
+                const way = ways.find(([x, y]) => free(a + x, b + y));
+                if (!way) break;
+                [dx, dy] = way; a += dx; b += dy;
+                path.push([a, b]); taken.add(a + ',' + b);
+            }
+            return path;
+        }
+        function start(m) {
+            const around = ring(m.at), taken = new Set(), end = now + FIRST;
+            for (const [, from] of around.out.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, 14)) {
+                const path = walk(around, taken, from, Math.floor(pick(5, 10))), wait = pick(.02, .1);
+                if (path.length > 1) runs.push({ m, path, end, from: now + wait, time: FIRST - wait - pick(.02, .1), seen: 0 });
+            }
+        }
+        // The visitor has changed their mind: what is there fades at once, and nothing more comes.
+        function stop(m) {
+            runs = runs.filter(r => r.m !== m || r.from <= now);
+            for (const v of [...runs, ...lit]) if (v.m === m) v.end = Math.min(v.end, now + .14);
+        }
+        function step(dt) {
+            now += dt;
+            const data = [], tint = [], put = (a, b, size, alpha, v) => {
+                const x = gx + a * gap, y = gy + b * gap;
+                if (hidden(x, y)) return;
+                data.push(x, y, size * unit, alpha * Math.min(1, (v.end - now) / .08), 0, 0, 0, 0); tint.push(...v.m.ink);
+            };
+            runs = runs.filter(r => now < r.end && now < r.from + r.time);
+            for (const r of runs) {
+                if (now < r.from) continue;
+                const last = r.path.length - 1, u = (1 - (1 - (now - r.from) / r.time) ** 1.5) * (last + TRAIL), head = Math.min(u, last);
+                const at = d => { const n = Math.min(last - 1, Math.floor(d)), [a, b] = r.path[n], [c, e] = r.path[n + 1]; return [a + (c - a) * (d - n), b + (e - b) * (d - n)]; };
+                for (; r.seen <= head; r.seen++) lit.push({ m: r.m, spot: r.path[r.seen], from: now, end: r.end });
+                for (let d = Math.max(0, u - TRAIL); d < head; d += .2) { const k = (d - u + TRAIL) / TRAIL; put(...at(d), 1.2 + 1.4 * k, k * k, r); }
+                if (u < last) put(...at(head), 4.4, 1, r);
+            }
+            lit = lit.filter(d => now < d.end && now < d.from + COOL);
+            for (const d of lit) { const k = 1 - (now - d.from) / COOL; put(...d.spot, 1 + 2.2 * k, .9 * k, d); }
+            l.count = data.length / 8;
+            send(l.buf, new Float32Array(data), gl.DYNAMIC_DRAW); send(l.tint, new Float32Array(tint), gl.DYNAMIC_DRAW);
+            return runs.length + lit.length > 0;
+        }
+        return { start, stop, step, clear: () => { runs = []; lit = []; l.count = 0; }, layer: l };
+    })();
+
     // The logos of the links. A word breaks up into squares, which take the logo's colours and fly to where it belongs. Where one
     // lands, that piece of the owner's own picture appears, so the real logo is put together square by square. It is never drawn in
     // squares, because the owners don't allow it to be altered. Dark squares fly ahead and cover the dots of the page where the logo
-    // will be. Afterwards it all comes apart again, and the real letters are put together in the same way.
+    // will be. Afterwards it all comes apart again, and the real letters are put together in the same way. They keep the logo's colour
+    // until the word is whole, and only then turn white.
     // With a mouse the logo takes the place of the word. A finger would cover it there, so for a finger it is just above.
     const logos = (() => {
-        const TRAVEL = .6, LATE = .28;   // seconds: a square's way, and how much later the last one leaves
+        const TRAVEL = .6, LATE = .28, FADE = .4;   // seconds: a square's way, how much later the last one leaves, and how long the word takes to turn white
+        const WHITE = [.949, .961, .969];
         const finger = matchMedia('(pointer: coarse)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
         const list = document.querySelector('.links'), loading = [document.fonts.load(`500 17px 'Geist'`).catch(() => {}), document.fonts.ready];
         // Something that is put together from pieces: what it looks like whole, what of it is there, and its cells,
         // each with x, y, size, alpha, red, green, blue of the square that belongs there.
         const sheet = () => { const s = { whole: document.createElement('canvas'), part: document.createElement('canvas'), x: 0, y: 0, cells: [] }; s.part.className = 'mark'; canvas.after(s.part); return s; };
         const marks = [...list.querySelectorAll('li:not([hidden]) [data-logo]')].map(el => {
-            const img = new Image(), m = { el, img, ok: false, word: sheet(), logo: sheet(), ground: [] };
+            const img = new Image(), m = { el, img, ok: false, word: sheet(), logo: sheet(), ground: [], ink: WHITE };
             loading.push(new Promise(done => { img.onload = () => { m.ok = true; done(); }; img.onerror = done; }));
             img.src = el.dataset.logo;
             return m;
@@ -412,6 +479,10 @@
                 m.logo.x = x;
                 for (const q of m.logo.cells) q[0] += x;
                 put(m.logo.part, x, y, wide, size);
+                // Its colour, from the squares that it fills.
+                const full = m.logo.cells.filter(q => q[3] > .95);
+                m.ink = full.length ? [4, 5, 6].map(v => full.reduce((sum, q) => sum + q[v], 0) / full.length) : WHITE;
+                for (const q of m.logo.cells) if (q[3] < .6) q.splice(4, 3, ...m.ink);       // the edge has hardly any colour to go by
                 // The ground that is cleared for it: what its body encloses. The dots around it stay, except those that touch it and would
                 // stick out from behind its edge. A dot stays whole or goes whole.
                 const inked = (i, j) => ink(i, j) > .1, solid = i => i >= body[0] && i <= body[body.length - 1];
@@ -432,6 +503,7 @@
                     c.fillText(m.el.textContent, l - wx, Math.round(t + Math.round(c.measureText('H').fontBoundingBoxAscent / unit) * unit) - wy);
                 });
             }
+            currents.clear();
             for (const f of flocks) f.settle(size);
         }
 
@@ -444,13 +516,14 @@
         // The squares of one link: first the dark ones, then those of the word and the logo.
         function flock(m) {
             const swarm = layer(false, true), WORD = 1, LOGO = 2;
-            let D = 0, P = 0, wild = 0, now, from, to, chance, late, at, shown = false, busy = false, t = 0;   // at: the word or the logo a square has landed in, or 0
+            let D = 0, P = 0, wild = 0, now, from, to, chance, late, at, shown = false, busy = false, t = 0, warm = 0;   // warm: how much the word has of the logo's colour. at: the word or the logo a square has landed in, or 0
 
             // Which cell of a sheet square i belongs to. Where there are more squares than cells, only the first one counts.
             const cell = (s, i) => Math.floor((i - D) * s.cells.length / (P - D)), leads = (s, i) => i === D || cell(s, i) !== cell(s, i - 1);
             function deal(into, s) {
                 for (let i = D; i < P; i++) {
                     into.set(s.cells[cell(s, i)], i * 7);
+                    if (s === m.word) into.set(into === to ? m.ink : colour(), i * 7 + 4);
                     if (!leads(s, i)) into[i * 7 + 3] = 0;
                 }
                 // The dark ones come out of the word and go out there again.
@@ -458,6 +531,14 @@
                     into.set(m.ground[i], i * 7);
                     if (s === m.word) { const q = s.cells[Math.floor(chance[i * 3] * s.cells.length)]; into[i * 7] = q[0]; into[i * 7 + 1] = q[1]; into[i * 7 + 3] = 0; }
                 }
+            }
+            const colour = () => WHITE.map((v, i) => v + (m.ink[i] - v) * warm);
+            // Gives what there is of the word its colour. The shapes stay just as they are.
+            function dye() {
+                const c = m.word.part.getContext('2d');
+                c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgb(${colour().map(v => Math.round(v * 255))})`;
+                c.fillRect(0, 0, m.word.part.width, m.word.part.height);
+                c.globalCompositeOperation = 'source-over';
             }
             // The piece of a sheet where square i belongs, there or gone.
             function piece(s, i, there) {
@@ -486,11 +567,12 @@
                     if (on) c.drawImage(s.whole, 0, 0);
                     s.part.classList.toggle('on', on);
                 }
+                if (warm && !shown) dye();
                 m.el.classList.toggle('gone', !plain);
             }
             function settle(size = wild) {
                 const plain = !m.word.cells.length || !m.logo.cells.length;
-                wild = size;                                 // larger logos have wider currents
+                wild = size; warm = 0;                       // larger logos have wider currents
                 D = plain ? 0 : m.ground.length; P = plain ? 0 : D + Math.max(m.word.cells.length, m.logo.cells.length);
                 now = new Float32Array(P * 7); from = new Float32Array(P * 7); to = new Float32Array(P * 7);
                 chance = Float32Array.from({ length: P * 3 }, Math.random); late = new Float32Array(P); at = new Uint8Array(P);
@@ -509,13 +591,19 @@
                 if (!busy) {
                     at.fill(yes ? WORD : LOGO, D); deal(now, yes ? m.word : m.logo);
                     for (const s of [m.word, m.logo]) s.part.classList.add('on');
+                    if (!yes) warm = 1;
                 }
                 from.set(now); deal(to, yes ? m.logo : m.word);
-                busy = true; t = 0; run();
+                busy = true; t = 0; currents[yes ? 'start' : 'stop'](m); run();
             }
             function step(dt) {
-                if (!busy) return false;
+                if (!busy) {
+                    if (!warm || shown) return false;
+                    warm = Math.max(0, warm - dt / FADE); rest();             // the word is whole: now it turns white
+                    return true;
+                }
                 t += dt;
+                if (!shown) warm = Math.min(1, warm + dt / .15);              // letters that hadn't left yet take the colour too
                 const done = t >= TRAVEL + LATE, [here, there, HERE, THERE] = shown ? [m.word, m.logo, WORD, LOGO] : [m.logo, m.word, LOGO, WORD];
                 for (let i = 0; i < P; i++) {
                     // The dark ones are ahead when the logo comes, and the last to leave when it goes.
@@ -529,6 +617,7 @@
                     if (at[i] === HERE && k > 0) { piece(here, i, false); at[i] = 0; }
                     if (!at[i] && k > .82) { piece(there, i, true); at[i] = THERE; }
                 }
+                if (!shown) dye();
                 upload(P);
                 if (done) rest();
                 return true;
