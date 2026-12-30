@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>Tremor · Aria Ushani</title>
+    <meta name="description" content="A war of waves: let hammers fall, shake whole worlds, and win the land where your waves meet.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#07090C">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/site.css">
+    <link rel="stylesheet" href="/play/tremor/tremor.css">
+</head>
+<body>
+    <header>
+        <nav class="nav" aria-label="Main">
+            <a class="logo" href="/" aria-label="Aria Ushani, home" aria-current="page"><svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M0 0H31L55 96H38L27.0 52L16 96H0ZM36 0H66L72 6V79H77V11L96 30V96H60Z"/><path fill="var(--signal)" d="M73.1 0H96V22.9Z"/></svg></a>
+            <ul>
+                <li><a href="/work/">Work</a></li>
+                <li><a href="/play/" aria-current="page">Play</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="stage">
+        <h1 class="vh">Tremor</h1>
+        <canvas id="space" role="img" aria-label="A round world, the waves in its ground, and whose land is whose"></canvas>
+        <div id="names" aria-hidden="true"></div>
+        <div id="top">
+            <div id="bar" aria-hidden="true"><i></i><i></i></div>
+            <p><b id="where"></b> <span id="count"></span></p>
+            <div id="set"><button type="button" id="map">All worlds</button><button type="button" id="help" aria-label="How to play">?</button></div>
+        </div>
+        <div id="title" aria-live="assertive"><b></b><span></span></div>
+        <div id="foot">
+            <p id="hint" aria-live="polite"></p>
+            <section id="panel" aria-label="What to do"></section>
+            <nav id="strip" aria-label="Worlds" hidden></nav>
+        </div>
+        <section id="rules" hidden aria-label="How to play">
+            <ol>
+                <li>Tap where your waves shall meet.</li>
+                <li>Tap your own land: a hammer falls there, and a wave runs round the whole world. All your waves reach the mark at the same moment. The brighter the land, the stronger the wave arrives. Hammers need room between them.</li>
+                <li>Where the ground heaves high enough, the land is yours. One wave is mostly too low. Several add up.</li>
+                <li>Their waves push the other way. Where both meet, they cancel. Tap one of their marks to meet them there.</li>
+                <li>More cities give you more hammers. At 100 % under a capital one of its walls ▮ breaks. Break the last one of theirs, and the world is yours.</li>
+            </ol>
+            <p class="small">Waves run faster in low ground and slower in high ground, so mountains bend and gather them. Every world is different.</p>
+            <p class="small">Maps: NASA, USGS, Solar System Scope (CC BY 4.0). Names: IAU.</p>
+            <div><button type="button" id="sound">Sound on</button><button type="button" id="motion">Effects: medium</button><button type="button" id="close">Close</button></div>
+        </section>
+        <noscript><p>The game needs JavaScript to run.</p></noscript>
+    </main>
+
+    <script type="module" src="/play/tremor/tremor.js"></script>
+</body>
+</html>
