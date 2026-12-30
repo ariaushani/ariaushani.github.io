@@ -19,7 +19,7 @@ export function createGame({ seed = 1, rule = {} } = {}) {
     for (const w of LAND) g.worlds[w.id] = { id: w.id, own: w.own || 0, b: w.sites.map(() => null), n: [0, 0, 0, 0, 0, 0], hurt: [0, 0, 0, 0, 0, 0], take: 0, war: -99, life: 0, since: 0 };
     const put = (w, i, k, l = 1, born = 0) => { w.b[i] = { k, l, born, hp: 1 }; return w.b[i]; }, e = W('earth'); put(e, 0, 'city'); put(e, 1, 'power'); put(e, 3, 'guns', 2);
     // what lives elsewhere at the beginning of an age
-    const people = age => { for (const w of LAND) if (w.age === age && w.own > 1) { const q = W(w.id); q.own = w.own; const l = age - 1, plan = ['yard', 'guns', 'city', 'guns', 'power', 'yard', 'guns', 'power']; w.sites.forEach((_, i) => { if (i < 2 + age || w.id === 'throne') put(q, i, plan[i], w.id === 'throne' ? 3 : Math.max(1, Math.min(3, l - (i % 2)))); }); q.n[w.own] = Math.round(HOLD[age] * w.hold * SIDES[w.own].num); } }; for (const w of LAND) if (w.own > 1) W(w.id).own = 0;
+    const people = age => { for (const w of LAND) if (w.age === age && w.own > 1) { const q = W(w.id); q.own = w.own; const l = age - 1, plan = ['yard', 'guns', 'city', 'guns', 'power', 'yard', 'guns', 'power']; w.sites.forEach((_, i) => { if (i < 2 + age || w.id === 'throne') put(q, i, plan[i % plan.length], w.id === 'throne' ? 3 : Math.max(1, Math.min(3, l - (i % 2)))); }); q.n[w.own] = Math.round(HOLD[age] * w.hold * SIDES[w.own].num); } }; for (const w of LAND) if (w.own > 1) W(w.id).own = 0;
 
     /* ---------- what things make and cost ---------- */
 
