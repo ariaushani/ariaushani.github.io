@@ -52,7 +52,7 @@ header a { pointer-events: auto; }
 #stage #strip .open { color: var(--ink); }
 #stage #strip .here { background: rgba(255, 255, 255, .10); }
 #stage #strip :disabled { opacity: .45; }
-#rules { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100% - 24px, 440px); max-height: calc(100% - 24px); overflow: auto; background: rgba(7, 9, 12, .95); border: 1px solid var(--line); padding: 18px 18px 12px; z-index: 2; touch-action: pan-y; }
+#rules { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100% - 24px, 440px); max-height: calc(100% - 24px); overflow: auto; background: #0A0D11; border: 1px solid var(--line); padding: 18px 18px 6px; z-index: 2; touch-action: pan-y; }
 #rules[hidden] { display: none; }
 #rules ol { margin: 0; padding-left: 22px; display: grid; gap: 9px; font-size: 16px; line-height: 1.4; }
 #rules li::marker { color: var(--signal); font-weight: 600; }
