@@ -29,7 +29,7 @@ body { touch-action: none; }
 #top { position: absolute; inset: 80px var(--r, 20px) auto var(--l, 20px); display: flex; justify-content: space-between; align-items: baseline; pointer-events: none; font-variant-numeric: tabular-nums; } #level { font: 800 22px/1.1 var(--display); letter-spacing: -.01em; } #quick { font: 600 15px/1.1 'Geist', system-ui, sans-serif; color: var(--signal); transition: opacity .5s; } #quick.gone { opacity: 0; }
 #tip { bottom: 76px; font: 700 20px/1.2 var(--display); text-shadow: 0 0 8px #07090C, 0 0 3px #07090C; }
 #title { justify-content: center; } #title h1 { margin: 0; width: 100%; } #word { display: block; width: 100%; max-width: 900px; aspect-ratio: 5.6; }
-#reset { padding: 0; min-height: 44px; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .25em; pointer-events: auto; }
+#kept { pointer-events: auto; color: var(--muted); font-size: 16px; } #reset { padding: 0; min-height: 44px; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .25em; pointer-events: auto; }
 #final { font-size: clamp(48px, min(14.2vw, 26svh), 170px); }
 #over { gap: 14px; } #redo { position: absolute; left: var(--gutter); bottom: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); } #redo:hover { color: var(--ink); } #sound { bottom: 12px; }
 /* The power fills up from the left; full, it is a button. */
@@ -46,11 +46,11 @@ body { touch-action: none; }
 @media (max-height: 560px) { #won { flex-direction: row; gap: 28px; } #map { width: 150px; height: 150px; } #pickone { display: none; } #cards button { min-height: 130px; } #top { inset-block-start: 58px; } }
 @media (prefers-reduced-motion: reduce) { #cards button, #rush.ready { animation: none; } }
 
-/* ---------- its place on the page: on top, with the other game below it; while one plays, the field fills the screen ---------- */
-html, body { height: auto; } body { overflow: auto; touch-action: auto; } body:not([data-at='title']) { overflow: hidden; }
-#stage { position: relative; height: min(calc(100svh - 72px), 860px); inset: auto; border-bottom: 1px solid var(--line); touch-action: pan-y; } #stage[data-mode='title'] #field { touch-action: pan-y; }
-#stage:not([data-mode='title']) { position: fixed; inset: 0; height: auto; z-index: 1; border: 0; } header { z-index: 2; } body:not([data-at='title'], [data-at='alone'], [data-at='match']) #field { opacity: .5 !important; }
-body:not([data-at='title']) :is(#records, footer) { display: none; } #records h2 { margin-left: -.05em; font-weight: 600; letter-spacing: -.02em; text-transform: none; } footer { position: relative; }
+/* ---------- its place on the page: all of it, down to the links at the bottom; while one plays, the field fills the screen ---------- */
+html, body { height: auto; } body { display: grid; grid-template-rows: 1fr auto; min-height: 100svh; overflow: auto; touch-action: auto; } main { display: grid; } body:not([data-at='title']) { overflow: hidden; }
+#stage { position: relative; min-height: 460px; inset: auto; touch-action: pan-y; } #stage[data-mode='title'] #field { touch-action: pan-y; }
+#stage:not([data-mode='title']) { position: fixed; inset: 0; min-height: 0; z-index: 1; } header { z-index: 2; } body:not([data-at='title'], [data-at='alone'], [data-at='match']) #field { opacity: .5 !important; }
+body:not([data-at='title']) footer { display: none; } footer { position: relative; }
 #title { justify-content: center; } .two { display: flex; width: 100%; gap: 12px; margin-top: 12px; pointer-events: auto; } .two .btn { margin: 0; min-width: 148px; }
 .btn.line { background: #07090CB0; color: var(--ink); box-shadow: inset 0 0 0 1px #56616D; } .btn.line:hover { box-shadow: inset 0 0 0 1px var(--signal); color: var(--signal); background: #07090CB0; }
 #invite h2, #asked h2, #result h2 { font-size: clamp(36px, 6.4vw, 84px); line-height: .98; max-width: 14ch; } .plain { min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .25em; pointer-events: auto; }
