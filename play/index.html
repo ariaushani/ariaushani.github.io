@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Play · Aria Ushani</title>
-    <meta name="description" content="A small game: six tables, one bad record in each. Can you find it?">
+    <meta name="description" content="Overrun: drag your squares into theirs and take it all. Play alone or against a friend.">
     <link rel="canonical" href="https://ariaushani.me/play/">
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="Play · Aria Ushani">
-    <meta property="og:description" content="A small game: six tables, one bad record in each. Can you find it?">
+    <meta property="og:description" content="Overrun: drag your squares into theirs and take it all. Play alone or against a friend.">
     <meta property="og:url" content="https://ariaushani.me/play/">
     <meta property="og:image" content="https://ariaushani.me/image/og-image.png">
     <meta property="og:image:width" content="1200">
@@ -27,10 +27,10 @@
     <link rel="preload" href="/font/geist.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/site.css">
 
+    <link rel="stylesheet" href="/play/overrun/overrun.css">
     <style>
-    body { display: grid; grid-template-rows: auto 1fr auto; min-height: 100svh; }
-    main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 7vw; align-content: center; align-items: start; padding: 40px var(--gutter) 64px; }
-    h1 { font-size: clamp(34px, 3.8vw, 56px); line-height: 1.05; }
+    #records { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 7vw; align-content: center; align-items: start; padding: 40px var(--gutter) 64px; }
+    #records h2 { text-transform: none; margin-left: -.05em; font-weight: 600; letter-spacing: -.02em; font-size: clamp(34px, 3.8vw, 56px); line-height: 1.05; }
     .intro { margin-top: 24px; max-width: 38ch; color: var(--muted); }
     .bar { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 14px; }
     .bar span:last-child { color: var(--muted); }
@@ -44,11 +44,11 @@
     .rec.found { background: var(--signal); color: var(--bg); font-weight: 600; }
     .say { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; min-height: 104px; padding-top: 20px; border-top: 1px solid var(--line); }
     .say p { flex: 1 1 260px; max-width: 46ch; }
-    @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); align-content: start; } }
+    @media (max-width: 900px) { #records { grid-template-columns: minmax(0, 1fr); align-content: start; } }
     @media (max-width: 480px) { .cols, .rec { gap: 8px; padding-inline: 8px; font-size: 16px; } }
     </style>
 </head>
-<body>
+<body data-at="title">
 
     <header>
         <nav class="nav" aria-label="Main">
@@ -61,16 +61,72 @@
     </header>
 
     <main>
-        <div>
-            <h1>One of these records is wrong</h1>
-            <p class="intro">Pick the row you wouldn’t trust. There are six rounds, and they get sneakier.</p>
-            <noscript><p class="intro">The game needs JavaScript to run.</p></noscript>
-        </div>
-        <div id="game" hidden>
-            <div class="bar"><span id="name"></span><span id="count"></span></div>
-            <div id="table"></div>
-            <div class="say"><p id="msg" aria-live="polite"></p><button class="btn" type="button" id="next" hidden>Next</button></div>
-        </div>
+        <section id="stage" tabindex="-1" data-mode="title" aria-label="Overrun">
+            <canvas id="field" role="img" aria-label="The field"></canvas>
+            <div id="top" hidden><p id="level"></p><p id="quick"></p></div>
+            <p id="score" hidden></p>
+            <p id="three" hidden></p>
+            <p id="tip" aria-live="polite"></p>
+            <p class="vh" id="say" aria-live="polite"></p>
+
+            <div class="card" id="title">
+                <h1><span class="vh">Overrun</span><span id="word" aria-hidden="true"></span></h1>
+                <p class="lead">Drag your squares into theirs. Take it all.</p>
+                <noscript><p>The game needs JavaScript to run.</p></noscript>
+                <div class="two"><button class="btn" type="button" id="play" hidden>Play</button><button class="btn line" type="button" id="friend" hidden>Play a friend</button></div>
+                <button type="button" id="reset" hidden>Start over</button>
+            </div>
+            <div class="card" id="invite" hidden>
+                <h2>Play a friend</h2>
+                <p class="lead">Send this link. The match starts when your friend opens it.</p>
+                <div class="link"><code id="link" class="soon">ariaushani.me/play/</code><button class="btn" type="button" id="copy">Copy link</button></div>
+                <p class="wait" id="state" aria-live="polite"><i></i><i></i><i></i><span> Getting your link</span></p>
+                <button type="button" class="home plain">Cancel</button>
+            </div>
+            <div class="card" id="asked" hidden>
+                <h2>A friend wants to play Overrun</h2>
+                <p class="lead">Drag your squares into theirs. Take it all. Best of three.</p>
+                <button class="btn" type="button" id="accept">Accept</button>
+                <p class="wait" id="call" aria-live="polite" hidden><i></i><i></i><i></i><span></span></p>
+            </div>
+            <div class="card" id="result" hidden>
+                <h2 id="verdict">You won</h2>
+                <p id="tally">2 – 1</p>
+                <div class="two"><button class="btn" type="button" id="rematch">Rematch</button><button class="btn line home" type="button">Back to Play</button></div>
+                <p class="wait" id="re" aria-live="polite" hidden><i></i><i></i><i></i><span></span></p>
+            </div>
+            <div class="card" id="gone" hidden>
+                <h2 id="why">Your friend left</h2>
+                <p class="lead" id="because" hidden></p>
+                <div class="two"><button class="btn" type="button" id="anew">New link</button><button class="btn line home" type="button">Back to Play</button></div>
+            </div>
+            <div id="won" hidden>
+                <canvas id="map" width="1" height="1" aria-hidden="true"></canvas>
+                <p id="pickone">Pick one</p>
+                <div id="cards"></div>
+            </div>
+            <div class="card" id="over" hidden>
+                <h2 id="final">Overrun</h2>
+                <p class="lead" id="close"></p>
+                <button class="btn" type="button" id="again">Again</button>
+            </div>
+            <button type="button" id="redo" hidden>Restart</button>
+            <button type="button" id="rush" hidden><span>Overrun</span></button>
+            <button type="button" id="sound">Sound on</button>
+        </section>
+
+        <section id="records" aria-label="One of these records is wrong">
+            <div>
+                <h2>One of these records is wrong</h2>
+                <p class="intro">Pick the row you wouldn’t trust. There are six rounds, and they get sneakier.</p>
+                <noscript><p class="intro">The game needs JavaScript to run.</p></noscript>
+            </div>
+            <div id="game" hidden>
+                <div class="bar"><span id="name"></span><span id="count"></span></div>
+                <div id="table"></div>
+                <div class="say"><p id="msg" aria-live="polite"></p><button class="btn" type="button" id="next" hidden>Next</button></div>
+            </div>
+        </section>
     </main>
 
     <footer>
@@ -83,6 +139,7 @@
     </footer>
 
     <script src="/site.js"></script>
+    <script type="module" src="/play/overrun/overrun.js"></script>
     <script>
     {
         const $ = id => document.getElementById(id);
