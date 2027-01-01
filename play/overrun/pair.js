@@ -1,7 +1,7 @@
 // The line between two browsers. They meet over a few public relays (relay.js); then they try to talk directly, which is quicker. Where a network does not allow that, or it breaks off, everything goes over the relays. Nothing is loaded before somebody wants to play a friend.
 //   const p = createPair({ code, host, on })     on.ready()  the link works now     on.open({ ms, direct })  the other one is there; ms: there and back     on.hear(message)     on.lost()  nothing has come for a long time
 //   on.away()  nobody at the other end yet, it goes on trying     on.full()  two are already playing     on.trouble()  no relay answers, it goes on trying
-//   p.say(message)  arrives once, and in order, whichever way it goes     p.close()     p.ms, p.direct  as it is now
+//   p.say(message, hot)  arrives once, and in order, whichever way it goes; hot: at once, without waiting for more to go with it     p.close()     p.ms, p.direct  as it is now
 const HEAVY = ['wss://relay.primal.net', 'wss://relay.snort.social'], LIGHT = ['wss://nos.lol', 'wss://nostr.mom'], ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], SIGNS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', GAP = 150, GONE = 45000;
 export const newCode = (n = 10) => [...crypto.getRandomValues(new Uint32Array(n))].map(v => SIGNS[v % SIGNS.length]).join(''), isCode = s => /^[2-9A-HJ-KM-NP-Z]{10}$/.test(s);
 export function createPair({ code, host, on }) {
@@ -10,7 +10,7 @@ export function createPair({ code, host, on }) {
     const tick = (f, t) => clocks.push(setInterval(() => { if (!done) f(); }, t));
     // A parcel: everything that the other one has not yet said he has, and how far I have his.
     function flush(now = false) { if (!other || done) return; const t = T(), d = direct(); if (!d && !now && t - sent < GAP) return; sent = t; owed = false; const m = { a: got, q: out.length ? out[0][0] : 0, l: out.slice(0, 60).map(o => o[1]) }; if (ch?.readyState === 'open') try { ch.send(JSON.stringify(m)); } catch { /* it has just closed */ } if (!d) cast({ to: other, ...m }, out.length && t - out[0][2] > 900 ? 'heavy' : 'one'); }
-    const say = m => { if (done) return; out.push([++last, m, T()]); if (out.length > 4000) out.shift(); if (direct()) flush(true); };
+    const say = (m, hot = false) => { if (done) return; out.push([++last, m, T()]); if (out.length > 4000) out.shift(); if (direct() || hot && T() - sent > 60) flush(true); };
     function parcel(m) { heard = T(); if (Number.isInteger(m.a)) while (out.length && out[0][0] <= m.a) out.shift(); if (Array.isArray(m.l)) m.l.forEach((v, i) => { if (m.q + i !== got + 1 || done) return; got++; owed = true; if (v && typeof v === 'object') v.$ ? inner(v) : on.hear(v); }); }
     // How long a message takes, on either way
     const ping = way => { const m = { p: Math.round(T()) }; way === 'd' ? ch?.readyState === 'open' && ch.send(JSON.stringify(m)) : cast({ to: other, ...m }); }, pong = (m, way) => { if ('p' in m) { const o = { o: m.p }; way === 'd' ? ch?.readyState === 'open' && ch.send(JSON.stringify(o)) : cast({ to: other, ...o }); return true; } if ('o' in m) { const v = T() - m.o; if (v >= 0 && v < 9000) { ms[way].push(v); if (ms[way].length > 7) ms[way].shift(); } return true; } return false; };
