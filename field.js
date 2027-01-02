@@ -11,8 +11,10 @@
     const gl = canvas.getContext('webgl2', { antialias: false });
     const giveUp = () => { root.classList.remove('js'); canvas.hidden = true; };   // shows the plain heading
     // A high-contrast theme brings its own colours, which a canvas doesn't follow: the name would be white on white.
-    if (!gl || matchMedia('(forced-colors: active)').matches) return giveUp();
+    const contrast = matchMedia('(forced-colors: active)');
+    if (!gl || contrast.matches) return giveUp();
     canvas.addEventListener('webglcontextlost', giveUp);
+    contrast.addEventListener('change', giveUp);          // switched on while the page is open
 
     const INTRO = 2.7, TAIL = 11, STEP = 1 / 60;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -110,16 +112,19 @@
         return [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top].map(v => v * unit);
     };
 
-    // The heading as it is broken into lines on the page.
+    // The heading as it is broken into lines on the page. It goes letter by letter, because a line can also end inside a word:
+    // after a hyphen, or anywhere in a language without spaces.
     function lined(el) {
         const out = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), part = document.createRange(), upper = getComputedStyle(el).textTransform === 'uppercase';
-        let was = -1e9;
-        for (let node; node = walk.nextNode();) for (const word of node.data.matchAll(/\S+/g)) {
-            part.setStart(node, word.index); part.setEnd(node, word.index + word[0].length);
-            const { top, height } = part.getBoundingClientRect(), text = upper ? word[0].toUpperCase() : word[0];
-            if (top > was + height / 2) { out.push(text); was = top; } else out[out.length - 1] += ' ' + text;
+        let was = -1e9, space = '';
+        for (let node; node = walk.nextNode();) for (const { 0: letter, index } of node.data.matchAll(/\S|\s+/gu)) {
+            if (!letter.trim()) { space = ' '; continue; }
+            part.setStart(node, index); part.setEnd(node, index + letter.length);
+            const { top, height } = part.getBoundingClientRect();
+            if (!out.length || height && top > was + height / 2) { out.push(letter); was = top; } else out[out.length - 1] += space + letter;
+            space = '';
         }
-        return out;
+        return upper ? out.map(line => line.toUpperCase()) : out;
     }
 
     function build() {
@@ -745,9 +750,12 @@
     // Both fonts first: the text around the heading decides how tall the field is.
     await Promise.all([`800 100px 'Saira Expanded'`, `500 17px 'Geist'`].map(f => document.fonts.load(f).catch(() => {})));
     // The canvas can have no size for a moment, for example in a tab that opens in the background.
-    while (!canvas.clientWidth || !canvas.clientHeight) await new Promise(r => setTimeout(r, 100));
+    while (!canvas.hidden && (!canvas.clientWidth || !canvas.clientHeight)) await new Promise(r => setTimeout(r, 100));
     await new Promise(r => setTimeout(r));   // let the page breathe between setup steps
+    if (canvas.hidden) return;               // given up in the meantime
+    const late = !root.classList.contains('js');       // the Work page doesn't wait for long and shows its plain heading by now
     build();
+    root.classList.add('js', 'drawn');
     // When the page fits the screen there is nothing to scroll, so a finger can stir in any direction.
     const touch = () => { canvas.style.touchAction = root.scrollHeight > innerHeight + 1 ? '' : 'pinch-zoom'; };
     touch();
@@ -761,9 +769,12 @@
         touch();
     };
     new ResizeObserver(refit).observe(canvas);
+    // A browser that translates the page changes the words of the heading, often without changing any size.
+    new MutationObserver(() => { W = 0; refit(); }).observe(h1, { childList: true, characterData: true, subtree: true });
     // Moving the window to a sharper screen changes the pixels but not the size.
     (function watch() { matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { refit(); watch(); }, { once: true }); })();
-    if (still) return settle();
+    if (still || late) settle();             // a heading that is there already doesn't come in once more
+    if (still) return;
     run();
 
     // Further down a longer page the pointer leaves the squares alone.
