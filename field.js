@@ -9,10 +9,12 @@
 (async () => {
     const root = document.documentElement, canvas = document.querySelector('canvas'), h1 = document.querySelector('h1');
     const gl = canvas.getContext('webgl2', { antialias: false });
-    const giveUp = () => { root.classList.remove('js'); canvas.hidden = true; };   // shows the plain heading
+    const giveUp = () => { root.classList.remove('js'); canvas.hidden = true; };   // shows the plain heading and links
     // A high-contrast theme brings its own colours, which a canvas doesn't follow: the name would be white on white.
-    if (!gl || matchMedia('(forced-colors: active)').matches) return giveUp();
+    const contrast = matchMedia('(forced-colors: active)');
+    if (!gl || contrast.matches) return giveUp();
     canvas.addEventListener('webglcontextlost', giveUp);
+    contrast.addEventListener('change', giveUp);          // switched on while the page is open
 
     const INTRO = 2.7, TAIL = 11, STEP = 1 / 60;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,14 +22,14 @@
     const VERT = `#version 300 es
     precision highp float;
     layout(location=0) in vec2 home;   // resting centre, device pixels
-    layout(location=1) in vec3 look;   // size, alpha, how much it glows near the pointer (-1: it carries a piece of the heading)
+    layout(location=1) in vec3 look;   // size, alpha, how much it glows near the pointer (-1: it carries a piece of the lettering)
     layout(location=2) in vec3 seed;   // all zero for squares that skip the intro
     layout(location=3) in vec2 off;    // how far it is from home right now
     layout(location=4) in vec3 tint;   // its colour
     uniform vec2 res;
     uniform float t, unit;             // seconds, device pixels per CSS pixel
     uniform vec3 glow;                 // pointer x, y, strength
-    uniform float whole;               // how much larger a piece of the heading is at rest, so that they close up
+    uniform float whole;               // how much larger a piece of the lettering is at rest, so that they close up
     out vec2 from; out float piece;
     out vec2 centre; out vec2 turn; out float half_; out float alpha; out vec3 ink;
 
@@ -83,14 +85,14 @@
     const uni = {};
     for (const n of ['res', 't', 'unit', 'glow', 'whole']) uni[n] = gl.getUniformLocation(prog, n);
 
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());        // the heading, as sharp as the screen can show it
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());        // the lettering: the heading and the words of the links, as sharp as the screen can show them
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    let whole = 1, lettering;
 
     // Eight floats per square (home, look, seed), plus an offset for the ones that move and a colour for the ones that make a logo.
     const attrs = list => list.forEach(([i, n, stride, at]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, at); });
+    const WHITE = [.949, .961, .969];         // the colour of a layer without one of its own
     const layer = (moves, tinted) => {
-        const l = { vao: gl.createVertexArray(), buf: gl.createBuffer(), off: moves && gl.createBuffer(), tint: tinted && gl.createBuffer(), count: 0 };
+        const l = { vao: gl.createVertexArray(), buf: gl.createBuffer(), off: moves && gl.createBuffer(), tint: tinted && gl.createBuffer(), count: 0, ink: WHITE, whole: 1 };
         gl.bindVertexArray(l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, l.buf);
         attrs([[0, 2, 32, 0], [1, 3, 32, 8], [2, 3, 32, 20]]);
         if (moves) { gl.bindBuffer(gl.ARRAY_BUFFER, l.off); attrs([[3, 2, 8, 0]]); }
@@ -98,10 +100,16 @@
         return l;
     };
     const field = layer(true), lights = layer(false);
-    const WHITE = [.949, .961, .969];         // everything without a colour of its own
     const send = (buf, data, use) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, use); };
+    // What moves of the squares in a list: where each belongs, how far it is from there, how fast it goes and how stiff its spring is.
+    // The springs are uneven, so a disturbed edge frays instead of moving as a sheet.
+    const loosen = data => {
+        const n = data.length / 8, home = new Float32Array(n * 2);
+        for (let i = 0; i < n; i++) { home[i * 2] = data[i * 8]; home[i * 2 + 1] = data[i * 8 + 1]; }
+        return { home, off: new Float32Array(n * 2), vel: new Float32Array(n * 2), spring: Float32Array.from({ length: n }, () => 34 + 44 * Math.random()) };
+    };
 
-    let W, H, unit, reach, speck, N = 0, home, off, vel, spring, base;   // base: the line the name stands on
+    let W, H, unit, words, reach, speck, squares, base;   // words: the lines of the heading. squares: the field's. base: the line the name stands on
     // The dots as a grid of their own: how many across and down, where the first is, how far apart,
     // which square each one is, how brightly it is lit, and what the letters cover.
     let across, down, gx, gy, gap, dotAt, heat, hidden = () => false;
@@ -110,30 +118,33 @@
         return [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top].map(v => v * unit);
     };
 
-    // The heading as it is broken into lines on the page.
+    // The heading as it is broken into lines on the page. It goes letter by letter, because a line can also end inside a word:
+    // after a hyphen, or anywhere in a language without spaces.
     function lined(el) {
         const out = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), part = document.createRange(), upper = getComputedStyle(el).textTransform === 'uppercase';
-        let was = -1e9;
-        for (let node; node = walk.nextNode();) for (const word of node.data.matchAll(/\S+/g)) {
-            part.setStart(node, word.index); part.setEnd(node, word.index + word[0].length);
-            const { top, height } = part.getBoundingClientRect(), text = upper ? word[0].toUpperCase() : word[0];
-            if (top > was + height / 2) { out.push(text); was = top; } else out[out.length - 1] += ' ' + text;
+        let was = -1e9, space = '';
+        for (let node; node = walk.nextNode();) for (const { 0: letter, index } of node.data.matchAll(/\S|\s+/gu)) {
+            if (!letter.trim()) { space = ' '; continue; }
+            part.setStart(node, index); part.setEnd(node, index + letter.length);
+            const { top, height } = part.getBoundingClientRect();
+            if (!out.length || height && top > was + height / 2) { out.push(letter); was = top; } else out[out.length - 1] += space + letter;
+            space = '';
         }
-        return out;
+        return upper ? out.map(line => line.toUpperCase()) : out;
     }
 
     function build() {
         unit = Math.min(devicePixelRatio || 1, 3);
-        W = canvas.clientWidth; H = canvas.clientHeight;
+        W = canvas.clientWidth; H = canvas.clientHeight; words = lined(h1);
         const w = canvas.width = Math.round(W * unit), h = canvas.height = Math.round(H * unit);
         gl.viewport(0, 0, w, h);
         const m = document.createElement('canvas'), mc = m.getContext('2d', { willReadFrequently: true });
-        const cs = getComputedStyle(h1), [left, top, , bottom] = box(h1), words = lined(h1), px = parseFloat(cs.fontSize) * unit;
+        const cs = getComputedStyle(h1), [left, top, , bottom] = box(h1), px = parseFloat(cs.fontSize) * unit;
         const font = c => { c.font = `${cs.fontWeight} ${px}px ${cs.fontFamily}`; c.fillStyle = '#fff'; };
         font(mc);
         // Whole device pixels only, so the squares close up without a seam and the grid stays even.
         const pitch = Math.max(4, Math.round(Math.max(2, Math.min(5, W / 400)) * unit)), dot = pitch - Math.max(1, Math.round(pitch * .2)), every = Math.round(16 * unit / pitch);
-        whole = pitch / dot;
+        field.whole = pitch / dot;
         speck = Math.max(1, Math.round(unit));
         reach = Math.max(46, Math.min(96, W * .062)) * unit;
         const line = (bottom - top) / words.length, first = Math.round(top + (line + mc.measureText('H').actualBoundingBoxAscent) / 2), lead = Math.round(line);
@@ -165,9 +176,9 @@
         m.width = w; m.height = h;
         font(mc);
         words.forEach((word, i) => { mc.setTransform(fit, 0, 0, 1, Math.round(left), first + lead * i); mc.fillText(word, ink[i][0], 0); });
-        lettering = m;
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m);
         const cover = new Float32Array(cols * rows), up = Math.max(0, Math.floor(first - px)), img = mc.getImageData(0, up, w, Math.min(h, Math.ceil(base + px * .4)) - up);
+        m.width = m.height = 0;                  // as large as the screen, and no longer needed
         for (let y = 0; y < img.height; y++) for (let x = 0; x < w; x++) cover[Math.floor((y + up - y0) / pitch) * cols + Math.floor((x - x0) / pitch)] += img.data[(y * w + x) * 4 + 3] / (pitch * pitch * 255);
 
         const g = 14 * unit;
@@ -191,14 +202,9 @@
             dotAt[(j - gj) / every * across + (i - gi) / every] = data.length / 8;
             put(x + speck / 2, y + speck / 2, speck, .3, behind ? .4 : 1);   // under text they glow less, so it stays easy to read
         }
-        N = field.count = data.length / 8;
-        home = new Float32Array(N * 2); off = new Float32Array(N * 2); vel = new Float32Array(N * 2); spring = new Float32Array(N);
-        for (let i = 0; i < N; i++) {
-            home[i * 2] = data[i * 8]; home[i * 2 + 1] = data[i * 8 + 1];
-            spring[i] = 34 + 44 * Math.random();   // uneven, so a disturbed edge frays instead of moving as a sheet
-        }
+        field.count = data.length / 8; squares = loosen(data);
         send(field.buf, new Float32Array(data), gl.STATIC_DRAW);
-        send(field.off, off, gl.DYNAMIC_DRAW);
+        send(field.off, squares.off, gl.DYNAMIC_DRAW);
         logos.place();
     }
 
@@ -278,7 +284,7 @@
             } else hand = from = null;
             for (const p of pulses) p.age += dt / n / 1.2;
             pulses = pulses.filter(p => p.age < 1);
-            stirred = step({ home, off, vel, spring }, dt / n, from, hand, tilt, pulses);
+            stirred = step(squares, dt / n, from, hand, tilt, pulses);
             if (logos.stir(dt / n, tilt)) moving = true;
         }
 
@@ -308,14 +314,14 @@
         // One that has arrived waits for its tail to run in behind it.
         signals = signals.filter(s => s.far > 0 || s.u < TAIL);
         if (signals.length || heat.some(h => h)) moving = true;
-        if (stirred || awake) send(field.off, off, gl.DYNAMIC_DRAW);
+        if (stirred || awake) send(field.off, squares.off, gl.DYNAMIC_DRAW);
         awake = stirred;
         draw();
         return moving || stirred || pulses.length > 0;
     }
 
     function draw() {
-        const data = [], put = (x, y, size, a) => data.push(x, y, size, a, 0, 0, 0, 0);
+        const { home, off } = squares, data = [], put = (x, y, size, a) => data.push(x, y, size, a, 0, 0, 0, 0);
         for (let i = 0; i < heat.length; i++) if (heat[i] && dotAt[i] >= 0) {
             const k = dotAt[i] * 2;
             put(home[k] + off[k], home[k + 1] + off[k + 1], speck + heat[i] * 1.6 * unit, heat[i]);
@@ -340,13 +346,13 @@
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         for (const l of [field, lights, ...logos.layers, currents.layer]) {
             if (!l.count) continue;
-            gl.vertexAttrib3f(4, ...(l.ink || WHITE)); gl.uniform1f(uni.whole, l.whole || whole);
+            gl.vertexAttrib3f(4, ...l.ink); gl.uniform1f(uni.whole, l.whole);
             gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.count);
         }
     }
 
     function run() {
-        if (running || still) return;
+        if (running || still || canvas.hidden) return;
         running = true; last = 0;
         requestAnimationFrame(function next(now) {
             if (frame(now)) requestAnimationFrame(next);
@@ -476,11 +482,12 @@
             }
             // Dealt out from left to right, so that the streams don't cross.
             s.cells = s.cells.map(q => [q[0] + Math.random() * 12 * unit, q]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
-            return { cols, rows, ink: (i, j) => sum[(j * cols + i) * 4 + 3] / (square * square), blank: !!d && !s.cells.length };
+            s.blank = !!d && !s.cells.length;
+            return { cols, rows, ink: (i, j) => sum[(j * cols + i) * 4 + 3] / (square * square) };
         }
 
-        // Whether a link can turn into its logo: it is in place, there is something to see, and the field is still running.
-        const able = m => !!m.at && m.ok && !m.blank && root.classList.contains('js');
+        // Whether a link can turn into its logo: there is one in place, and the field hasn't been given up.
+        const able = m => m.there && !canvas.hidden;
 
         // Where everything goes.
         function place() {
@@ -502,11 +509,11 @@
             const size = Math.floor((above ? large : short) / square) * square;
             for (const m of marks) {
                 const [l, t, r, b] = m.at, ratio = m.img.naturalWidth / m.img.naturalHeight || 1, wide = Math.ceil((size * ratio - .01) / grain) * grain, y = Math.round((above ? foot - size : (t + b - size) / 2) / grain) * grain;
-                const { cols, rows, ink, blank } = draft(m.logo, 0, y, wide, size, c => c.drawImage(m.img, (wide - size * ratio) / 2, 0, size * ratio, size));
+                const { cols, rows, ink } = draft(m.logo, 0, y, wide, size, c => c.drawImage(m.img, (wide - size * ratio) / 2, 0, size * ratio, size));
                 // Centred on the word, as far as the margins allow, by its body. A small sign beside it, like the one LinkedIn's has, doesn't count.
                 const body = [...Array(cols).keys()].filter(i => { let a = 0; for (let j = 0; j < rows; j++) a += ink(i, j); return a > .15 * rows; });
                 const middle = body.length ? (body[0] + body[body.length - 1] + 1) / 2 * square : wide / 2, x = Math.floor(clamp((l + r) / 2 - middle, first, last - wide) / grain + .01) * grain;
-                m.logo.x = x; m.blank = blank;
+                m.logo.x = x; m.there = m.ok && !m.logo.blank;
                 for (const q of m.logo.cells) q[0] += x;
                 put(m.logo.part, x, y, wide, size);
                 // Its colour, from the squares that it fills.
@@ -534,12 +541,10 @@
                 });
             }
             // Tilting a phone breaks the words up like the name, so their squares need to carry pieces of them too.
-            const all = lettering.getContext('2d');
-            all.setTransform(1, 0, 0, 1, 0, 0);
-            for (const m of marks) all.drawImage(m.word.whole, m.word.x, m.word.y);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lettering);
+            for (const m of marks) gl.texSubImage2D(gl.TEXTURE_2D, 0, m.word.x, m.word.y, gl.RGBA, gl.UNSIGNED_BYTE, m.word.whole);
             currents.clear();
-            for (const f of flocks) { f.settle(size); if (f.m === shown) f.show(true); }      // a link may have been pointed at before its logo was here
+            for (const f of flocks) f.settle(size);
+            show(shown);                         // a link may have been pointed at before its logo was here
         }
 
         const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -583,7 +588,7 @@
                     if (!tilt || busy || shown || !P) return false;
                     body.off.fill(0); body.vel.fill(0);
                     loose.count = body.spring.length; loose.whole = square / dot;
-                    m.word.part.classList.remove('on');
+                    m.word.part.getContext('2d').clearRect(0, 0, m.word.part.width, m.word.part.height);
                 }
                 const moving = step(body, dt, null, null, tilt);
                 let far = 0;
@@ -591,7 +596,7 @@
                 warm = Math.max(warm, Math.min(1, far / (5 * unit), warm + dt / .12));
                 loose.ink = colour();
                 send(loose.off, body.off, gl.DYNAMIC_DRAW);
-                if (!moving) { loose.count = 0; rest(); }                      // whole again: from here on it turns white
+                if (!moving) rest();                                           // whole again: from here on it turns white
                 return true;
             }
             // The piece of a sheet where square i belongs, there or gone.
@@ -614,7 +619,7 @@
             // there all the time, unseen. The dark squares stay as long as the logo does.
             function rest() {
                 const plain = !P && !shown;                  // without squares the text shows itself
-                busy = false; swarm.count = shown ? D : 0;
+                busy = false; swarm.count = shown ? D : 0; loose.count = 0;
                 for (const s of [m.word, m.logo]) {
                     const c = s.part.getContext('2d'), on = !plain && s === (shown ? m.logo : m.word);
                     c.clearRect(0, 0, s.part.width, s.part.height);
@@ -626,15 +631,13 @@
             }
             function settle(size = wild) {
                 const plain = !m.word.cells.length || !m.logo.cells.length;
-                wild = size; warm = 0; loose.count = 0;      // larger logos have wider currents
+                wild = size; warm = 0;                       // larger logos have wider currents
                 D = plain ? 0 : m.ground.length; P = plain ? 0 : D + Math.max(m.word.cells.length, m.logo.cells.length);
                 now = new Float32Array(P * 7); from = new Float32Array(P * 7); to = new Float32Array(P * 7);
                 chance = Float32Array.from({ length: P * 3 }, Math.random); late = new Float32Array(P); at = new Uint8Array(P);
                 if (!plain) {
-                    const cells = m.word.cells, n = cells.length, middle = (square - dot) / 2;
-                    body = { home: new Float32Array(n * 2), off: new Float32Array(n * 2), vel: new Float32Array(n * 2), spring: Float32Array.from({ length: n }, () => 34 + 44 * Math.random()) };
-                    cells.forEach((q, i) => body.home.set([q[0] + middle, q[1] + middle], i * 2));
-                    send(loose.buf, new Float32Array(cells.flatMap((q, i) => [body.home[i * 2], body.home[i * 2 + 1], dot, 1, -1, Math.random(), Math.random(), 0])), gl.STATIC_DRAW);
+                    const middle = (square - dot) / 2, data = m.word.cells.flatMap(([x, y]) => [x + middle, y + middle, dot, 1, -1, Math.random(), Math.random(), 0]);
+                    body = loosen(data); send(loose.buf, new Float32Array(data), gl.STATIC_DRAW);
                     deal(now, m.logo);
                     // It builds up in one sweep, from the lower left to the upper right, a little uneven like the heading when the page opens.
                     for (let i = 0; i < P; i++) late[i] = .72 * clamp(.62 * (now[i * 7] - m.logo.x) / size + .38 * (1 - (now[i * 7 + 1] - m.logo.y) / size), 0, 1) + .28 * chance[i * 3 + 2];
@@ -652,8 +655,7 @@
                     if (loose.count) {
                         // A tilt has the word in pieces: they go on from where they are.
                         for (let i = D; i < P; i++) { const c = cell(m.word, i) * 2; now[i * 7] += body.off[c]; now[i * 7 + 1] += body.off[c + 1]; }
-                        at.fill(0, D); m.word.part.getContext('2d').clearRect(0, 0, m.word.part.width, m.word.part.height);
-                        loose.count = 0;
+                        at.fill(0, D); loose.count = 0;
                     }
                     if (!yes) warm = 1;
                 }
@@ -745,25 +747,31 @@
     // Both fonts first: the text around the heading decides how tall the field is.
     await Promise.all([`800 100px 'Saira Expanded'`, `500 17px 'Geist'`].map(f => document.fonts.load(f).catch(() => {})));
     // The canvas can have no size for a moment, for example in a tab that opens in the background.
-    while (!canvas.clientWidth || !canvas.clientHeight) await new Promise(r => setTimeout(r, 100));
+    while (!canvas.hidden && (!canvas.clientWidth || !canvas.clientHeight)) await new Promise(r => setTimeout(r, 100));
     await new Promise(r => setTimeout(r));   // let the page breathe between setup steps
+    if (canvas.hidden) return;               // given up in the meantime
+    const late = !root.classList.contains('js');       // the Work page doesn't wait for long and shows its plain heading by now
     build();
+    root.classList.add('js', 'drawn');
     // When the page fits the screen there is nothing to scroll, so a finger can stir in any direction.
     const touch = () => { canvas.style.touchAction = root.scrollHeight > innerHeight + 1 ? '' : 'pinch-zoom'; };
     touch();
     const refit = () => {
         if (!canvas.clientWidth || !canvas.clientHeight) return;
-        if (canvas.clientWidth === W && canvas.clientHeight === H && Math.min(devicePixelRatio || 1, 3) === unit) return;
+        if (canvas.clientWidth === W && canvas.clientHeight === H && Math.min(devicePixelRatio || 1, 3) === unit && lined(h1).join('\n') === words.join('\n')) return;
         build();
         // The size often changes just as the page opens: a keyboard goes away, a phone's bars move. The name is still on its way
         // in then, and carries on at the new size.
-        if (still || clock >= INTRO) settle(); else draw();
+        if (clock >= INTRO) settle(); else draw();
         touch();
     };
     new ResizeObserver(refit).observe(canvas);
+    // A browser that translates the page changes the words of the heading, often without changing any size.
+    new MutationObserver(refit).observe(h1, { childList: true, characterData: true, subtree: true });
     // Moving the window to a sharper screen changes the pixels but not the size.
     (function watch() { matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { refit(); watch(); }, { once: true }); })();
-    if (still) return settle();
+    if (still || late) settle();             // a heading that is there already doesn't come in once more
+    if (still) return;
     run();
 
     // Further down a longer page the pointer leaves the squares alone.
