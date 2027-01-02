@@ -34,7 +34,6 @@
     .nav, .base { position: relative; }
     main { display: grid; align-content: center; padding: 0 var(--gutter); pointer-events: none; }
     h1 { position: relative; width: max-content; margin: 0; font-size: max(48px, min((100vw - 2 * var(--gutter)) / 4.17, (100svh - 230px) / 1.76)); font-weight: 800; line-height: .88; letter-spacing: 0; text-transform: uppercase; }
-    .js h1 { opacity: 0; }   /* the canvas draws it instead */
     @media (forced-colors: active) { h1 { forced-color-adjust: none; color: CanvasText; } }   /* no backing behind the name: it would cover the menu */
     footer.base { display: flex; border: 0; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 40px; padding: 24px var(--gutter) 28px; pointer-events: none; }
     @media (max-height: 440px) { footer.base { gap: 4px 40px; padding-block: 8px 12px; } }
@@ -46,8 +45,7 @@
     /* The word turns into its logo and back. field.js draws both, as it does the name; the text stays here for everything else,
        and shows itself again if the field has to give up. */
     .links a, .links button { transition: none; }
-    .js .links .gone.gone { color: transparent; }
-    @media print { canvas { display: none; } .js h1 { opacity: 1; } .js .links .gone.gone { color: inherit; } }
+    @media screen { .js .links .gone { color: transparent; } }
     /* Holding a link looks at its logo, so the phone must not select the word or open a menu of its own. */
     .links a, .links button { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     @media (hover: none) { .links a:hover, .links button:hover { color: var(--ink); } }
