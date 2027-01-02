@@ -1,0 +1,66 @@
+/* Overrun: a stage, a card on top of it, and what the game itself needs. */
+html, body { height: 100%; }
+body { position: relative; overflow: hidden; }
+header { position: absolute; inset: 0 0 auto; z-index: 1; transition: opacity .3s; }
+#stage { position: absolute; inset: 0; overflow: hidden; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#stage:not([data-mode='title']) { touch-action: none; }
+#field { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .35s; }
+[data-mode='title'] #field { opacity: .5; }
+[data-mode='pause'] #field, [data-mode='over'] #field { opacity: .45; }
+.card { position: absolute; inset: 84px var(--gutter) 24px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 20px; pointer-events: none; }
+.card .btn { margin-top: 12px; min-width: 132px; justify-content: center; pointer-events: auto; }
+h1, h2, #final { margin-left: -.05em; font: 800 clamp(48px, min(12.6vw, 30svh), 208px)/.9 var(--display); letter-spacing: -.02em; text-transform: uppercase; }
+h2 { font-size: clamp(36px, 7vw, 88px); }
+#final { font-size: clamp(56px, min(26vw, 30svh), 208px); font-variant-numeric: tabular-nums; }
+.lead { font-size: clamp(19px, 1.8vw, 24px); line-height: 1.35; max-width: 34ch; }
+.card .muted { max-width: 44ch; }
+#tip { position: absolute; inset: auto var(--gutter) max(72px, 9svh); text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; text-wrap: balance; }
+#tip.on { opacity: 1; }
+#sound { position: absolute; bottom: 12px; display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
+#sound { right: var(--gutter); }
+@media (max-width: 380px) { #sound { font-size: 14px; } }
+#sound:hover { color: var(--ink); }
+@media (max-height: 460px) { .card { inset-block: 60px 56px; gap: 8px; } h1, #final { font-size: clamp(36px, min(12.6vw, 21svh), 96px); } .card .btn { margin-top: 4px; min-height: 44px; } }
+
+/* ---------- the level, the power, the ten by ten squares one has taken, and three cards ---------- */
+body { touch-action: none; }
+#stage { touch-action: none; } #field { opacity: 1 !important; touch-action: none; } #stage button { touch-action: manipulation; }
+[data-mode='play'] header:not(:hover):not(:focus-within) { opacity: .35; }
+#top { position: absolute; inset: 80px var(--r, 20px) auto var(--l, 20px); display: flex; justify-content: space-between; align-items: baseline; pointer-events: none; font-variant-numeric: tabular-nums; } #level { font: 800 22px/1.1 var(--display); letter-spacing: -.01em; } #quick { font: 600 15px/1.1 'Geist', system-ui, sans-serif; color: var(--signal); transition: opacity .5s; } #quick.gone { opacity: 0; }
+#tip { bottom: 76px; font: 700 20px/1.2 var(--display); text-shadow: 0 0 8px #07090C, 0 0 3px #07090C; }
+#title { justify-content: center; } #title h1 { margin: 0; width: 100%; } #word { display: block; width: 100%; max-width: 900px; aspect-ratio: 5.6; }
+#kept { pointer-events: auto; color: var(--muted); font-size: 16px; } #reset { padding: 0; min-height: 44px; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .25em; pointer-events: auto; }
+#final { font-size: clamp(48px, min(14.2vw, 26svh), 170px); }
+#over { gap: 14px; } #redo { position: absolute; left: var(--gutter); bottom: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); } #redo:hover { color: var(--ink); } #sound { bottom: 12px; }
+/* The power fills up from the left; full, it is a button. */
+#rush { position: absolute; left: 50%; bottom: 10px; width: 156px; height: 50px; margin-left: -78px; padding: 0; border: 1px solid #3A444F; background: linear-gradient(90deg, #C8FF3E38, #C8FF3E38) no-repeat 0 0 / calc(var(--k, 0) * 100%) 100%, #0B0F14; color: #6D7884; font: 800 16px/1 var(--display); letter-spacing: -.01em; text-align: center; transition: color .2s; }
+#rush.ready { background: var(--signal); border-color: var(--signal); color: var(--bg); animation: ready .7s infinite alternate ease-in-out; } #rush.on { background: linear-gradient(90deg, #fff, #fff) no-repeat 0 0 / calc(var(--k, 0) * 100%) 100%, #C8FF3E40; color: var(--bg); border-color: #fff; } #rush:disabled { cursor: default; }
+@keyframes ready { from { box-shadow: 0 0 0 0 #C8FF3E00; } to { box-shadow: 0 0 34px 5px #C8FF3E88; transform: scale(1.05); } }
+#won { position: absolute; inset: 72px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 0 var(--gutter) 48px; } #map { width: 220px; height: 220px; } #pickone { font: 700 21px/1.2 var(--display); margin-top: 8px; text-align: center; } #pickone b { color: var(--signal); }
+#cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 520px; }
+#cards button { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 6px 16px; min-height: 168px; border: 1px solid #3A444F; background: #0C1015; color: var(--ink); font: 600 16px/1.2 'Geist', system-ui, sans-serif; text-align: center; text-wrap: balance; animation: card .32s backwards cubic-bezier(.2, .9, .3, 1.2); }
+#cards.big button { border-color: #FF604E; background: #171012; min-height: 188px; } #cards.big canvas { width: 63px; height: 63px; }
+#cards button:nth-child(2) { animation-delay: .06s; } #cards button:nth-child(3) { animation-delay: .12s; } #cards button:active:not(:disabled), #cards button.on { background: var(--signal); color: var(--bg); border-color: var(--signal); } #cards button:disabled:not(.on) { opacity: .4; } @media (hover: hover) { #cards button:hover:not(:disabled) { border-color: var(--signal); } }
+#cards canvas { width: 45px; height: 45px; image-rendering: pixelated; } #cards .on canvas { filter: brightness(0); } #cards i { display: flex; gap: 3px; margin-top: auto; } #cards i b { width: 6px; height: 6px; background: #39434D; } #cards i b.on { background: var(--signal); } #cards button.on b { background: #07090c40; } #cards button.on b.on { background: var(--bg); }
+@keyframes card { from { opacity: 0; transform: translateY(26px); } }
+@media (max-height: 560px) { #won { flex-direction: row; gap: 28px; } #map { width: 150px; height: 150px; } #pickone { display: none; } #cards button { min-height: 130px; } #top { inset-block-start: 58px; } }
+@media (prefers-reduced-motion: reduce) { #cards button, #rush.ready { animation: none; } }
+
+/* ---------- its place on the page: all of it, down to the links at the bottom; while one plays, the field fills the screen ---------- */
+html, body { height: auto; } body { display: grid; grid-template-rows: 1fr auto; min-height: 100svh; overflow: auto; touch-action: auto; } main { display: grid; } body:not([data-at='title']) { overflow: hidden; }
+#stage { position: relative; min-height: 460px; inset: auto; touch-action: pan-y; } #stage[data-mode='title'] #field { touch-action: pan-y; }
+#stage:not([data-mode='title']) { position: fixed; inset: 0; min-height: 0; z-index: 1; } header { z-index: 2; } body:not([data-at='title'], [data-at='alone'], [data-at='match']) #field { opacity: .5 !important; }
+body:not([data-at='title']) footer { display: none; } footer { position: relative; }
+#title { justify-content: center; } .two { display: flex; width: 100%; gap: 12px; margin-top: 12px; pointer-events: auto; } .two .btn { margin: 0; min-width: 148px; }
+.btn.line { background: #07090CB0; color: var(--ink); box-shadow: inset 0 0 0 1px #56616D; } .btn.line:hover { box-shadow: inset 0 0 0 1px var(--signal); color: var(--signal); background: #07090CB0; }
+#invite h2, #asked h2, #result h2 { font-size: clamp(36px, 6.4vw, 84px); line-height: .98; max-width: 14ch; } .plain { min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .25em; pointer-events: auto; }
+.link { display: flex; flex-wrap: wrap; gap: 0; width: min(100%, 520px); pointer-events: auto; } .link code { flex: 1 1 240px; display: flex; align-items: center; min-height: 52px; padding: 0 16px; background: #0C1015; box-shadow: inset 0 0 0 1px #3A444F; font: 500 18px/1 'Geist', system-ui, sans-serif; user-select: text; -webkit-user-select: text; } .link .btn { margin: 0; min-height: 52px; min-width: 132px; }
+.wait { display: flex; align-items: center; gap: 5px; color: var(--muted); } .wait i { width: 9px; height: 9px; background: var(--signal); animation: wait 1.2s infinite; } .wait i:nth-child(2) { animation-delay: .2s; } .wait i:nth-child(3) { animation-delay: .4s; margin-right: 7px; } @keyframes wait { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
+#tally { font: 800 clamp(40px, 9vw, 84px)/1 var(--display); color: var(--signal); font-variant-numeric: tabular-nums; }
+#score { position: absolute; inset: 74px 0 auto; display: flex; justify-content: center; align-items: baseline; gap: 12px; margin: 0; font: 800 24px/1.2 var(--display); font-variant-numeric: tabular-nums; pointer-events: none; } #score .you { color: var(--signal); } #score .it { color: #FF5C4A; } #score .you, #score .it { font-size: 18px; flex: 1; } #score .you { text-align: right; } #score .dash { color: var(--muted); }
+#three { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font: 800 clamp(120px, 34vw, 260px)/1 var(--display); color: var(--ink); text-shadow: 0 0 60px #07090C; pointer-events: none; } #three[hidden] { display: none; }
+@media (min-width: 900px) { #score { inset-block-start: 42px; } }
+@media (max-width: 480px) { .two .btn { flex: 1 1 0; white-space: nowrap; min-width: 0; padding: 0 12px; } .link .btn { flex: 1 1 100%; } }
+.wait[hidden] { display: none; } .wait.still i { display: none; } .link code { cursor: pointer; transition: opacity .2s; } .link code.soon { opacity: .35; } #gone h2 { font-size: clamp(36px, 6.4vw, 84px); line-height: .98; max-width: 14ch; } .btn:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .wait i { animation: none; opacity: .7; } }
+@media print { #stage { display: none; } }
